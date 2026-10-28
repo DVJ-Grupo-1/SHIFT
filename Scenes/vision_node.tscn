@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://cip4pm684xylf"]
+
+[ext_resource type="Script" path="res://Scripts/ScriptsComponents/vision_node.gd" id="1_qhpi4"]
+
+[node name="VisionNode" type="Node2D" unique_id=1322651396]
+script = ExtResource("1_qhpi4")
+
+[node name="VisionOrigin" type="Marker2D" parent="." unique_id=491588922]
+
+[node name="VisionPolygon" type="Polygon2D" parent="." unique_id=772591094]
+
+[node name="debug" type="Line2D" parent="." unique_id=1389936944]
+default_color = Color(1, 1, 0, 1)

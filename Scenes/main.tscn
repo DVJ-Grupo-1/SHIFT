@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 [gd_scene format=4 uid="uid://c6lbfc0vcy0uv"]
 
 [ext_resource type="Texture2D" uid="uid://dvhd18k84uc20" path="res://Art/tileset1/1_Industrial_Tileset_1.png" id="1_6bp64"]
@@ -921,3 +922,8 @@ tilemap = NodePath("../TileMapLayer")
 [node name="FlyingGraph" type="Node" parent="." unique_id=1868358331 node_paths=PackedStringArray("tilemap")]
 script = ExtResource("14_jkdf5")
 tilemap = NodePath("../TileMapLayer")
+=======
+[gd_scene format=3 uid="uid://c6lbfc0vcy0uv"]
+
+[node name="Node2D" type="Node2D" unique_id=1420818855]
+>>>>>>> 94b9709 (feat: add initial godot files)
