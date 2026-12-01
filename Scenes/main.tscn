@@ -10,6 +10,9 @@
 [ext_resource type="Texture2D" uid="uid://cgy4wcnt71d5" path="res://Art/Tileset2/tileset.png" id="8_hptm8"]
 [ext_resource type="PackedScene" uid="uid://h8cm2ds5awyh" path="res://Scenes/byvirus.tscn" id="8_ynf5e"]
 [ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://Scenes/goofyahrobot.tscn" id="9_hptm8"]
+[ext_resource type="Script" uid="uid://btgi56i3ldnet" path="res://Scripts/FSM/state.gd" id="11_d1ilt"]
+[ext_resource type="PackedScene" uid="uid://qbrqmud2rf2q" path="res://Scenes/BasicEnemy.tscn" id="12_6iyac"]
+[ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://Scenes/Prota.tscn" id="13_fdnlq"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_jkdf5"]
 texture = ExtResource("1_6bp64")
@@ -894,3 +897,10 @@ position = Vector2(-43, 34)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=407384321]
 zoom = Vector2(3, 3)
+
+[node name="BasicEnemy" parent="." unique_id=1996198322 instance=ExtResource("12_6iyac")]
+
+[node name="State" type="Node" parent="." unique_id=1103890355]
+script = ExtResource("11_d1ilt")
+
+[node name="Prota" parent="." unique_id=995669964 instance=ExtResource("13_fdnlq")]

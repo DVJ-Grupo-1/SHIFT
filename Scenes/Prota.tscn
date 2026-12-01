@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://dphnxyaoeko0l"]
+
+[ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="1_2dqvy"]
+[ext_resource type="Script" uid="uid://1de8k6k3u3gy" path="res://Scripts/FSM/player_control_state.gd" id="2_tvdoe"]
+[ext_resource type="Script" uid="uid://c4oc4w50o5q7n" path="res://Scripts/FSM/dormant_state.gd" id="3_ch3fa"]
+[ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="4_s7e0m"]
+[ext_resource type="Script" uid="uid://c5unfmnwxmh54" path="res://Scripts/ScriptsComponents/velocity_component.gd" id="5_g38gq"]
+[ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="6_spiio"]
+[ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="7_b8w6t"]
+[ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="8_bqc0a"]
+
+[node name="Prota" type="CharacterBody2D" unique_id=1996198322]
+
+[node name="StateMachine" type="Node" parent="." unique_id=764825526]
+script = ExtResource("1_2dqvy")
+
+[node name="PlayerControlState" type="Node" parent="StateMachine" unique_id=852128894]
+script = ExtResource("2_tvdoe")
+
+[node name="DormantState" type="Node" parent="StateMachine" unique_id=695198942]
+script = ExtResource("3_ch3fa")
+
+[node name="TeamComponent" type="Node" parent="." unique_id=962964264]
+script = ExtResource("4_s7e0m")
+team = 0
+
+[node name="VelocityComponent" type="Node" parent="." unique_id=1414050275]
+script = ExtResource("5_g38gq")
+
+[node name="HealthComponent" type="Node" parent="." unique_id=33329769]
+script = ExtResource("6_spiio")
+
+[node name="HitboxComponent" type="Area2D" parent="." unique_id=874066911]
+script = ExtResource("7_b8w6t")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=2016770372]
+
+[node name="HurtBoxComponent" type="Area2D" parent="." unique_id=1682065275]
+script = ExtResource("8_bqc0a")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]

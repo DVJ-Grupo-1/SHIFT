@@ -1,0 +1,73 @@
+[gd_scene format=3 uid="uid://qbrqmud2rf2q"]
+
+[ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="1_whhnv"]
+[ext_resource type="Script" uid="uid://mjm28n1polj7" path="res://Scripts/FSM/idle_state.gd" id="2_0td7v"]
+[ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="2_g722j"]
+[ext_resource type="Script" uid="uid://d1otk0bi6lj10" path="res://Scripts/FSM/follow_state.gd" id="3_6do23"]
+[ext_resource type="Script" uid="uid://c5unfmnwxmh54" path="res://Scripts/ScriptsComponents/velocity_component.gd" id="3_h4tt6"]
+[ext_resource type="Script" uid="uid://cgtgir1mywd58" path="res://Scripts/FSM/possessed_state.gd" id="4_f300b"]
+[ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="4_vjgja"]
+[ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="5_0td7v"]
+[ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="7_lc4gu"]
+[ext_resource type="Script" uid="uid://3yilh2h7msf8" path="res://Scripts/ScriptsComponents/attack_component.gd" id="8_6do23"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nq0f5"]
+size = Vector2(13, 17)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8kjeb"]
+region = Rect2(9, 0, 27, 26)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_t818d"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8kjeb")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}]
+
+[node name="BasicEnemy" type="CharacterBody2D" unique_id=1996198322]
+position = Vector2(66, 45)
+
+[node name="StateMachine" type="Node" parent="." unique_id=764825526]
+script = ExtResource("1_whhnv")
+
+[node name="IdleState" type="Node" parent="StateMachine" unique_id=109316935]
+script = ExtResource("2_0td7v")
+
+[node name="FollowState" type="Node" parent="StateMachine" unique_id=1544870181]
+script = ExtResource("3_6do23")
+
+[node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141]
+script = ExtResource("4_f300b")
+
+[node name="TeamComponent" type="Node" parent="." unique_id=962964264]
+script = ExtResource("2_g722j")
+
+[node name="VelocityComponent" type="Node" parent="." unique_id=1414050275]
+script = ExtResource("3_h4tt6")
+
+[node name="HealthComponent" type="Node" parent="." unique_id=33329769]
+script = ExtResource("4_vjgja")
+
+[node name="HitboxComponent" type="Area2D" parent="." unique_id=874066911]
+script = ExtResource("5_0td7v")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=2016770372]
+position = Vector2(-0.5, 3.5)
+shape = SubResource("RectangleShape2D_nq0f5")
+
+[node name="HurtBoxComponent" type="Area2D" parent="." unique_id=1682065275]
+script = ExtResource("7_lc4gu")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]
+
+[node name="AttackComponent" type="Node" parent="." unique_id=854201169]
+script = ExtResource("8_6do23")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=160230293]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_t818d")
+animation = &"idle"

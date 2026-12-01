@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cvmah8tyv0a3u"]
 
-[ext_resource type="Script" uid="uid://dvbandp3mc4eg" path="res://Scenes/goofyahrobot.gd" id="1_0xugt"]
+[ext_resource type="Script" uid="uid://dvbandp3mc4eg" path="res://Scripts/goofyahrobot.gd" id="1_0xugt"]
 [ext_resource type="Texture2D" uid="uid://dh0eoa2gmmpvg" path="res://Art/robotGoofy/Right sprite sheet sin sombra.png" id="1_mv1qq"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_0xugt"]
