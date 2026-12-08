@@ -2,9 +2,11 @@ class_name DormantState
 extends State
 
 @export var body: CharacterBody2D
-@export var velocity_component: VelocityComponent
+@export var velocity_component: VelocityComponentProta
 @export var body_collision: CollisionShape2D
 @export var hurtbox: HurtboxComponent
+@export var possession_comp: PossessionComponent
+@export var health_comp: HealthComponent
 
 func enter(_msg: Dictionary = {}) -> void:
 	if velocity_component:
@@ -16,6 +18,14 @@ func enter(_msg: Dictionary = {}) -> void:
 	if hurtbox:
 		hurtbox.set_deferred("monitorable", false)
 		hurtbox.set_deferred("monitoring", false)
+	if possession_comp and not possession_comp.host_died.is_connected(_on_host_died):
+		possession_comp.host_died.connect(_on_host_died)
+
+func physics_update(_delta: float) -> void:
+	# Al volver a pulsar posesión, sale desde la posición del enemigo e impulsa hacia el cursor
+	if Input.is_action_just_pressed("poseer") and possession_comp and body:
+		body.global_position = possession_comp.eject_from_host()
+		state_machine.transition_to("PossessDashState")
 
 func exit() -> void:
 	if body:
@@ -25,3 +35,13 @@ func exit() -> void:
 	if hurtbox:
 		hurtbox.set_deferred("monitorable", true)
 		hurtbox.set_deferred("monitoring", true)
+	if possession_comp and possession_comp.host_died.is_connected(_on_host_died):
+		possession_comp.host_died.disconnect(_on_host_died)
+
+func _on_host_died() -> void:
+	# Primero reaparece Prota en el lugar del enemigo y luego recibe daño letal
+	if possession_comp and body:
+		body.global_position = possession_comp.eject_from_host()
+	state_machine.transition_to("PlayerControlState")
+	if health_comp:
+		health_comp.take_damage(99999.0)

@@ -1,13 +1,20 @@
 class_name PlayerControlState
 extends State
 
-@export var velocity_component: VelocityComponent
+@export var velocity_component: VelocityComponentProta
 
 func physics_update(_delta: float) -> void:
 	if not velocity_component:
 		return
-	var dir := Input.get_vector("izquierda", "derecha", "arriba", "abajo")
-	velocity_component.set_direction(dir)
+
+	var dir_x := Input.get_axis("izquierda", "derecha")
+	velocity_component.set_direction(Vector2(dir_x, 0.0))
+
+	if Input.is_action_just_pressed("saltar"):
+		velocity_component.jump()
+
+	if Input.is_action_just_pressed("poseer"):
+		state_machine.transition_to("PossessDashState")
 
 func exit() -> void:
 	if velocity_component:

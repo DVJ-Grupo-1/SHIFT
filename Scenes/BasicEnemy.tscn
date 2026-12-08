@@ -3,28 +3,40 @@
 [ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="1_whhnv"]
 [ext_resource type="Script" uid="uid://mjm28n1polj7" path="res://Scripts/FSM/idle_state.gd" id="2_0td7v"]
 [ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="2_g722j"]
-[ext_resource type="Script" uid="uid://d1otk0bi6lj10" path="res://Scripts/FSM/follow_state.gd" id="3_6do23"]
-[ext_resource type="Script" uid="uid://c5unfmnwxmh54" path="res://Scripts/ScriptsComponents/velocity_component.gd" id="3_h4tt6"]
+[ext_resource type="Script" uid="uid://76reolgcckd3" path="res://Scripts/FSM/FollowStateMod.gd" id="3_f300b"]
 [ext_resource type="Script" uid="uid://cgtgir1mywd58" path="res://Scripts/FSM/possessed_state.gd" id="4_f300b"]
 [ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="4_vjgja"]
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="5_0td7v"]
+[ext_resource type="Script" uid="uid://c77jcqc6fhg8a" path="res://Scripts/FSM/flying_follow_state.gd" id="5_tfhvj"]
+[ext_resource type="Script" uid="uid://ctqisumqorl58" path="res://Scripts/ScriptsComponents/velocityComponentMod.gd" id="6_f300b"]
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="7_lc4gu"]
 [ext_resource type="Script" uid="uid://3yilh2h7msf8" path="res://Scripts/ScriptsComponents/attack_component.gd" id="8_6do23"]
+[ext_resource type="Script" uid="uid://ccpvftoe5hlq6" path="res://Scripts/ScriptsComponents/jump_sensor_component.gd" id="11_gouef"]
+[ext_resource type="Script" uid="uid://ccr006q2i03h7" path="res://Scripts/ScriptsComponents/flying_pathfinding_component.gd" id="13_hjsaa"]
+[ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="14_hjsaa"]
+[ext_resource type="Texture2D" uid="uid://vkoexcwqp0bu" path="res://Art/waa.png" id="15_pb8ye"]
+[ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scenes/flying_animation_component.gd" id="16_dx5ad"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nq0f5"]
 size = Vector2(13, 17)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_8kjeb"]
-region = Rect2(9, 0, 27, 26)
+[sub_resource type="AtlasTexture" id="AtlasTexture_dx5ad"]
+atlas = ExtResource("15_pb8ye")
+region = Rect2(0, 0, 211, 234)
 
-[sub_resource type="SpriteFrames" id="SpriteFrames_t818d"]
+[sub_resource type="SpriteFrames" id="SpriteFrames_8ug7u"]
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_8kjeb")
+"texture": SubResource("AtlasTexture_dx5ad")
 }],
 "loop": 1,
-"name": &"idle",
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [],
+"loop": 1,
+"name": &"new_animation",
 "speed": 5.0
 }]
 
@@ -38,16 +50,19 @@ script = ExtResource("1_whhnv")
 script = ExtResource("2_0td7v")
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=1544870181]
-script = ExtResource("3_6do23")
+script = ExtResource("3_f300b")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141]
 script = ExtResource("4_f300b")
+
+[node name="FlyingFollowState" type="Node" parent="StateMachine" unique_id=386324018]
+script = ExtResource("5_tfhvj")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("2_g722j")
 
 [node name="VelocityComponent" type="Node" parent="." unique_id=1414050275]
-script = ExtResource("3_h4tt6")
+script = ExtResource("6_f300b")
 
 [node name="HealthComponent" type="Node" parent="." unique_id=33329769]
 script = ExtResource("4_vjgja")
@@ -64,10 +79,25 @@ script = ExtResource("7_lc4gu")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]
 
-[node name="AttackComponent" type="Node" parent="." unique_id=854201169]
+[node name="AttackComponent" type="Node2D" parent="." unique_id=20370316]
+position = Vector2(-66, -45)
 script = ExtResource("8_6do23")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=160230293]
-texture_filter = 1
-sprite_frames = SubResource("SpriteFrames_t818d")
-animation = &"idle"
+[node name="JumpSensorComponent" type="Node2D" parent="." unique_id=910628584]
+script = ExtResource("11_gouef")
+
+[node name="FlyingPathfindingComponent" type="Node" parent="." unique_id=1994089687]
+script = ExtResource("13_hjsaa")
+
+[node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=1849696083]
+
+[node name="AnimationComponent" type="Node" parent="." unique_id=1744890812]
+script = ExtResource("14_hjsaa")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1826688857]
+position = Vector2(0, 2.9999998)
+scale = Vector2(0.1, 0.1)
+sprite_frames = SubResource("SpriteFrames_8ug7u")
+
+[node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294]
+script = ExtResource("16_dx5ad")

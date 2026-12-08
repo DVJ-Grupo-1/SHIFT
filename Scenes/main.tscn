@@ -8,13 +8,14 @@
 [ext_resource type="Texture2D" uid="uid://dh5yd8xx1f77o" path="res://Art/tileset1/2_Industrial_Tileset_1C_Background_Violet.png" id="6_6iyac"]
 [ext_resource type="Texture2D" uid="uid://c4oxt6u0hps1n" path="res://Art/tileset1/2_Industrial_Tileset_1_Background.png" id="7_fdnlq"]
 [ext_resource type="Texture2D" uid="uid://cgy4wcnt71d5" path="res://Art/Tileset2/tileset.png" id="8_hptm8"]
-[ext_resource type="PackedScene" uid="uid://h8cm2ds5awyh" path="res://Scenes/byvirus.tscn" id="8_ynf5e"]
+[ext_resource type="Texture2D" uid="uid://03jgj3jj3ogj" path="res://Art/tileset1/3_Far_Background_Tile.png" id="8_jkdf5"]
 [ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://Scenes/goofyahrobot.tscn" id="9_hptm8"]
 [ext_resource type="Script" uid="uid://btgi56i3ldnet" path="res://Scripts/FSM/state.gd" id="11_d1ilt"]
-[ext_resource type="PackedScene" uid="uid://qbrqmud2rf2q" path="res://Scenes/BasicEnemy.tscn" id="12_6iyac"]
+[ext_resource type="PackedScene" uid="uid://cdh1rn10bqht8" path="res://Scenes/drongoofy.tscn" id="12_fdnlq"]
 [ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://Scenes/Prota.tscn" id="13_fdnlq"]
+[ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://Scripts/flyingGraph.gd" id="14_jkdf5"]
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_jkdf5"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_wsu2k"]
 texture = ExtResource("1_6bp64")
 0:0/0 = 0
 0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
@@ -209,7 +210,7 @@ texture = ExtResource("1_6bp64")
 11:7/0 = 0
 11:7/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_wsu2k"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_k12tt"]
 texture = ExtResource("2_344ge")
 0:0/0 = 0
 0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -6.877078, 8, -6.7029743, 8, 8, -8, 8)
@@ -404,7 +405,7 @@ texture = ExtResource("2_344ge")
 11:7/0 = 0
 11:7/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_k12tt"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_h1bgf"]
 texture = ExtResource("3_ynf5e")
 0:0/0 = 0
 1:0/0 = 0
@@ -503,7 +504,7 @@ texture = ExtResource("3_ynf5e")
 10:7/0 = 0
 11:7/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_h1bgf"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_b3802"]
 texture = ExtResource("4_hptm8")
 0:0/0 = 0
 1:0/0 = 0
@@ -542,7 +543,7 @@ texture = ExtResource("4_hptm8")
 4:5/0 = 0
 5:5/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_b3802"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fevyy"]
 texture = ExtResource("5_d1ilt")
 0:0/0 = 0
 1:0/0 = 0
@@ -641,7 +642,7 @@ texture = ExtResource("5_d1ilt")
 10:7/0 = 0
 11:7/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fevyy"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_hibaj"]
 texture = ExtResource("6_6iyac")
 0:0/0 = 0
 1:0/0 = 0
@@ -680,7 +681,7 @@ texture = ExtResource("6_6iyac")
 4:5/0 = 0
 5:5/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_hibaj"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_pdsj5"]
 texture = ExtResource("7_fdnlq")
 0:0/0 = 0
 1:0/0 = 0
@@ -779,7 +780,14 @@ texture = ExtResource("7_fdnlq")
 10:7/0 = 0
 11:7/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_d1ilt"]
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ee4r6"]
+texture = ExtResource("8_jkdf5")
+0:0/0 = 0
+1:0/0 = 0
+0:1/0 = 0
+1:1/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_gt3je"]
 texture = ExtResource("8_hptm8")
 0:0/0 = 0
 1:0/0 = 0
@@ -874,14 +882,15 @@ texture = ExtResource("8_hptm8")
 
 [sub_resource type="TileSet" id="TileSet_8ug7u"]
 physics_layer_0/collision_layer = 1
-sources/0 = SubResource("TileSetAtlasSource_jkdf5")
-sources/1 = SubResource("TileSetAtlasSource_wsu2k")
-sources/2 = SubResource("TileSetAtlasSource_k12tt")
-sources/3 = SubResource("TileSetAtlasSource_h1bgf")
-sources/4 = SubResource("TileSetAtlasSource_b3802")
-sources/5 = SubResource("TileSetAtlasSource_fevyy")
-sources/6 = SubResource("TileSetAtlasSource_hibaj")
-sources/8 = SubResource("TileSetAtlasSource_d1ilt")
+sources/0 = SubResource("TileSetAtlasSource_wsu2k")
+sources/1 = SubResource("TileSetAtlasSource_k12tt")
+sources/2 = SubResource("TileSetAtlasSource_h1bgf")
+sources/3 = SubResource("TileSetAtlasSource_b3802")
+sources/4 = SubResource("TileSetAtlasSource_fevyy")
+sources/5 = SubResource("TileSetAtlasSource_hibaj")
+sources/6 = SubResource("TileSetAtlasSource_pdsj5")
+sources/8 = SubResource("TileSetAtlasSource_gt3je")
+sources/7 = SubResource("TileSetAtlasSource_ee4r6")
 
 [node name="Node2D" type="Node2D" unique_id=1420818855]
 
@@ -890,17 +899,25 @@ z_index = 1
 tile_map_data = PackedByteArray("AAACAAAAAQAGAAAAAAACAAEAAQAGAAEAAAADAAAAAQAHAAAAAAADAAEAAQAHAAEAAAD1/wMAAAAAAAAAAAD1/wQAAAAAAAEAAAD2/wMAAAABAAAAAAD2/wQAAAABAAEAAAD3/wMAAAACAAAAAAD3/wQAAAACAAEAAAD4/wMAAAADAAAAAAD4/wQAAAADAAEAAAD5/wMAAAAEAAAAAAD5/wQAAAAEAAEAAAD6/wMAAAAFAAAAAAD6/wQAAAAFAAEAAAAEAAMACAABAAMAAAADAAMACAADAAEAAAADAAQACAADAAIAAAAFAAQACAAEAAIAAAAFAAMACAAEAAEAAAAEAAQACAABAAEAAAD9/wMAAQAAAAIAAAD+/wMAAQABAAIAAAD//wMAAQABAAIAAAAAAAMAAQABAAIAAAABAAMAAQABAAIAAAACAAMAAQAFAAIAAAD9/wQAAQAAAAMAAAD+/wQAAQABAAMAAAD//wQAAQACAAMAAAAAAAQAAQADAAMAAAABAAQAAQAEAAMAAAACAAQAAQAFAAMAAAD7/wEAAQAGAAIAAAD7/wIAAQAGAAMAAAD7/wMAAQAGAAQAAAD7/wQAAQAGAAUAAAD8/wEAAQAHAAIAAAD8/wIAAQAHAAMAAAD8/wMAAQAHAAQAAAD8/wQAAQAHAAUAAAD2/wAAAQAGAAIAAAD3/wAAAQAHAAIAAAD+////AQAGAAIAAAD/////AQAHAAIAAAA=")
 tile_set = SubResource("TileSet_8ug7u")
 
-[node name="CharacterBody2D" parent="." unique_id=234350483 instance=ExtResource("8_ynf5e")]
+[node name="Prota" parent="." unique_id=995669964 instance=ExtResource("13_fdnlq")]
+position = Vector2(-160, -21)
 
-[node name="CharacterBody2D2" parent="." unique_id=165857680 instance=ExtResource("9_hptm8")]
-position = Vector2(-43, 34)
+[node name="GArobot" parent="." unique_id=165857680 instance=ExtResource("9_hptm8")]
+position = Vector2(-24, 33)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=407384321]
 zoom = Vector2(3, 3)
 
-[node name="BasicEnemy" parent="." unique_id=1996198322 instance=ExtResource("12_6iyac")]
-
 [node name="State" type="Node" parent="." unique_id=1103890355]
 script = ExtResource("11_d1ilt")
 
-[node name="Prota" parent="." unique_id=995669964 instance=ExtResource("13_fdnlq")]
+[node name="CharacterBody2D" parent="." unique_id=561695089 instance=ExtResource("12_fdnlq")]
+position = Vector2(39, -25)
+
+[node name="Node" type="Node" parent="." unique_id=543830021 node_paths=PackedStringArray("tilemap")]
+script = ExtResource("14_jkdf5")
+tilemap = NodePath("../TileMapLayer")
+
+[node name="FlyingGraph" type="Node" parent="." unique_id=1868358331 node_paths=PackedStringArray("tilemap")]
+script = ExtResource("14_jkdf5")
+tilemap = NodePath("../TileMapLayer")

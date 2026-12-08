@@ -1,10 +1,261 @@
 [gd_scene format=3 uid="uid://cdh1rn10bqht8"]
 
-[ext_resource type="Script" uid="uid://hrr5ccit2dhw" path="res://character_body_2d.gd" id="1_nykcl"]
+[ext_resource type="Texture2D" uid="uid://c0lhv4t1f32l2" path="res://Art/drongoofy/elec_drone_atk.png" id="1_su25c"]
+[ext_resource type="Texture2D" uid="uid://bjqg0bpujibjc" path="res://Art/drongoofy/elec_drone_charging.png" id="2_w8wl5"]
+[ext_resource type="Texture2D" uid="uid://c2ugtprlpraaw" path="res://Art/drongoofy/elec_drone_idle.png" id="3_5tfyb"]
+[ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="4_qlld1"]
+[ext_resource type="Script" uid="uid://mjm28n1polj7" path="res://Scripts/FSM/idle_state.gd" id="5_of0is"]
+[ext_resource type="Script" uid="uid://cgtgir1mywd58" path="res://Scripts/FSM/possessed_state.gd" id="6_8nqox"]
+[ext_resource type="Script" uid="uid://c77jcqc6fhg8a" path="res://Scripts/FSM/flying_follow_state.gd" id="7_a7ydr"]
+[ext_resource type="Script" uid="uid://ccr006q2i03h7" path="res://Scripts/ScriptsComponents/flying_pathfinding_component.gd" id="8_mskw2"]
+[ext_resource type="Script" uid="uid://ctqisumqorl58" path="res://Scripts/ScriptsComponents/velocityComponentMod.gd" id="9_cpx4c"]
+[ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="10_yngja"]
+[ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="12_2txgn"]
+[ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scenes/flying_animation_component.gd" id="12_su25c"]
+[ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="13_svoh3"]
+[ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="14_kesks"]
+[ext_resource type="Script" uid="uid://3yilh2h7msf8" path="res://Scripts/ScriptsComponents/attack_component.gd" id="15_x5pax"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1a7ug"]
+atlas = ExtResource("1_su25c")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wss4n"]
+atlas = ExtResource("1_su25c")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1bktq"]
+atlas = ExtResource("1_su25c")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vkmu0"]
+atlas = ExtResource("1_su25c")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ky46d"]
+atlas = ExtResource("1_su25c")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0pqcl"]
+atlas = ExtResource("1_su25c")
+region = Rect2(0, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1i61"]
+atlas = ExtResource("1_su25c")
+region = Rect2(32, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_40oxd"]
+atlas = ExtResource("1_su25c")
+region = Rect2(64, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0j8kg"]
+atlas = ExtResource("1_su25c")
+region = Rect2(96, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v7k0j"]
+atlas = ExtResource("1_su25c")
+region = Rect2(128, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_c7dsx"]
+atlas = ExtResource("2_w8wl5")
+region = Rect2(0, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v52iv"]
+atlas = ExtResource("2_w8wl5")
+region = Rect2(16, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jptrv"]
+atlas = ExtResource("2_w8wl5")
+region = Rect2(32, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4t3cl"]
+atlas = ExtResource("2_w8wl5")
+region = Rect2(48, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4wuwf"]
+atlas = ExtResource("3_5tfyb")
+region = Rect2(0, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ao47h"]
+atlas = ExtResource("3_5tfyb")
+region = Rect2(16, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y3mem"]
+atlas = ExtResource("3_5tfyb")
+region = Rect2(32, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1wi7k"]
+atlas = ExtResource("3_5tfyb")
+region = Rect2(0, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dvnal"]
+atlas = ExtResource("3_5tfyb")
+region = Rect2(16, 0, 16, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qxk8q"]
+atlas = ExtResource("3_5tfyb")
+region = Rect2(32, 0, 16, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_8ug7u"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1a7ug")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wss4n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1bktq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vkmu0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ky46d")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0pqcl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1i61")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_40oxd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0j8kg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v7k0j")
+}],
+"loop": 1,
+"name": &"attack",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c7dsx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v52iv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jptrv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4t3cl")
+}],
+"loop": 1,
+"name": &"charging",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4wuwf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ao47h")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y3mem")
+}],
+"loop": 1,
+"name": &"fly",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1wi7k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dvnal")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qxk8q")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_w060r"]
+radius = 6.708204
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_uqksg"]
+radius = 18.027756
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_fd0pr"]
+radius = 9.055386
 
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=561695089]
-script = ExtResource("1_nykcl")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=107202636]
+sprite_frames = SubResource("SpriteFrames_8ug7u")
+animation = &"idle"
+frame_progress = 0.85873085
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=147149666]
+[node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=147149666]
+shape = SubResource("CircleShape2D_w060r")
+
+[node name="StateMachine" type="Node" parent="." unique_id=391650205 node_paths=PackedStringArray("initial_state")]
+script = ExtResource("4_qlld1")
+initial_state = NodePath("FlyingFollowState")
+
+[node name="IdleState" type="Node" parent="StateMachine" unique_id=1111894416 node_paths=PackedStringArray("velocity_component", "team")]
+script = ExtResource("5_of0is")
+velocity_component = NodePath("../../VelocityComponent")
+team = NodePath("../../TeamComponent")
+
+[node name="PossessedState" type="Node" parent="StateMachine" unique_id=1064617785 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite")]
+script = ExtResource("6_8nqox")
+velocity_comp = NodePath("../../VelocityComponent")
+team_comp = NodePath("../../TeamComponent")
+attack_comp = NodePath("../../AttackComponent")
+sprite = NodePath("../../AnimatedSprite2D")
+
+[node name="FlyingFollowState" type="Node" parent="StateMachine" unique_id=143047502 node_paths=PackedStringArray("velocity_comp", "pathfind_comp")]
+script = ExtResource("7_a7ydr")
+velocity_comp = NodePath("../../VelocityComponent")
+pathfind_comp = NodePath("../../FlyingPathfindingComponent")
+
+[node name="FlyingPathfindingComponent" type="Node" parent="." unique_id=1020310804]
+script = ExtResource("8_mskw2")
+
+[node name="VelocityComponent" type="Node" parent="." unique_id=2110080519 node_paths=PackedStringArray("body")]
+script = ExtResource("9_cpx4c")
+body = NodePath("..")
+use_gravity = false
+
+[node name="HealthComponent" type="Node" parent="." unique_id=1765750873]
+script = ExtResource("10_yngja")
+
+[node name="TeamComponent" type="Node" parent="." unique_id=2035569929]
+script = ExtResource("12_2txgn")
+
+[node name="FlyingAnimationComponent" type="Node" parent="." unique_id=1498796300 node_paths=PackedStringArray("sprite", "velocity_comp", "health_comp", "attack_comp")]
+script = ExtResource("12_su25c")
+sprite = NodePath("../AnimatedSprite2D")
+velocity_comp = NodePath("../VelocityComponent")
+health_comp = NodePath("../HealthComponent")
+attack_comp = NodePath("../AttackComponent")
+
+[node name="HitboxComponent" type="Area2D" parent="." unique_id=1257016446 node_paths=PackedStringArray("team")]
+script = ExtResource("13_svoh3")
+team = NodePath("../TeamComponent")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=1118271415]
+shape = SubResource("CircleShape2D_uqksg")
+
+[node name="HurtBoxComponent" type="Area2D" parent="." unique_id=212532744 node_paths=PackedStringArray("health", "team")]
+script = ExtResource("14_kesks")
+health = NodePath("../HealthComponent")
+team = NodePath("../TeamComponent")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1973157857]
+shape = SubResource("CircleShape2D_fd0pr")
+
+[node name="AttackComponent" type="Node2D" parent="." unique_id=334133080 node_paths=PackedStringArray("visual_indicator")]
+position = Vector2(-66, -45)
+script = ExtResource("15_x5pax")
+visual_indicator = NodePath("../HitboxComponent")
