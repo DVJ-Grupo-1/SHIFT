@@ -3,9 +3,9 @@ extends Node2D
 class_name VisionNode
 
 @export_group("Vision")
-@export var vision_range := 350.0
-@export_range(1.0, 180.0) var vision_angle := 80.0
-@export var ray_step := 2.0
+@export_range(1.0, 2000.0, 1.0, "or_greater", "suffix:px") var vision_range := 350.0
+@export_range(1.0, 180.0, 1.0, "suffix:deg") var vision_angle := 80.0
+@export_range(0.1, 45.0, 0.1, "suffix:deg") var ray_step := 2.0
 @export var facing_right := true
 
 @export_group("Appearance")
