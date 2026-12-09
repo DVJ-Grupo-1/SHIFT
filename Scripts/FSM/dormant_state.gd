@@ -8,11 +8,15 @@ extends State
 @export var possession_comp: PossessionComponent
 @export var health_comp: HealthComponent
 
+var current_host: Node2D
+
 func enter(_msg: Dictionary = {}) -> void:
+	current_host = _msg.get("host")
 	if velocity_component:
 		velocity_component.stop()
 	if body:
 		body.visible = false
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if body_collision:
 		body_collision.set_deferred("disabled", true)
 	if hurtbox:
@@ -22,6 +26,8 @@ func enter(_msg: Dictionary = {}) -> void:
 		possession_comp.host_died.connect(_on_host_died)
 
 func physics_update(_delta: float) -> void:
+	if is_instance_valid(current_host) and body:
+		body.global_position = current_host.global_position
 	# Al volver a pulsar posesión, sale desde la posición del enemigo e impulsa hacia el cursor
 	if Input.is_action_just_pressed("poseer") and possession_comp and body:
 		body.global_position = possession_comp.eject_from_host()
@@ -30,6 +36,8 @@ func physics_update(_delta: float) -> void:
 func exit() -> void:
 	if body:
 		body.visible = true
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+		body.reset_physics_interpolation()
 	if body_collision:
 		body_collision.set_deferred("disabled", false)
 	if hurtbox:

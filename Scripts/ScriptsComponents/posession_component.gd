@@ -5,13 +5,23 @@ signal possessed_enemy(enemy: CharacterBody2D)
 signal host_died
 
 @export var team_comp: TeamComponent
+@export var eject_ignore_time: float = 0.15
 
 var is_seeking_host: bool = false
 var current_host: CharacterBody2D = null
 var host_health: HealthComponent = null
 
+var _ignored_host: Node2D = null
+var _ignore_timer: float = 0.0
+
 func _ready() -> void:
 	area_entered.connect(_on_area_entered)
+
+func _physics_process(delta: float) -> void:
+	if _ignore_timer > 0.0:
+		_ignore_timer -= delta
+		if _ignore_timer <= 0.0:
+			_ignored_host = null
 
 func start_seeking() -> void:
 	is_seeking_host = true
@@ -33,7 +43,8 @@ func _on_area_entered(area: Area2D) -> void:
 	var hurtbox := area as HurtboxComponent
 	if team_comp and hurtbox.team and team_comp.is_hostile_to(hurtbox.team):
 		var enemy := hurtbox.get_parent() as CharacterBody2D
-		if enemy and enemy.has_node("StateMachine"):
+		# Ignora temporalmente al enemigo del que acabas de salir
+		if enemy and enemy != _ignored_host and enemy.has_node("StateMachine"):
 			_possess(enemy)
 
 func _possess(enemy: CharacterBody2D) -> void:
@@ -55,6 +66,9 @@ func eject_from_host() -> Vector2:
 	var eject_pos := global_position
 	if is_instance_valid(current_host):
 		eject_pos = current_host.global_position
+		_ignored_host = current_host
+		_ignore_timer = eject_ignore_time
+		
 		var enemy_fsm := current_host.get_node_or_null("StateMachine") as StateMachine
 		if enemy_fsm:
 			enemy_fsm.transition_to("IdleState")

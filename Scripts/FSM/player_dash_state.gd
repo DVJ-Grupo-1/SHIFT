@@ -64,4 +64,4 @@ func exit() -> void:
 		hurtbox.set_deferred("monitorable", true)
 		hurtbox.set_deferred("monitoring", true)
 func _on_possessed_enemy(_enemy: CharacterBody2D) -> void:
-	state_machine.transition_to("DormantState")
+	state_machine.transition_to("DormantState", {"host": _enemy})
