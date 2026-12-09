@@ -16,6 +16,7 @@
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="14_hjsaa"]
 [ext_resource type="Texture2D" uid="uid://vkoexcwqp0bu" path="res://Art/waa.png" id="15_pb8ye"]
 [ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scenes/flying_animation_component.gd" id="16_dx5ad"]
+[ext_resource type="PackedScene" path="res://Scenes/vision_node.tscn" id="17_vision"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nq0f5"]
 size = Vector2(13, 17)
@@ -43,26 +44,37 @@ animations = [{
 [node name="BasicEnemy" type="CharacterBody2D" unique_id=1996198322]
 position = Vector2(66, 45)
 
-[node name="StateMachine" type="Node" parent="." unique_id=764825526]
+[node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_whhnv")
+initial_state = NodePath("IdleState")
 
-[node name="IdleState" type="Node" parent="StateMachine" unique_id=109316935]
+[node name="IdleState" type="Node" parent="StateMachine" unique_id=109316935 node_paths=PackedStringArray("velocity_component", "team")]
 script = ExtResource("2_0td7v")
+velocity_component = NodePath("../../VelocityComponent")
+team = NodePath("../../TeamComponent")
 
-[node name="FollowState" type="Node" parent="StateMachine" unique_id=1544870181]
+[node name="FollowState" type="Node" parent="StateMachine" unique_id=1544870181 node_paths=PackedStringArray("velocity_comp")]
 script = ExtResource("3_f300b")
+velocity_comp = NodePath("../../VelocityComponent")
 
-[node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141]
+[node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite")]
 script = ExtResource("4_f300b")
+velocity_comp = NodePath("../../VelocityComponent")
+team_comp = NodePath("../../TeamComponent")
+attack_comp = NodePath("../../AttackComponent")
+sprite = NodePath("../../AnimatedSprite2D")
 
-[node name="FlyingFollowState" type="Node" parent="StateMachine" unique_id=386324018]
+[node name="FlyingFollowState" type="Node" parent="StateMachine" unique_id=386324018 node_paths=PackedStringArray("velocity_comp", "pathfind_comp")]
 script = ExtResource("5_tfhvj")
+velocity_comp = NodePath("../../VelocityComponent")
+pathfind_comp = NodePath("../../FlyingPathfindingComponent")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("2_g722j")
 
-[node name="VelocityComponent" type="Node" parent="." unique_id=1414050275]
+[node name="VelocityComponent" type="Node" parent="." unique_id=1414050275 node_paths=PackedStringArray("body")]
 script = ExtResource("6_f300b")
+body = NodePath("..")
 
 [node name="HealthComponent" type="Node" parent="." unique_id=33329769]
 script = ExtResource("4_vjgja")
@@ -101,3 +113,7 @@ sprite_frames = SubResource("SpriteFrames_8ug7u")
 
 [node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294]
 script = ExtResource("16_dx5ad")
+
+[node name="VisionNode" parent="." instance=ExtResource("17_vision")]
+robot_body = NodePath("..")
+state_machine = NodePath("../StateMachine")

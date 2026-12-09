@@ -13,6 +13,12 @@ class_name VisionNode
 @export var show_debug := true
 @export var vision_color := Color(1.0, 0.1, 0.1, 0.25)
 
+@export_group("State detection")
+@export var state_machine: StateMachine
+@export var target_group := "player"
+@export var idle_state_name := "IdleState"
+@export var follow_state_name := "FollowState"
+
 # Collision Layer 3 = VisionOccluder
 const OCCLUDER_MASK := 1 << 2
 
@@ -32,6 +38,36 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	update_vision()
+	_update_enemy_state()
+
+
+func _update_enemy_state() -> void:
+	if not state_machine or not state_machine.current_state:
+		return
+
+	var current_state_name := state_machine.current_state.name
+	if current_state_name == "PossessedState":
+		return
+
+	var target := _get_target()
+	var target_visible := target != null and can_see_target(target)
+
+	if target_visible and current_state_name == idle_state_name:
+		if state_machine.has_state(follow_state_name):
+			state_machine.transition_to(follow_state_name, {
+				"target": target,
+				"target_pos": target.global_position
+			})
+	elif not target_visible and current_state_name == follow_state_name:
+		if state_machine.has_state(idle_state_name):
+			state_machine.transition_to(idle_state_name)
+
+
+func _get_target() -> Node2D:
+	for node in get_tree().get_nodes_in_group(target_group):
+		if node is Node2D:
+			return node
+	return null
 
 
 func calculate_visibility() -> PackedVector2Array:
