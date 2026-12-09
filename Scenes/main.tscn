@@ -1,4 +1,7 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 03ef6d9 (feat: add vision node)
 [gd_scene format=4 uid="uid://c6lbfc0vcy0uv"]
 
 [ext_resource type="Texture2D" uid="uid://dvhd18k84uc20" path="res://Art/tileset1/1_Industrial_Tileset_1.png" id="1_6bp64"]
@@ -908,6 +911,15 @@ position = Vector2(-24, 33)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=407384321]
 zoom = Vector2(3, 3)
+<<<<<<< HEAD
+<<<<<<< HEAD
+=======
+<<<<<<< ours
+>>>>>>> e4f6bce8feaeb794108aaf9f563ad395980bdb76
+=======
+>>>>>>> a8d7832 (Merge "feat: add vision node" to main)
+=======
+>>>>>>> 03ef6d9 (feat: add vision node)
 
 [node name="State" type="Node" parent="." unique_id=1103890355]
 script = ExtResource("11_d1ilt")
@@ -922,8 +934,15 @@ tilemap = NodePath("../TileMapLayer")
 [node name="FlyingGraph" type="Node" parent="." unique_id=1868358331 node_paths=PackedStringArray("tilemap")]
 script = ExtResource("14_jkdf5")
 tilemap = NodePath("../TileMapLayer")
+<<<<<<< HEAD
+<<<<<<< HEAD
 =======
 [gd_scene format=3 uid="uid://c6lbfc0vcy0uv"]
 
 [node name="Node2D" type="Node2D" unique_id=1420818855]
 >>>>>>> 94b9709 (feat: add initial godot files)
+=======
+>>>>>>> theirs
+>>>>>>> a8d7832 (Merge "feat: add vision node" to main)
+=======
+>>>>>>> 03ef6d9 (feat: add vision node)

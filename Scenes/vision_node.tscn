@@ -1,6 +1,16 @@
+<<<<<<< HEAD
 [gd_scene format=3 uid="uid://cip4pm684xylf"]
 
 [ext_resource type="Script" path="res://Scripts/ScriptsComponents/vision_node.gd" id="1_qhpi4"]
+=======
+[gd_scene format=3 uid="uid://ds3ouq3i3262t"]
+
+<<<<<<< HEAD
+[ext_resource type="Script" uid="uid://o0b4uxgdd0yo" path="res://vision_node.gd" id="1_qhpi4"]
+>>>>>>> 81e295d (feat: add vision node)
+=======
+[ext_resource type="Script" uid="uid://o0b4uxgdd0yo" path="res://Scripts/ScriptsComponents/vision_node.gd" id="1_qhpi4"]
+>>>>>>> a8d7832 (Merge "feat: add vision node" to main)
 
 [node name="VisionNode" type="Node2D" unique_id=1322651396]
 script = ExtResource("1_qhpi4")
