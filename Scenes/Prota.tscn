@@ -63,8 +63,12 @@ hurtbox = NodePath("../../HurtBoxComponent")
 possession_comp = NodePath("../../PosessionComponent")
 health_comp = NodePath("../../HealthComponent")
 
-[node name="PossessDashState" type="Node" parent="StateMachine" unique_id=640098639]
+[node name="PossessDashState" type="Node" parent="StateMachine" unique_id=640098639 node_paths=PackedStringArray("body", "velocity_component", "possession_comp", "hurtbox")]
 script = ExtResource("4_g38gq")
+body = NodePath("../..")
+velocity_component = NodePath("../../VelocityComponentProta")
+possession_comp = NodePath("../../PosessionComponent")
+hurtbox = NodePath("../../HurtBoxComponent")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("4_s7e0m")
@@ -106,6 +110,7 @@ position = Vector2(0.5, 4)
 shape = SubResource("RectangleShape2D_badhc")
 
 [node name="PosessionComponent" type="Area2D" parent="." unique_id=1494935829 node_paths=PackedStringArray("team_comp")]
+monitorable = false
 script = ExtResource("12_spiio")
 team_comp = NodePath("../TeamComponent")
 
