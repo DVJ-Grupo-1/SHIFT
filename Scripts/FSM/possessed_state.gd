@@ -16,6 +16,8 @@ func enter(_msg: Dictionary = {}) -> void:
 func exit() -> void:
 	if velocity_comp:
 		velocity_comp.stop()
+	if attack_comp:
+		attack_comp.cancel_attack()
 	if team_comp:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if sprite:
@@ -23,6 +25,10 @@ func exit() -> void:
 
 func physics_update(_delta: float) -> void:
 	if not velocity_comp:
+		return
+
+	if attack_comp and attack_comp.should_lock_movement():
+		velocity_comp.stop()
 		return
 
 	# 1. Movimiento (se adapta automáticamente si el enemigo es terrestre o volador)
@@ -39,3 +45,5 @@ func physics_update(_delta: float) -> void:
 	if Input.is_action_just_pressed("atacar") and attack_comp:
 		var aim_dir := Vector2.LEFT if (sprite and sprite.flip_h) else Vector2.RIGHT
 		attack_comp.try_attack(aim_dir)
+		if attack_comp.should_lock_movement():
+			velocity_comp.stop()

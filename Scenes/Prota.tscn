@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="9_ch3fa"]
 [ext_resource type="Texture2D" uid="uid://vkoexcwqp0bu" path="res://Art/waa.png" id="9_tvdoe"]
 [ext_resource type="Script" uid="uid://vh3ywt6u6y24" path="res://Scripts/ScriptsComponents/posession_component.gd" id="12_spiio"]
+[ext_resource type="Script" uid="uid://wb6kn6prjs1n" path="res://Scripts/ScriptPersonajes/prota.gd" id="13_prota"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_tvdoe"]
 
@@ -44,7 +45,10 @@ size = Vector2(13, 18)
 [sub_resource type="CircleShape2D" id="CircleShape2D_8ug7u"]
 radius = 23.021729
 
-[node name="Prota" type="CharacterBody2D" unique_id=1996198322 groups=["player"]]
+[node name="Prota" type="CharacterBody2D" unique_id=1996198322 groups=["player"] node_paths=PackedStringArray("health_comp")]
+collision_layer = 2
+script = ExtResource("13_prota")
+health_comp = NodePath("HealthComponent")
 
 [node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_2dqvy")

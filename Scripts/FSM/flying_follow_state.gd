@@ -3,6 +3,7 @@ extends State
 
 @export var velocity_comp: VelocityComponent
 @export var pathfind_comp: FlyingPathfindComponent
+@export var attack_comp: MeleeAttackComponent
 @export var max_range: float = 0.0 # 0.0 para melee, >0 para enemigo a distancia
 @export var min_range: float = 110.0
 @export var arrival_threshold: float = 12.0
@@ -24,9 +25,15 @@ func enter(msg: Dictionary = {}) -> void:
 func exit() -> void:
 	if velocity_comp:
 		velocity_comp.stop()
+	if attack_comp:
+		attack_comp.cancel_attack()
 
 func physics_update(delta: float) -> void:
 	if not velocity_comp or not velocity_comp.body or not pathfind_comp:
+		return
+
+	if attack_comp and attack_comp.should_lock_movement():
+		velocity_comp.stop()
 		return
 
 	var body := velocity_comp.body
@@ -39,6 +46,12 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to("IdleState")
 		return
 	# --------------------------------------------
+
+	if can_see_player and attack_comp and attack_comp.is_in_range(body.global_position, last_known_position):
+		attack_comp.try_attack(last_known_position - body.global_position)
+		if attack_comp.should_lock_movement():
+			velocity_comp.stop()
+			return
 
 	var dist := body.global_position.distance_to(last_known_position)
 

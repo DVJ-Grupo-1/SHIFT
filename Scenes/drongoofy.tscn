@@ -6,15 +6,17 @@
 [ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="4_qlld1"]
 [ext_resource type="Script" uid="uid://mjm28n1polj7" path="res://Scripts/FSM/idle_state.gd" id="5_of0is"]
 [ext_resource type="Script" uid="uid://cgtgir1mywd58" path="res://Scripts/FSM/possessed_state.gd" id="6_8nqox"]
-[ext_resource type="Script" uid="uid://c77jcqc6fhg8a" path="res://Scripts/FSM/flying_follow_state.gd" id="7_a7ydr"]
+[ext_resource type="Script" uid="uid://db8d101utpwx3" path="res://Scripts/FSM/dron_follow_state.gd" id="7_w8wl5"]
 [ext_resource type="Script" uid="uid://ccr006q2i03h7" path="res://Scripts/ScriptsComponents/flying_pathfinding_component.gd" id="8_mskw2"]
 [ext_resource type="Script" uid="uid://ctqisumqorl58" path="res://Scripts/ScriptsComponents/velocityComponentMod.gd" id="9_cpx4c"]
 [ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="10_yngja"]
 [ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="12_2txgn"]
-[ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scenes/flying_animation_component.gd" id="12_su25c"]
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="13_svoh3"]
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="14_kesks"]
-[ext_resource type="Script" uid="uid://3yilh2h7msf8" path="res://Scripts/ScriptsComponents/attack_component.gd" id="15_x5pax"]
+[ext_resource type="Script" uid="uid://lsf50meefgpf" path="res://Scripts/ScriptsComponents/dron_attack_component.gd" id="14_w8wl5"]
+[ext_resource type="Texture2D" uid="uid://by3qp47ga4f4p" path="res://Art/drongoofy/electrical_area.png" id="16_5tfyb"]
+[ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scripts/ScriptsComponents/flying_animation_component.gd" id="16_su25c"]
+[ext_resource type="Script" uid="uid://b1eofs3gfdfry" path="res://Scenes/electrical_area.gd" id="17_5tfyb"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1a7ug"]
 atlas = ExtResource("1_su25c")
@@ -182,18 +184,18 @@ animations = [{
 [sub_resource type="CircleShape2D" id="CircleShape2D_w060r"]
 radius = 6.708204
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_uqksg"]
-radius = 18.027756
-
 [sub_resource type="CircleShape2D" id="CircleShape2D_fd0pr"]
 radius = 9.055386
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_uqksg"]
+radius = 18.027756
+
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=561695089]
+collision_layer = 4
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=107202636]
 sprite_frames = SubResource("SpriteFrames_8ug7u")
-animation = &"idle"
-frame_progress = 0.85873085
+animation = &"attack"
 
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=147149666]
 shape = SubResource("CircleShape2D_w060r")
@@ -214,10 +216,11 @@ team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 
-[node name="FlyingFollowState" type="Node" parent="StateMachine" unique_id=143047502 node_paths=PackedStringArray("velocity_comp", "pathfind_comp")]
-script = ExtResource("7_a7ydr")
-velocity_comp = NodePath("../../VelocityComponent")
+[node name="FlyingFollowState" type="Node" parent="StateMachine" unique_id=143047502 node_paths=PackedStringArray("pathfind_comp", "velocity_comp", "attack_comp")]
+script = ExtResource("7_w8wl5")
 pathfind_comp = NodePath("../../FlyingPathfindingComponent")
+velocity_comp = NodePath("../../VelocityComponent")
+attack_comp = NodePath("../../AttackComponent")
 
 [node name="FlyingPathfindingComponent" type="Node" parent="." unique_id=1020310804]
 script = ExtResource("8_mskw2")
@@ -234,18 +237,11 @@ script = ExtResource("10_yngja")
 script = ExtResource("12_2txgn")
 
 [node name="FlyingAnimationComponent" type="Node" parent="." unique_id=1498796300 node_paths=PackedStringArray("sprite", "velocity_comp", "health_comp", "attack_comp")]
-script = ExtResource("12_su25c")
+script = ExtResource("16_su25c")
 sprite = NodePath("../AnimatedSprite2D")
 velocity_comp = NodePath("../VelocityComponent")
 health_comp = NodePath("../HealthComponent")
 attack_comp = NodePath("../AttackComponent")
-
-[node name="HitboxComponent" type="Area2D" parent="." unique_id=1257016446 node_paths=PackedStringArray("team")]
-script = ExtResource("13_svoh3")
-team = NodePath("../TeamComponent")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=1118271415]
-shape = SubResource("CircleShape2D_uqksg")
 
 [node name="HurtBoxComponent" type="Area2D" parent="." unique_id=212532744 node_paths=PackedStringArray("health", "team")]
 script = ExtResource("14_kesks")
@@ -255,7 +251,24 @@ team = NodePath("../TeamComponent")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1973157857]
 shape = SubResource("CircleShape2D_fd0pr")
 
-[node name="AttackComponent" type="Node2D" parent="." unique_id=334133080 node_paths=PackedStringArray("visual_indicator")]
+[node name="AttackComponent" type="Node2D" parent="." unique_id=334133080 node_paths=PackedStringArray("hitbox_shape", "visual_indicator")]
 position = Vector2(-66, -45)
-script = ExtResource("15_x5pax")
-visual_indicator = NodePath("../HitboxComponent")
+script = ExtResource("14_w8wl5")
+hitbox_shape = NodePath("HitboxComponent/CollisionShape2D")
+visual_indicator = NodePath("../electrical_area")
+attack_duration = 1.0
+attack_range = 72.0
+move_while_attacking = true
+
+[node name="HitboxComponent" type="Area2D" parent="AttackComponent" unique_id=1257016446 node_paths=PackedStringArray("team")]
+position = Vector2(66, 45)
+script = ExtResource("13_svoh3")
+team = NodePath("../../TeamComponent")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackComponent/HitboxComponent" unique_id=1118271415]
+shape = SubResource("CircleShape2D_uqksg")
+
+[node name="electrical_area" type="Sprite2D" parent="." unique_id=1116992324]
+scale = Vector2(1.7031249, 1.5468751)
+texture = ExtResource("16_5tfyb")
+script = ExtResource("17_5tfyb")

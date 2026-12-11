@@ -17,6 +17,8 @@ func enter(_msg: Dictionary = {}) -> void:
 func exit() -> void:
 	if velocity_comp:
 		velocity_comp.stop()
+	if attack_comp:
+		attack_comp.cancel_attack()
 
 func physics_update(_delta: float) -> void:
 
@@ -27,14 +29,19 @@ func physics_update(_delta: float) -> void:
 		velocity_comp.stop()
 		return
 
+	if attack_comp and attack_comp.should_lock_movement():
+		velocity_comp.stop()
+		return
+
 	var body := velocity_comp.body
 	var dir_x := signf(player.global_position.x - body.global_position.x)
 	
 	if attack_comp and attack_comp.is_in_range(body.global_position, player.global_position):
-		velocity_comp.stop() # Se frena para lanzar el golpe (quita esta línea si quieres que ataque corriendo)
 		var dir_to_player := player.global_position - body.global_position
 		attack_comp.try_attack(dir_to_player)
-		return
+		if attack_comp.should_lock_movement():
+			velocity_comp.stop()
+			return
 	# 1. Indicar dirección horizontal al VelocityComponent
 	velocity_comp.set_direction(Vector2(dir_x, 0.0))
 	

@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 	var target_tilt := speed_ratio * max_tilt_degrees
 	sprite.rotation_degrees = lerpf(sprite.rotation_degrees, target_tilt, clampf(10.0 * delta, 0.0, 1.0))
 
-	if is_locked:
+	if is_locked or is_attack_locked:
 		return
 
 	# 3. Voltear sprite según la dirección horizontal

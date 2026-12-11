@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cc6wcvy6rg4h5"
-path="res://.godot/imported/Left sprite sheet.png-ae068380f5d1dd6abd1d065f1293d03e.ctex"
+uid="uid://cuwtbmehdmpol"
+path="res://.godot/imported/orb_projectile_32x32_blue.png-49786c414b0bb5051a642aa0805e6468.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Scripts/Left sprite sheet.png"
-dest_files=["res://.godot/imported/Left sprite sheet.png-ae068380f5d1dd6abd1d065f1293d03e.ctex"]
+source_file="res://addons/arcbit/sprites/orb_projectile/orb_projectile_32x32_blue.png"
+dest_files=["res://.godot/imported/orb_projectile_32x32_blue.png-49786c414b0bb5051a642aa0805e6468.ctex"]
 
 [params]
 

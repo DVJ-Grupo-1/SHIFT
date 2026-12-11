@@ -10,8 +10,10 @@
 [ext_resource type="Script" uid="uid://ctqisumqorl58" path="res://Scripts/ScriptsComponents/velocityComponentMod.gd" id="8_f5q1v"]
 [ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="9_311lu"]
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="10_jisrl"]
+[ext_resource type="Script" uid="uid://b12tlp66m18ux" path="res://Scripts/ScriptsComponents/laserAtackComponent.gd" id="11_kxhd3"]
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="11_rx5wa"]
-[ext_resource type="Script" uid="uid://3yilh2h7msf8" path="res://Scripts/ScriptsComponents/attack_component.gd" id="12_u86wo"]
+[ext_resource type="Script" uid="uid://c43wiw02yy07v" path="res://addons/arcbit/scripts/arcbit_beam_2d.gd" id="12_kxhd3"]
+[ext_resource type="SpriteFrames" uid="uid://bflqhvcbr5etu" path="res://addons/arcbit/frames/laser_small_blue.tres" id="13_grp0s"]
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="13_gs6i6"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_gs6i6"]
@@ -121,7 +123,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_t2avs")
 }],
-"loop": 1,
+"loop": 0,
 "name": &"attack",
 "speed": 5.0
 }, {
@@ -142,7 +144,7 @@ animations = [{
 "texture": SubResource("AtlasTexture_bgjci")
 }],
 "loop": 1,
-"name": &"iddle",
+"name": &"idle",
 "speed": 5.0
 }, {
 "frames": [{
@@ -202,33 +204,19 @@ animations = [{
 radius = 5.0
 height = 18.0
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_tfhvj"]
-radius = 5.5
-height = 19.0
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_badhc"]
+size = Vector2(67, 8)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
 size = Vector2(11, 17)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_8kjeb"]
-region = Rect2(9, 0, 27, 26)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_073fd"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_8kjeb")
-}],
-"loop": 1,
-"name": &"idle",
-"speed": 5.0
-}]
-
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680]
+collision_layer = 4
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1482571895]
 scale = Vector2(0.75, 0.75)
 sprite_frames = SubResource("SpriteFrames_badhc")
-animation = &"iddle"
+animation = &"idle"
 
 [node name="JumpSensorComponent" type="Node2D" parent="." unique_id=2037137697]
 script = ExtResource("2_qq60b")
@@ -253,13 +241,13 @@ team = NodePath("../../TeamComponent")
 script = ExtResource("5_kxhd3")
 velocity_comp = NodePath("../../VelocityComponent")
 jump_sensor = NodePath("../../JumpSensorComponent")
-attack_comp = NodePath("../../MeleeAttackComponent")
+attack_comp = NodePath("../../LaserAttackComponent")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite")]
 script = ExtResource("6_grp0s")
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
-attack_comp = NodePath("../../MeleeAttackComponent")
+attack_comp = NodePath("../../LaserAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
@@ -280,32 +268,36 @@ team = NodePath("../TeamComponent")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1767851238]
 shape = SubResource("CapsuleShape2D_fdnlq")
 
-[node name="MeleeAttackComponent" type="Node2D" parent="." unique_id=1112577758 node_paths=PackedStringArray("hitbox_shape")]
-position = Vector2(-66, -45)
-script = ExtResource("12_u86wo")
-hitbox_shape = NodePath("HitboxComponent/CollisionShape2D")
+[node name="LaserAttackComponent" type="Node2D" parent="." unique_id=1112577758 node_paths=PackedStringArray("laser", "hitbox_shape")]
+script = ExtResource("11_kxhd3")
+laser = NodePath("ArcbitBeam2D")
+hitbox_shape = NodePath("ArcbitBeam2D/HitboxComponent/CollisionShape2D")
 
-[node name="HitboxComponent" type="Area2D" parent="MeleeAttackComponent" unique_id=425746779 node_paths=PackedStringArray("team")]
-position = Vector2(66, 45)
+[node name="ArcbitBeam2D" type="Node2D" parent="LaserAttackComponent" unique_id=1441058162]
+texture_filter = 1
+position = Vector2(5, -3)
+script = ExtResource("12_kxhd3")
+frames = ExtResource("13_grp0s")
+autostart = false
+metadata/_custom_type_script = "uid://c43wiw02yy07v"
+
+[node name="HitboxComponent" type="Area2D" parent="LaserAttackComponent/ArcbitBeam2D" unique_id=425746779 node_paths=PackedStringArray("team")]
 script = ExtResource("10_jisrl")
-team = NodePath("../../TeamComponent")
+damage = 100.0
+team = NodePath("../../../TeamComponent")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="MeleeAttackComponent/HitboxComponent" unique_id=629212056]
-position = Vector2(-0.5, 0.5)
-shape = SubResource("CapsuleShape2D_tfhvj")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LaserAttackComponent/ArcbitBeam2D/HitboxComponent" unique_id=629212056]
+position = Vector2(35.5, 1)
+shape = SubResource("RectangleShape2D_badhc")
+disabled = true
 
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=652523931]
 position = Vector2(-1, 1)
 shape = SubResource("RectangleShape2D_8ug7u")
 
-[node name="AnimationComponent" type="Node" parent="." unique_id=1017822239 node_paths=PackedStringArray("sprite", "velocity_comp", "health_comp")]
+[node name="AnimationComponent" type="Node" parent="." unique_id=1017822239 node_paths=PackedStringArray("sprite", "velocity_comp", "health_comp", "attack_comp")]
 script = ExtResource("13_gs6i6")
 sprite = NodePath("../AnimatedSprite2D")
 velocity_comp = NodePath("../VelocityComponent")
 health_comp = NodePath("../HealthComponent")
-
-[node name="AnimatedSprite2D2" type="AnimatedSprite2D" parent="." unique_id=2019451124]
-texture_filter = 1
-position = Vector2(66, 45)
-sprite_frames = SubResource("SpriteFrames_073fd")
-animation = &"idle"
+attack_comp = NodePath("../LaserAttackComponent")

@@ -7,6 +7,8 @@ extends Node
 @export var attack_comp: MeleeAttackComponent # <--- NUEVO
 
 var is_locked: bool = false
+var is_attack_locked: bool = false
+var _one_shot_token: int = 0
 
 func _ready() -> void:
 	if health_comp:
@@ -14,9 +16,12 @@ func _ready() -> void:
 		health_comp.died.connect(_on_died)
 	if attack_comp:
 		attack_comp.attack_started.connect(_on_attack_started) # <--- NUEVO
+		attack_comp.attack_finished.connect(_on_attack_finished)
 
 func _process(_delta: float) -> void:
-	if not sprite or not velocity_comp or not velocity_comp.body or is_locked:
+	if not sprite or not velocity_comp or not velocity_comp.body:
+		return
+	if is_locked or is_attack_locked or (health_comp and health_comp.is_dead):
 		return
 
 	var body := velocity_comp.body
@@ -41,7 +46,17 @@ func _on_attack_started(direction: Vector2) -> void:
 	# Orienta el sprite hacia el golpe aunque el enemigo esté quieto al atacar
 	if sprite and direction.x != 0.0:
 		sprite.flip_h = direction.x < 0.0
-	_play_one_shot("attack")
+
+	# Usa la misma ventana de is_attacking (attack_started -> attack_finished)
+	is_attack_locked = true
+	if sprite and sprite.sprite_frames and sprite.sprite_frames.has_animation("attack"):
+		sprite.sprite_frames.set_animation_loop("attack", false)
+		sprite.stop()
+		sprite.frame = 0
+		sprite.play("attack")
+
+func _on_attack_finished() -> void:
+	is_attack_locked = false
 
 func _on_damaged(_amount: float) -> void:
 	if health_comp and health_comp.is_dead:
@@ -49,17 +64,25 @@ func _on_damaged(_amount: float) -> void:
 	_play_one_shot("hurt")
 
 func _on_died() -> void:
+	_one_shot_token += 1
 	is_locked = true
+	is_attack_locked = false
 	_play_safe("death")
 
 func _play_one_shot(anim_name: String) -> void:
 	if not sprite or not sprite.sprite_frames or not sprite.sprite_frames.has_animation(anim_name):
 		return
+	_one_shot_token += 1
+	var token := _one_shot_token
 	is_locked = true
+	sprite.sprite_frames.set_animation_loop(anim_name, false)
+	sprite.stop()
+	sprite.frame = 0
 	sprite.play(anim_name)
 	await sprite.animation_finished
-	# Comprueba que ninguna otra animación (como 'hurt' o 'death') haya interrumpido a esta
-	if sprite.animation == anim_name and (not health_comp or not health_comp.is_dead):
+	if not is_inside_tree() or token != _one_shot_token:
+		return
+	if not health_comp or not health_comp.is_dead:
 		is_locked = false
 
 func _play_safe(anim_name: String) -> void:
