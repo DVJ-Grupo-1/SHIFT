@@ -30,6 +30,8 @@ version_control/autoload_on_startup=true
 flying_graph=""
 player=""
 enemy=""
+CorredoraIzquierda=""
+CorredoraDerecha=""
 
 [input]
 

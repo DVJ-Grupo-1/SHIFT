@@ -5,7 +5,7 @@ extends Node
 @export var max_speed: float = 200.0
 @export var acceleration: float = 15.0
 @export var friction: float = 20.0
-
+@export var conveyor_speed: float = 40.0 # Velocidad de empuje de las cintas
 @export_group("Gravity & Jump")
 @export var use_gravity: bool = true
 @export var gravity: float = 980.0
@@ -56,5 +56,19 @@ func _physics_process(delta: float) -> void:
 		var weight := acceleration if desired_direction != Vector2.ZERO else friction
 		var t := clampf(weight * delta, 0.0, 1.0)
 		body.velocity = body.velocity.lerp(desired_direction * max_speed, t)
-		
+	# --- EMPUJE DE CINTAS TRANSPORTADORAS ---
+	if body.is_on_floor():
+		for i in body.get_slide_collision_count():
+			var collision := body.get_slide_collision(i)
+			# Comprueba que la colisión sea por debajo (suelo) y no contra una pared lateral
+			if collision.get_normal().y < -0.7:
+				var collider := collision.get_collider()
+				if collider is TileMapLayer:
+					if collider.name == "CorredoraDerecha":
+						body.velocity.x += conveyor_speed
+						break
+					elif collider.name == "CorredoraIzquierda":
+						body.velocity.x -= conveyor_speed
+						break
+	# ----------------------------------------
 	body.move_and_slide()
