@@ -1,0 +1,36 @@
+class_name EnergyBall
+extends Area2D
+
+@export var speed: float = 450.0
+@export var max_lifetime: float = 4.0
+
+@onready var hitbox: HitboxComponent = $HitboxComponent
+
+var direction: Vector2 = Vector2.RIGHT
+
+func _ready() -> void:
+	body_entered.connect(_on_body_entered)
+	if hitbox:
+		hitbox.area_entered.connect(_on_hitbox_area_entered)
+
+	# Seguridad por si queda dando vueltas fuera de vista
+	get_tree().create_timer(max_lifetime).timeout.connect(queue_free)
+
+func setup(shoot_direction: Vector2, shooter_team: TeamComponent) -> void:
+	direction = shoot_direction.normalized()
+	rotation = direction.angle()
+	if hitbox and shooter_team:
+		hitbox.team = shooter_team
+
+func _physics_process(delta: float) -> void:
+	global_position += direction * speed * delta
+
+func _on_body_entered(_body: Node2D) -> void:
+	# Choca contra una pared o el suelo del TileMap
+	queue_free()
+
+func _on_hitbox_area_entered(area: Area2D) -> void:
+	# Solo se destruye si golpea a alguien del bando contrario (ignora a la propia torreta)
+	if area is HurtboxComponent and hitbox and hitbox.team:
+		if area.team and hitbox.team.is_hostile_to(area.team):
+			queue_free()

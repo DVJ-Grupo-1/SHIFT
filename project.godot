@@ -1,4 +1,4 @@
-; Engine configuration file.
+d; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
 ; since the parameters that go here are not all obvious.
 ;
@@ -30,9 +30,6 @@ version_control/autoload_on_startup=true
 flying_graph=""
 player=""
 enemy=""
-CorredoraIzquierda=""
-CorredoraDerecha=""
-
 [input]
 
 saltar={
