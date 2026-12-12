@@ -8,6 +8,7 @@ extends State
 @export var sprite: AnimatedSprite2D
 @export var arrival_threshold: float = 16.0
 
+
 var player: Node2D
 var last_known_position: Vector2
 

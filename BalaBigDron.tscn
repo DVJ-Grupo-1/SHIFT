@@ -1,0 +1,95 @@
+[gd_scene format=3 uid="uid://dwsmj04542jw2"]
+
+[ext_resource type="Script" uid="uid://484fshroip44" path="res://bala_big_dron.gd" id="1_he7wv"]
+[ext_resource type="Texture2D" uid="uid://ct0bider65aj4" path="res://Art/BigDron/plasma_bolt_64x32_right_64x32_8f.png" id="2_whn4k"]
+[ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="3_8jg7i"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_8ug7u"]
+radius = 7.28011
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_7rdyg"]
+radius = 8.246211
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fvmkl"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(0, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tfta7"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(64, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pw78c"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(128, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kqy7c"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(192, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7qyw2"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(256, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lpdis"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(320, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rn60f"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(384, 0, 64, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v14ow"]
+atlas = ExtResource("2_whn4k")
+region = Rect2(448, 0, 64, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_8ug7u"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fvmkl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tfta7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pw78c")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kqy7c")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7qyw2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lpdis")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rn60f")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v14ow")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 15.0
+}]
+
+[node name="BalaBigDron" type="Area2D" unique_id=1147040068]
+scale = Vector2(0.5, 0.5)
+script = ExtResource("1_he7wv")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=365030560]
+shape = SubResource("CircleShape2D_8ug7u")
+
+[node name="HitboxComponent" type="Area2D" parent="." unique_id=505843994]
+position = Vector2(66, 45)
+script = ExtResource("3_8jg7i")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=71045958]
+position = Vector2(-62, -46)
+shape = SubResource("CircleShape2D_7rdyg")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1540632904]
+position = Vector2(-20, 0)
+sprite_frames = SubResource("SpriteFrames_8ug7u")
+frame_progress = 0.96950185

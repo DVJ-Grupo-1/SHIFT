@@ -4,7 +4,7 @@ class_name VisionNode
 
 @export_group("Vision")
 @export var vision_range := 350.0
-@export_range(1.0, 180.0) var vision_angle := 80.0
+@export_range(1.0, 360.0) var vision_angle := 80.0
 @export var ray_step := 2.0
 @export var facing_right := true
 

@@ -6,9 +6,11 @@ extends Node
 @export var health_comp: HealthComponent
 @export var attack_comp: MeleeAttackComponent # <--- NUEVO
 
+
 var is_locked: bool = false
 var is_attack_locked: bool = false
 var _one_shot_token: int = 0
+
 
 func _ready() -> void:
 	if health_comp:
@@ -23,7 +25,6 @@ func _process(_delta: float) -> void:
 		return
 	if is_locked or is_attack_locked or (health_comp and health_comp.is_dead):
 		return
-
 	var body := velocity_comp.body
 	var vel := body.velocity
 

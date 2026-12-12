@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://Scenes/Prota.tscn" id="13_xg7tu"]
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://Scripts/flyingGraph.gd" id="14_fiw8w"]
 [ext_resource type="PackedScene" uid="uid://n6qytq6tt54q" path="res://Scenes/jumpzone.tscn" id="15_6k6dc"]
+[ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://big_dron.tscn" id="16_6auls"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_q4wcf"]
 texture = ExtResource("1_u5i5a")
@@ -1826,7 +1827,7 @@ position = Vector2(60, -76)
 [node name="RUedas" parent="." unique_id=165857680 instance=ExtResource("12_sjyli")]
 position = Vector2(68, 68)
 
-[node name="Prota" parent="." unique_id=1996198322 instance=ExtResource("13_xg7tu")]
+[node name="Prota" parent="." unique_id=99567567 instance=ExtResource("13_xg7tu")]
 z_index = 2
 position = Vector2(-207, -63)
 
@@ -1841,3 +1842,5 @@ scale = Vector2(0.5, 0.5)
 [node name="Area2D2" parent="." unique_id=253966668 instance=ExtResource("15_6k6dc")]
 position = Vector2(-157.00002, 29.999998)
 scale = Vector2(0.2, 0.4)
+
+[node name="BigDron" parent="." unique_id=1996198322 instance=ExtResource("16_6auls")]

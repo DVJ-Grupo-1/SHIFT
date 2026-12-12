@@ -13,9 +13,7 @@ func enter(_msg: Dictionary = {}) -> void:
 		team_comp.team = TeamComponent.Team.PLAYER
 	if sprite:
 		sprite.modulate = possessed_tint
-	if vision_node:
-		vision_node.show_vision = false
-		vision_node.show_debug = false
+
 
 func exit() -> void:
 	if velocity_comp:
@@ -26,8 +24,7 @@ func exit() -> void:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if sprite:
 		sprite.modulate = Color.WHITE
-	if vision_node:
-		vision_node.show_vision = true
+	
 
 	
 func physics_update(_delta: float) -> void:

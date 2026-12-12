@@ -7,6 +7,8 @@ extends State
 @export var max_range: float = 0.0 # 0.0 para melee, >0 para enemigo a distancia
 @export var min_range: float = 110.0
 @export var arrival_threshold: float = 12.0
+@export var look_at_player: bool = false;
+@export var anim_comp: AnimationComponent
 
 var player: Node2D
 var last_known_position: Vector2
@@ -37,7 +39,7 @@ func physics_update(delta: float) -> void:
 		return
 
 	var body := velocity_comp.body
-	
+		
 	# --- HOOK PARA EL FUTURO VISION COMPONENT ---
 	var can_see_player: bool = (player != null)
 	if can_see_player:
@@ -46,7 +48,11 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to("IdleState")
 		return
 	# --------------------------------------------
-
+	
+	if anim_comp.look_at_player:
+		var dir_to_player := (player.global_position - body.global_position).normalized()
+		anim_comp.aim_at(dir_to_player, delta);
+	
 	if can_see_player and attack_comp and attack_comp.is_in_range(body.global_position, last_known_position):
 		attack_comp.try_attack(last_known_position - body.global_position)
 		if attack_comp.should_lock_movement():

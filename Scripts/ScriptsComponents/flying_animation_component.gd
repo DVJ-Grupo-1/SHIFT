@@ -1,10 +1,12 @@
 class_name FlyingAnimationComponent
 extends AnimationComponent
-
+@export var look_at_player: bool = false
+@export var turn_speed: float = 15.0 # Velocidad de giro del cañón (sube el valor si lo quieres instantáneo)
 @export_group("Drone Hover Effect")
 @export var hover_amplitude: float = 4.0   # Píxeles que sube y baja
 @export var hover_speed: float = 4.5       # Velocidad de la oscilación
 @export var max_tilt_degrees: float = 10.0 # Inclinación al avanzar (pon 0 si no quieres que rote)
+
 
 var base_sprite_pos: Vector2
 var hover_time: float = 0.0
@@ -50,3 +52,11 @@ func _process(delta: float) -> void:
 		_play_safe("fly")
 	else:
 		_play_safe("idle")
+		
+func aim_at(direction: Vector2, delta: float = 1.0) -> void:
+	if not sprite or direction == Vector2.ZERO:
+		return
+
+	sprite.flip_h = false
+	sprite.flip_v = direction.x < 0.0
+	sprite.rotation = lerp_angle(sprite.rotation, direction.angle(), minf(turn_speed * delta, 1.0))
