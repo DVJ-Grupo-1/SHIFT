@@ -1787,7 +1787,7 @@ texture = ExtResource("10_mj8mw")
 15:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
 [sub_resource type="TileSet" id="TileSet_2sakk"]
-physics_layer_0/collision_layer = 1
+physics_layer_0/collision_layer = 5
 sources/0 = SubResource("TileSetAtlasSource_q4wcf")
 sources/1 = SubResource("TileSetAtlasSource_jxun5")
 sources/2 = SubResource("TileSetAtlasSource_njkre")
@@ -1820,15 +1820,15 @@ tile_set = SubResource("TileSet_2sakk")
 position = Vector2(-65, -21)
 zoom = Vector2(2.4, 2.4)
 
-[node name="CharacterBody2D" parent="." unique_id=561695089 instance=ExtResource("11_cv8ft")]
+[node name="Dron" parent="." unique_id=561695089 instance=ExtResource("11_cv8ft")]
 position = Vector2(60, -76)
 
-[node name="CharacterBody2D2" parent="." unique_id=165857680 instance=ExtResource("12_sjyli")]
-position = Vector2(74, 67)
+[node name="RUedas" parent="." unique_id=165857680 instance=ExtResource("12_sjyli")]
+position = Vector2(68, 68)
 
 [node name="Prota" parent="." unique_id=1996198322 instance=ExtResource("13_xg7tu")]
 z_index = 2
-position = Vector2(-202, 66)
+position = Vector2(-207, -63)
 
 [node name="FlyingGraph" type="Node" parent="." unique_id=1984994205 node_paths=PackedStringArray("tilemap")]
 script = ExtResource("14_fiw8w")

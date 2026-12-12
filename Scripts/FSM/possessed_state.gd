@@ -6,12 +6,16 @@ extends State
 @export var attack_comp: MeleeAttackComponent
 @export var sprite: AnimatedSprite2D
 @export var possessed_tint: Color = Color(0.5, 0.9, 1.0, 1.0) # Tono azulado mientras está poseído
+@export var vision_node: VisionNode
 
 func enter(_msg: Dictionary = {}) -> void:
 	if team_comp:
 		team_comp.team = TeamComponent.Team.PLAYER
 	if sprite:
 		sprite.modulate = possessed_tint
+	if vision_node:
+		vision_node.show_vision = false
+		vision_node.show_debug = false
 
 func exit() -> void:
 	if velocity_comp:
@@ -22,7 +26,10 @@ func exit() -> void:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if sprite:
 		sprite.modulate = Color.WHITE
+	if vision_node:
+		vision_node.show_vision = true
 
+	
 func physics_update(_delta: float) -> void:
 	if not velocity_comp:
 		return

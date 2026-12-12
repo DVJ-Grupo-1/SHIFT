@@ -4,9 +4,9 @@ extends FollowState
 @export var pathfind_comp: FlyingPathfindComponent
 @export var max_range: float = 0.0 # 0.0 para melee, >0 para enemigo a distancia
 @export var min_range: float = 110.0
-@export var arrival_threshold: float = 12.0
 
-var last_known_position: Vector2
+
+
 var current_path: Array[Vector2] = []
 var recalc_timer: float = 0.0
 

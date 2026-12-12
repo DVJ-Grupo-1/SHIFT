@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://cvmah8tyv0a3u"]
 
+[ext_resource type="Script" uid="uid://cqi5rjtw74r7n" path="res://Scenes/goofyahrobot.gd" id="1_f5q1v"]
 [ext_resource type="Texture2D" uid="uid://dh0eoa2gmmpvg" path="res://Art/robotGoofy/Right sprite sheet sin sombra.png" id="1_mv1qq"]
 [ext_resource type="Script" uid="uid://ccpvftoe5hlq6" path="res://Scripts/ScriptsComponents/jump_sensor_component.gd" id="2_qq60b"]
 [ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="3_qq60b"]
@@ -15,6 +16,7 @@
 [ext_resource type="Script" uid="uid://c43wiw02yy07v" path="res://addons/arcbit/scripts/arcbit_beam_2d.gd" id="12_kxhd3"]
 [ext_resource type="SpriteFrames" uid="uid://bflqhvcbr5etu" path="res://addons/arcbit/frames/laser_small_blue.tres" id="13_grp0s"]
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="13_gs6i6"]
+[ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://Scenes/vision_node.tscn" id="16_pa2v2"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_gs6i6"]
 atlas = ExtResource("1_mv1qq")
@@ -210,8 +212,11 @@ size = Vector2(67, 8)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
 size = Vector2(11, 17)
 
-[node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680]
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node")]
 collision_layer = 4
+script = ExtResource("1_f5q1v")
+animation_comp = NodePath("AnimationComponent")
+vision_node = NodePath("VisionNode")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1482571895]
 scale = Vector2(0.75, 0.75)
@@ -230,25 +235,30 @@ target_position = Vector2(0, 65)
 
 [node name="StateMachine" type="Node" parent="." unique_id=1950952720 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("3_qq60b")
-initial_state = NodePath("FollowState")
+initial_state = NodePath("IdleState")
 
-[node name="IdleState" type="Node" parent="StateMachine" unique_id=1632099745 node_paths=PackedStringArray("velocity_component", "team")]
+[node name="IdleState" type="Node" parent="StateMachine" unique_id=1632099745 node_paths=PackedStringArray("velocity_component", "team", "vision_node", "sprite")]
 script = ExtResource("4_gs6i6")
 velocity_component = NodePath("../../VelocityComponent")
 team = NodePath("../../TeamComponent")
+vision_node = NodePath("../../VisionNode")
+sprite = NodePath("../../AnimatedSprite2D")
 
-[node name="FollowState" type="Node" parent="StateMachine" unique_id=301184410 node_paths=PackedStringArray("velocity_comp", "jump_sensor", "attack_comp")]
+[node name="FollowState" type="Node" parent="StateMachine" unique_id=301184410 node_paths=PackedStringArray("velocity_comp", "jump_sensor", "attack_comp", "vision_node", "sprite")]
 script = ExtResource("5_kxhd3")
 velocity_comp = NodePath("../../VelocityComponent")
 jump_sensor = NodePath("../../JumpSensorComponent")
 attack_comp = NodePath("../../LaserAttackComponent")
+vision_node = NodePath("../../VisionNode")
+sprite = NodePath("../../AnimatedSprite2D")
 
-[node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite")]
+[node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
 script = ExtResource("6_grp0s")
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../LaserAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
+vision_node = NodePath("../../VisionNode")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
 script = ExtResource("7_pa2v2")
@@ -301,3 +311,8 @@ sprite = NodePath("../AnimatedSprite2D")
 velocity_comp = NodePath("../VelocityComponent")
 health_comp = NodePath("../HealthComponent")
 attack_comp = NodePath("../LaserAttackComponent")
+
+[node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("16_pa2v2")]
+show_debug = false
+vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
+robot_body = NodePath("..")
