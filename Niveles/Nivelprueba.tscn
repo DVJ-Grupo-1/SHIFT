@@ -17,7 +17,8 @@
 [ext_resource type="PackedScene" uid="uid://b7jkawofhaytk" path="res://robocop.tscn" id="16_6auls"]
 [ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://Scripts/VFX/environment_particles.gd" id="17_c3h7h"]
 [ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://Scenes/TurretEnemy.tscn" id="17_lrkie"]
-[ext_resource type="Script" path="res://Scripts/VFX/level_lighting.gd" id="lvl_lighting"]
+[ext_resource type="PackedScene" path="res://Scenes/exit_terminal.tscn" id="19_yy0va"]
+[ext_resource type="Script" uid="uid://tw2nous2ao5b" path="res://Scripts/VFX/level_lighting.gd" id="lvl_lighting"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_q4wcf"]
 texture = ExtResource("1_u5i5a")
@@ -1851,5 +1852,9 @@ position = Vector2(-209, 73)
 script = ExtResource("17_c3h7h")
 follow_camera = true
 
-[node name="LevelLighting" type="Node" parent="."]
+[node name="LevelLighting" type="Node" parent="." unique_id=1176070154]
 script = ExtResource("lvl_lighting")
+
+[node name="TerminalSalida" parent="." unique_id=273782103 instance=ExtResource("19_yy0va")]
+position = Vector2(-100, 33)
+enemies_allowed = 1

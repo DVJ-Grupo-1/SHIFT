@@ -40,10 +40,11 @@ void fragment() {
 
 ## Se desbloquea cuando quedan como mucho estos enemigos vivos (0 = hay que eliminarlos a todos).
 @export var enemies_allowed: int = 0
-## Escena a la que se pasa al completar el nivel. Vacío = se reinicia el nivel actual.
+## Normalmente se deja vacío: el siguiente nivel sale de la lista de
+## Niveles/secuencia_niveles.tres. Rellénalo solo para saltarte esa lista.
 @export_file("*.tscn") var next_level: String = ""
-## Segundos entre entrar en la terminal y el cambio de nivel.
-@export var exit_delay: float = 1.2
+## Segundos entre entrar en la terminal y el inicio de la transición.
+@export var exit_delay: float = 0.45
 
 var is_unlocked: bool = false
 var is_completed: bool = false
@@ -144,30 +145,30 @@ func _complete(player: Node2D) -> void:
 	GlowLight.flash(self, _sprite.global_position, READY_COLOR, 220.0, 0.6)
 	AlertDirector.shake_camera(self, 4.0)
 
-	_fade_and_change_level()
+	_change_level()
 
 
-func _fade_and_change_level() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	add_child(layer)
-	var fade := ColorRect.new()
-	fade.color = Color(0.0, 0.0, 0.0, 0.0)
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(fade)
+## Nivel al que lleva esta terminal: el indicado a mano en [member next_level] o,
+## si está vacío, el siguiente de la secuencia del juego. Sin ninguno, se repite el actual.
+func target_level() -> String:
+	if not next_level.is_empty():
+		return next_level
+	var current := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	var sequence := LevelSequence.load_default()
+	var following := sequence.next_after(current) if sequence else ""
+	return following if not following.is_empty() else current
 
-	var tween := create_tween()
-	tween.tween_interval(exit_delay * 0.4)
-	tween.tween_property(fade, "color:a", 1.0, exit_delay * 0.6)
-	await tween.finished
+
+func _change_level() -> void:
+	# Un instante para ver cómo la terminal absorbe al jugador antes de la transición
+	await get_tree().create_timer(exit_delay).timeout
 	if not is_inside_tree():
 		return
-	Engine.time_scale = 1.0
-	if next_level.is_empty():
+	var target := target_level()
+	if target.is_empty():
 		get_tree().reload_current_scene()
 	else:
-		get_tree().change_scene_to_file(next_level)
+		LevelTransition.go(self, target, _sprite.global_position, READY_COLOR)
 
 
 func _build_sprite() -> void:

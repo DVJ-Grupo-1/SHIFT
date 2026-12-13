@@ -113,12 +113,12 @@ func _start_beam_fx() -> void:
 	_stop_beam_fx()
 	var color := _fx_color()
 
-	# Posiciones locales sobre +X: el componente ya está girado o volteado hacia el objetivo
-	for fraction in [0.0, 0.5, 1.0]:
-		var light := GlowLight.create(color, 46.0, 1.1)
-		light.flicker = 0.3
-		light.position = Vector2(attack_range * fraction, 0.0)
-		_beam_fx.append(light)
+	# Posiciones locales sobre +X: el componente ya está girado o volteado hacia el objetivo.
+	# Una única luz alargada que cubre el rayo entero.
+	var light := GlowLight.create_beam(color, attack_range + 30.0, 76.0, 1.2)
+	light.flicker = 0.25
+	light.position = Vector2(attack_range * 0.5, 0.0)
+	_beam_fx.append(light)
 
 	var shimmer := ParticleFX.emitter(ParticleFX.Kind.BEAM, color)
 	shimmer.amount = 28

@@ -18,6 +18,17 @@ func _ready() -> void:
 		_shimmer.emission_rect_extents = rect.size * 0.5
 	_shimmer.position = _hitbox_shape.position
 	add_child(_shimmer)
+
+	# Una sola luz alargada del tamaño del rayo, en lugar del punto de luz de la escena
+	if _light:
+		_light.queue_free()
+	var beam := rect.size if rect else Vector2(8.0, 48.0)
+	var vertical := beam.y >= beam.x
+	_light = GlowLight.create_beam(Color(1.0, 0.3, 0.25), maxf(beam.x, beam.y) + 28.0, 64.0, 1.0)
+	_light.flicker = 0.25
+	_light.rotation = PI * 0.5 if vertical else 0.0
+	_light.position = _hitbox_shape.position
+	add_child(_light)
 	_apply(false)
 
 

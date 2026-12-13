@@ -84,9 +84,17 @@ func _decorate_lasers(layer: TileMapLayer) -> void:
 		var center := layer.to_global(layer.map_to_local(cell))
 		var nodes: Array[Node2D] = []
 
-		var light := GlowLight.create(LASER_COLOR, 34.0, 0.9)
-		light.flicker = 0.25
-		nodes.append(light)
+		# Una sola luz para todo el rayo, colocada desde su celda superior
+		if _static_kind(layer, cell + Vector2i.UP) != Kind.LASER:
+			var cells := 1
+			while _static_kind(layer, cell + Vector2i(0, cells)) == Kind.LASER:
+				cells += 1
+			var tile_height := float(layer.tile_set.tile_size.y)
+			var light := GlowLight.create_beam(LASER_COLOR, cells * tile_height + 28.0, 64.0, 1.0)
+			light.flicker = 0.2
+			light.rotation = PI * 0.5
+			light.position = Vector2(0.0, (cells - 1) * tile_height * 0.5)
+			nodes.append(light)
 
 		var shimmer := ParticleFX.emitter(ParticleFX.Kind.BEAM, LASER_COLOR)
 		nodes.append(shimmer)

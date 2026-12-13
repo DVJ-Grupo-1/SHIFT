@@ -9,6 +9,10 @@ const SIZE := 128
 
 static var _cones: Dictionary = {}
 static var _vignette: Texture2D
+static var _capsule: Texture2D
+
+## Tamaño de la textura de cápsula (ancho x alto).
+const CAPSULE_SIZE := Vector2i(256, 64)
 
 
 ## Escala de textura con la que la luz llega exactamente a [param radius] píxeles.
@@ -46,6 +50,29 @@ static func cone(angle_degrees: float) -> Texture2D:
 	var texture := ImageTexture.create_from_image(image)
 	_cones[key] = texture
 	return texture
+
+
+## Luz alargada (un segmento horizontal con caída suave) para rayos: una sola
+## fuente de luz a lo largo de toda su longitud. Se estira escalando el nodo.
+static func capsule() -> Texture2D:
+	if _capsule:
+		return _capsule
+
+	var image := Image.create(CAPSULE_SIZE.x, CAPSULE_SIZE.y, false, Image.FORMAT_RGBA8)
+	var radius := CAPSULE_SIZE.y * 0.5
+	var start := Vector2(radius, radius)
+	var end := Vector2(CAPSULE_SIZE.x - radius, radius)
+	for y in CAPSULE_SIZE.y:
+		for x in CAPSULE_SIZE.x:
+			var point := Vector2(x + 0.5, y + 0.5)
+			# Distancia al segmento central, normalizada a 0..1
+			var closest := Vector2(clampf(point.x, start.x, end.x), radius)
+			var dist := point.distance_to(closest) / radius
+			var value := pow(clampf(1.0 - dist, 0.0, 1.0), 1.4)
+			image.set_pixel(x, y, Color(value, value, value, 1.0))
+
+	_capsule = ImageTexture.create_from_image(image)
+	return _capsule
 
 
 ## Viñeta para superponer a pantalla completa: transparente en el centro, opaca en los bordes.

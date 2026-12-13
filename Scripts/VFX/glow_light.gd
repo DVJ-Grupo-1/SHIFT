@@ -11,6 +11,8 @@ extends PointLight2D
 @export_range(0.0, 1.0) var flicker: float = 0.0
 
 var _base_energy: float = 1.0
+## Largo y ancho del resplandor cuando la luz es un rayo (cero = luz redonda).
+var _beam_size: Vector2 = Vector2.ZERO
 
 
 ## Crea una luz ya configurada; el llamador la añade donde quiera.
@@ -19,6 +21,16 @@ static func create(light_color: Color, light_radius: float, light_energy: float 
 	light.color = light_color
 	light.radius = light_radius
 	light.energy = light_energy
+	return light
+
+
+## Crea una luz alargada para un rayo: una sola fuente a lo largo de [param length]
+## píxeles (sobre el eje X local; gira el nodo para orientarla) con [param thickness] de ancho.
+static func create_beam(light_color: Color, length: float, thickness: float, light_energy: float = 1.0) -> GlowLight:
+	var light := GlowLight.new()
+	light.color = light_color
+	light.energy = light_energy
+	light._beam_size = Vector2(length, thickness)
 	return light
 
 
@@ -37,8 +49,13 @@ static func flash(context: Node, pos: Vector2, light_color: Color, light_radius:
 
 
 func _ready() -> void:
-	texture = LightTextures.radial()
-	texture_scale = LightTextures.scale_for(radius)
+	if _beam_size != Vector2.ZERO:
+		texture = LightTextures.capsule()
+		texture_scale = 1.0
+		scale = _beam_size / Vector2(LightTextures.CAPSULE_SIZE)
+	else:
+		texture = LightTextures.radial()
+		texture_scale = LightTextures.scale_for(radius)
 	_base_energy = energy
 	set_process(flicker > 0.0)
 

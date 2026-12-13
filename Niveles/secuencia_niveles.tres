@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="LevelSequence" format=3]
+
+[ext_resource type="Script" path="res://Scripts/level_sequence.gd" id="1_7p5n7"]
+
+[resource]
+script = ExtResource("1_7p5n7")
+levels = Array[String](["res://Niveles/Nivelprueba.tscn", "res://Niveles/level_1.tscn", "res://Niveles/nivel_01.tscn", "res://Niveles/nivel_02.tscn", "res://Niveles/nivel_03.tscn", "res://Niveles/nivel_04.tscn"])
