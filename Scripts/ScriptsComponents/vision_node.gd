@@ -208,19 +208,7 @@ func _has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 
 
 func _is_one_way_tile(hit: Dictionary) -> bool:
-	var layer := hit.get("collider") as TileMapLayer
-	if layer == null:
-		return false
-	# La celda se deduce del punto de impacto (un paso hacia dentro del tile): los
-	# tiles vecinos comparten cuerpo físico, así que el RID no identifica la celda.
-	var inside: Vector2 = hit["position"] - hit["normal"] * 2.0
-	var tile_data := layer.get_cell_tile_data(layer.local_to_map(layer.to_local(inside)))
-	if tile_data == null:
-		return false
-	for i in tile_data.get_collision_polygons_count(0):
-		if tile_data.is_collision_polygon_one_way(0, i):
-			return true
-	return false
+	return OneWayPlatforms.is_one_way_at(hit.get("collider") as TileMapLayer, hit["position"], hit["normal"])
 
 
 # --- Detección gradual -----------------------------------------------------

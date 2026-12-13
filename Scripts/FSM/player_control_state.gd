@@ -13,6 +13,10 @@ func physics_update(_delta: float) -> void:
 	if Input.is_action_just_pressed("saltar"):
 		velocity_component.jump()
 
+	# Bajar de una plataforma atravesable
+	if Input.is_action_just_pressed("abajo"):
+		OneWayPlatforms.drop_through(velocity_component.body)
+
 	if Input.is_action_just_pressed("poseer"):
 		state_machine.transition_to("PossessDashState")
 
