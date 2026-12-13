@@ -37,6 +37,12 @@ func physics_update(_delta: float) -> void:
 		return
 	# Al volver a pulsar posesión apunta a cámara lenta sin salir todavía del huésped;
 	# al soltar (o agotarse el tiempo) sale desde su posición e impulsa hacia el cursor
+	# Sobrecarga: detona al huésped y sale despedido hacia el cursor
+	if Input.is_action_just_pressed("sobrecarga") and possession_comp.can_overload():
+		possession_comp.end_aim()
+		body.global_position = possession_comp.overload()
+		state_machine.transition_to("PossessDashState")
+		return
 	if Input.is_action_just_pressed("poseer"):
 		possession_comp.begin_aim()
 	if possession_comp.should_release_aim():

@@ -16,10 +16,29 @@ const GLYPHS := {
 	"7": [7, 1, 1, 2, 2],
 	"8": [7, 5, 7, 5, 7],
 	"9": [7, 5, 7, 1, 7],
+	"+": [0, 2, 7, 2, 0],
 }
 const GLYPH_SIZE := Vector2i(3, 5)
 
-## Texto a mostrar (solo dígitos; el resto de caracteres se ignoran).
+## Número flotante que sube y se desvanece en [param pos] (p. ej. "+20" al curarse).
+static func pop(context: Node, pos: Vector2, label: String, tint: Color) -> void:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return
+	var tree := context.get_tree()
+	var host: Node = tree.current_scene if tree.current_scene else tree.root
+	var number := PixelNumber.new()
+	number.text = label
+	number.color = tint
+	number.z_index = ParticleFX.Z_INDEX + 2
+	host.add_child(number)
+	number.global_position = pos
+	var tween := number.create_tween()
+	tween.tween_property(number, "position:y", number.position.y - 16.0, 0.8).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN)
+	tween.tween_callback(number.queue_free)
+
+
+## Texto a mostrar (dígitos y "+"; el resto de caracteres se ignoran).
 var text: String = "":
 	set(value):
 		if text != value:

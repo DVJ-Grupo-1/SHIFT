@@ -11,3 +11,6 @@ extends Area2D
 @export var player_damage: float = -1.0
 ## Fuerza con la que empuja hacia atrás a quien golpea (0 = sin retroceso).
 @export var knockback: float = 0.0
+## Segundos que deja aturdido (sin ver ni moverse) al enemigo golpeado cuando
+## el ataque es del bando del jugador. 0 = no aturde.
+@export var stun_time: float = 0.0

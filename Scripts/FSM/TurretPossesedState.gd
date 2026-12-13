@@ -7,9 +7,15 @@ extends State
 @export var escena_bala: PackedScene
 @export var fire_cooldown: float = 0.3
 @export var possessed_tint: Color = Color(0.5, 0.9, 1.0, 1.0)
+## Velocidad y daño de las bolas cuando dispara el jugador (la IA usa los de la escena de la bala).
+@export var bullet_speed: float = 380.0
+@export var bullet_damage: float = 20.0
+## Nombre del papel de este huésped; lo muestra el HUD.
+@export var role: String = "AMETRALLADORA"
 
 var _timer: float = 0.0
 var _vision: VisionNode
+var _aura: CPUParticles2D
 
 func enter(_msg: Dictionary = {}) -> void:
 	if team_comp:
@@ -19,8 +25,14 @@ func enter(_msg: Dictionary = {}) -> void:
 	_vision = state_machine.get_parent().get_node_or_null("VisionNode") as VisionNode
 	if _vision:
 		_vision.set_possessed(true)
+	_aura = ParticleFX.emitter(ParticleFX.Kind.AURA, ParticleFX.PLAYER_COLOR)
+	state_machine.get_parent().add_child(_aura)
+	if is_instance_valid(cannon):
+		_aura.position = cannon.position
 
 func exit() -> void:
+	ParticleFX.fade_out(_aura)
+	_aura = null
 	if team_comp:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if is_instance_valid(cannon):
@@ -57,4 +69,9 @@ func _shoot(target_pos: Vector2) -> void:
 	get_tree().current_scene.add_child(bala)
 	if bala.has_method("setup"):
 		bala.setup(dir, team_comp)
+	if "speed" in bala:
+		bala.speed = bullet_speed
+	var bullet_hitbox := bala.get_node_or_null("HitboxComponent") as HitboxComponent
+	if bullet_hitbox:
+		bullet_hitbox.damage = bullet_damage
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, muzzle.global_position, dir, ParticleFX.team_color(team_comp))

@@ -8,6 +8,12 @@ extends MeleeAttackComponent
 @export var projectile_speed: float = 50.0
 @export var spawn_delay: float = 0.5 # Segundos de espera antes de soltar el proyectil (para cuadrar con la animación)
 
+@export_group("Possessed")
+## Multiplica la velocidad del proyectil cuando dispara el bando del jugador.
+@export var possessed_speed_multiplier: float = 1.0
+## Daño del proyectil cuando dispara el bando del jugador. 0 = el normal.
+@export var possessed_damage: float = 0.0
+
 @export_group("Shotgun")
 ## Proyectiles por disparo. Con más de uno se reparten en abanico (escopeta).
 @export_range(1, 12) var pellets: int = 1
@@ -60,14 +66,17 @@ func _spawn_projectile(aim_dir: Vector2) -> void:
 		projectile.global_position = spawn_pos
 		projectile.rotation = aim_dir.angle()
 
+	var by_player := team_comp != null and team_comp.team == TeamComponent.Team.PLAYER
+	var speed := projectile_speed * (possessed_speed_multiplier if by_player else 1.0)
+
 	# Pasar dirección y velocidad al proyectil
 	if projectile.has_method("launch"):
-		projectile.launch(aim_dir, projectile_speed)
+		projectile.launch(aim_dir, speed)
 	else:
 		if "direction" in projectile:
 			projectile.direction = aim_dir
 		if "speed" in projectile:
-			projectile.speed = projectile_speed
+			projectile.speed = speed
 
 	# Heredar el bando del disparador (clave cuando el jugador posee al enemigo).
 	# Sin bando, el HurtboxComponent ignora el impacto y el proyectil no hace daño.
@@ -80,6 +89,8 @@ func _spawn_projectile(aim_dir: Vector2) -> void:
 			proj_hitbox.team = team_comp
 		if proj_hitbox and projectile_damage > 0.0:
 			proj_hitbox.damage = projectile_damage
+		if proj_hitbox and by_player and possessed_damage > 0.0:
+			proj_hitbox.damage = possessed_damage
 
 
 func _fx_color() -> Color:

@@ -28,6 +28,7 @@ enum Kind {
 	MOTES,      ## Motas flotantes de ambiente
 	PORTAL,     ## Remolino de un portal
 	BEAM,       ## Chisporroteo a lo largo de un rayo láser (el llamador ajusta emission_rect_extents)
+	AURA,       ## Motas que suben alrededor de un cuerpo poseído
 }
 
 const PLAYER_COLOR := Color(0.45, 0.95, 1.0)
@@ -249,6 +250,19 @@ static func configure(p: CPUParticles2D, kind: Kind, dir: Vector2 = Vector2.ZERO
 			_speed(p, 3.0, 10.0)
 			_size(p, 1.0, 2.0)
 			p.color_ramp = _pulse(tint)
+		Kind.AURA:
+			p.amount = 22
+			p.lifetime = 0.7
+			p.explosiveness = 0.0
+			p.randomness = 1.0
+			p.direction = Vector2.UP
+			p.spread = 25.0
+			p.gravity = Vector2(0.0, -40.0)
+			p.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+			p.emission_sphere_radius = 9.0
+			_speed(p, 8.0, 26.0)
+			_size(p, 1.0, 2.0)
+			p.color_ramp = _fade(Color.WHITE, tint)
 		Kind.BEAM:
 			p.amount = 14
 			p.lifetime = 0.45

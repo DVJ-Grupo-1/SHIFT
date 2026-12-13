@@ -9,8 +9,17 @@ extends State
 @export var vision_node: VisionNode
 @export var anim_comp: AnimationComponent
 
-@export var move_speed_multiplier: float = 1.4   # 40% más rápido al moverse
+## Velocidad de movimiento mientras lo controla el jugador, en px/s (a pie va a 200).
+## La IA sigue usando el max_speed de su VelocityComponent.
+@export var possessed_speed: float = 160.0
 @export var attack_speed_multiplier: float = 1.5 # 50% más rápido al atacar
+## Alcance del ataque mientras está poseído. 0 = el mismo que usa la IA.
+@export var possessed_attack_range: float = 0.0
+## Nombre del papel de este huésped; lo muestra el HUD.
+@export var role: String = "HUÉSPED"
+
+var _aura: CPUParticles2D
+var _ai_attack_range: float = 0.0
 
 func enter(_msg: Dictionary = {}) -> void:
 	if team_comp:
@@ -19,13 +28,21 @@ func enter(_msg: Dictionary = {}) -> void:
 		sprite.modulate = possessed_tint
 		sprite.speed_scale = attack_speed_multiplier
 	if velocity_comp:
-		velocity_comp.speed_multiplier = move_speed_multiplier
+		velocity_comp.speed_multiplier = possessed_speed / maxf(velocity_comp.max_speed, 1.0)
 	if attack_comp:
 		attack_comp.attack_speed_multiplier = attack_speed_multiplier
+		_ai_attack_range = attack_comp.attack_range
+		if possessed_attack_range > 0.0:
+			attack_comp.attack_range = possessed_attack_range
 	if vision_node:
 		vision_node.set_possessed(true)
+	# Aura: se nota a simple vista qué cuerpo llevas
+	_aura = ParticleFX.emitter(ParticleFX.Kind.AURA, ParticleFX.PLAYER_COLOR)
+	state_machine.get_parent().add_child(_aura)
 
 func exit() -> void:
+	ParticleFX.fade_out(_aura)
+	_aura = null
 	if vision_node:
 		vision_node.set_possessed(false)
 	if velocity_comp:
@@ -34,6 +51,7 @@ func exit() -> void:
 	if attack_comp:
 		attack_comp.cancel_attack()
 		attack_comp.attack_speed_multiplier = 1.0
+		attack_comp.attack_range = _ai_attack_range
 	if team_comp:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if sprite:

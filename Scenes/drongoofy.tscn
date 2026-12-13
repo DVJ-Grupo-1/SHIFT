@@ -213,6 +213,8 @@ vision_node = NodePath("../../VisionNode")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=1064617785 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
 script = ExtResource("6_8nqox")
+possessed_speed = 210.0
+role = "INFILTRADOR"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
@@ -268,6 +270,9 @@ move_while_attacking = true
 [node name="HitboxComponent" type="Area2D" parent="AttackComponent" unique_id=1257016446 node_paths=PackedStringArray("team")]
 position = Vector2(66, 45)
 script = ExtResource("13_svoh3")
+damage = 35.0
+player_damage = 10.0
+stun_time = 2.0
 team = NodePath("../../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackComponent/HitboxComponent" unique_id=1118271415]

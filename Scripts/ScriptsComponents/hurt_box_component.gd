@@ -19,6 +19,7 @@ func _on_area_entered(area: Area2D) -> void:
 			var was_dead := health.is_dead
 			health.take_damage(_damage_from(hitbox))
 			_apply_knockback(hitbox)
+			_apply_stun(hitbox)
 			if not was_dead:
 				var push_dir := (global_position - hitbox.global_position).normalized()
 				ParticleFX.burst(self, ParticleFX.Kind.HIT, global_position, push_dir, ParticleFX.team_color(team))
@@ -62,3 +63,16 @@ func _apply_knockback(hitbox: HitboxComponent) -> void:
 	if hitbox.team and hitbox.team.get_parent() is Node2D:
 		source = (hitbox.team.get_parent() as Node2D).global_position
 	Knockback.apply(victim, Knockback.away_from(victim, source, hitbox.knockback))
+
+
+## Un ataque del jugador con stun_time deja al enemigo golpeado fuera de juego un momento.
+func _apply_stun(hitbox: HitboxComponent) -> void:
+	if hitbox.stun_time <= 0.0 or team == null or hitbox.team == null:
+		return
+	if team.team != TeamComponent.Team.ENEMY or hitbox.team.team != TeamComponent.Team.PLAYER:
+		return
+	if health and health.is_dead:
+		return
+	var fsm := get_parent().get_node_or_null("StateMachine") as StateMachine
+	if fsm and fsm.has_state("IdleState"):
+		fsm.transition_to("IdleState", {"stunned": hitbox.stun_time})

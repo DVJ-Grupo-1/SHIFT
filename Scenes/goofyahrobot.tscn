@@ -254,6 +254,9 @@ sprite = NodePath("../../AnimatedSprite2D")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node", "anim_comp")]
 script = ExtResource("6_grp0s")
+possessed_speed = 150.0
+possessed_attack_range = 150.0
+role = "FRANCOTIRADOR"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../LaserAttackComponent")

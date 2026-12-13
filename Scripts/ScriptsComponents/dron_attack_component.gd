@@ -4,6 +4,13 @@ extends MeleeAttackComponent
 ## el indicador parpadeando y partículas radiales en lugar de un tajo.
 
 
+func _ready() -> void:
+	# La descarga es un área centrada en el dron: no se orienta hacia el objetivo
+	# (girarla sacaba el hitbox de encima del dron y el golpe fallaba)
+	rotate_to_direction = false
+	super._ready()
+
+
 func _set_hitbox_active(active: bool) -> void:
 	super._set_hitbox_active(active)
 	if not visual_indicator:

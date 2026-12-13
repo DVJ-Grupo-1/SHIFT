@@ -44,7 +44,7 @@ cannon = NodePath("../../Up_turret")
 muzzle = NodePath("../../Up_turret/Muzzle")
 team_comp = NodePath("../../TeamComponent")
 escena_bala = ExtResource("4_qjled")
-fire_cooldown = 0.6
+fire_cooldown = 0.25
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("6_nux18")

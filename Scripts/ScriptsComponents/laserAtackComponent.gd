@@ -57,6 +57,7 @@ func try_attack(direction: Vector2) -> void:
 		laser.set(_charge_property, _base_charge_time / _speed_scale())
 
 	laser.length = attack_range
+	_fit_hitbox()
 	laser.fire()
 	_spawn_charge_fx()
 
@@ -144,3 +145,15 @@ func _stop_beam_fx() -> void:
 		else:
 			node.queue_free()
 	_beam_fx.clear()
+
+
+## Ajusta el hitbox al alcance actual del rayo (cambia al poseer al robot).
+func _fit_hitbox() -> void:
+	var rect := hitbox_shape.shape as RectangleShape2D
+	if rect == null or is_equal_approx(rect.size.x, attack_range):
+		return
+	# Copia propia: la forma es un recurso compartido entre todas las instancias
+	rect = rect.duplicate()
+	rect.size.x = attack_range
+	hitbox_shape.shape = rect
+	hitbox_shape.position.x = attack_range * 0.5

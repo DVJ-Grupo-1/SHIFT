@@ -14,6 +14,20 @@ signal host_died
 ## Longitud de la línea de apuntado, en píxeles.
 @export var aim_line_length: float = 110.0
 
+@export_group("Heal")
+## Vida que recupera el jugador cada vez que posee un cuerpo.
+@export var heal_on_possess: float = 20.0
+## Extra por encadenar: poseer otro cuerpo antes de [member chain_window] segundos tras salir del anterior.
+@export var chain_bonus: float = 15.0
+@export var chain_window: float = 2.5
+
+@export_group("Overload")
+## Segundos de posesión necesarios para poder sobrecargar al huésped.
+@export var overload_charge_time: float = 4.0
+## Daño de la explosión a los enemigos cercanos.
+@export var overload_damage: float = 80.0
+@export var overload_radius: float = 70.0
+
 @export_group("")
 ## Segundos que el huésped queda aturdido (reiniciándose) después de expulsar al jugador.
 @export var reboot_time: float = 1.5
@@ -29,6 +43,10 @@ var cover_blown: bool = false
 var is_aiming: bool = false
 
 var _aim_started_msec: int = 0
+## Segundos que lleva dentro del huésped actual (carga de la sobrecarga).
+var _possession_time: float = 0.0
+## Segundos desde que salió del último huésped (para la cadena).
+var _time_since_eject: float = 999.0
 var _aim_line: Line2D
 
 var _ignored_host: Node2D = null
@@ -175,7 +193,57 @@ func _update_aim_line() -> void:
 	_aim_line.points = PackedVector2Array([origin, origin + direction * length])
 
 
+# --- Sobrecarga ----------------------------------------------------------------
+
+## Carga de la sobrecarga, de 0 a 1.
+func overload_ratio() -> float:
+	if not is_instance_valid(current_host):
+		return 0.0
+	return clampf(_possession_time / maxf(overload_charge_time, 0.01), 0.0, 1.0)
+
+
+func can_overload() -> bool:
+	return is_instance_valid(current_host) and overload_ratio() >= 1.0
+
+
+## Detona al huésped: el jugador sale despedido y el cuerpo explota, dañando a
+## los enemigos cercanos. Devuelve la posición desde la que sale el jugador.
+func overload() -> Vector2:
+	var host := current_host
+	var center := host.global_position
+	# Primero se suelta al jugador: si el huésped muriera con él dentro, moriría también
+	var eject_pos := eject_from_host()
+
+	for node in get_tree().get_nodes_in_group(VisionNode.GROUP):
+		var vision := node as VisionNode
+		var body := vision.get_parent() as Node2D
+		if body == null or body == host:
+			continue
+		var distance := body.global_position.distance_to(center)
+		if distance <= overload_radius:
+			var health := body.get_node_or_null("HealthComponent") as HealthComponent
+			if health:
+				health.take_damage(overload_damage)
+		# La explosión se oye: quien esté cerca sabe que el jugador anda por ahí
+		if distance <= overload_radius * 3.0:
+			vision.alert()
+
+	var host_health_comp := host.get_node_or_null("HealthComponent") as HealthComponent
+	if host_health_comp:
+		host_health_comp.take_damage(999999.0)
+
+	ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, center, Vector2.UP, ParticleFX.PLAYER_COLOR)
+	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, center, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
+	GlowLight.flash(self, center, ParticleFX.PLAYER_COLOR, overload_radius * 2.2, 0.45)
+	AlertDirector.shake_camera(self, 9.0)
+	return eject_pos
+
+
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(current_host):
+		_possession_time += delta
+	else:
+		_time_since_eject += delta
 	if _ignore_timer > 0.0:
 		_ignore_timer -= delta
 		if _ignore_timer <= 0.0:
@@ -230,6 +298,8 @@ func _possess(enemy: CharacterBody2D) -> void:
 	if host_health and not host_health.died.is_connected(_on_host_died):
 		host_health.died.connect(_on_host_died)
 
+	_possession_time = 0.0
+	_heal_on_possess(enemy)
 	possessed_enemy.emit(enemy)
 
 func eject_from_host() -> Vector2:
@@ -255,6 +325,7 @@ func eject_from_host() -> Vector2:
 	current_host = null
 	host_health = null
 	cover_blown = false
+	_time_since_eject = 0.0
 	ParticleFX.burst(self, ParticleFX.Kind.EJECT, eject_pos, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
 	return eject_pos
 
@@ -262,3 +333,18 @@ func _on_host_died() -> void:
 	current_host = null
 	host_health = null
 	host_died.emit()
+
+
+## Poseer cura; encadenar posesiones seguidas cura más.
+func _heal_on_possess(enemy: Node2D) -> void:
+	var health := get_parent().get_node_or_null("HealthComponent") as HealthComponent
+	if health == null or health.is_dead:
+		return
+	var amount := heal_on_possess
+	if _time_since_eject <= chain_window:
+		amount += chain_bonus
+	var before := health.current_health
+	health.heal(amount)
+	var gained := roundi(health.current_health - before)
+	if gained > 0:
+		PixelNumber.pop(self, enemy.global_position + Vector2(0.0, -20.0), "+%d" % gained, Color(0.35, 1.0, 0.6))

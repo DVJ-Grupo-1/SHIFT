@@ -13,6 +13,8 @@ signal attack_finished
 @export var cooldown: float = 1.0
 @export var attack_range: float = 36.0
 @export var move_while_attacking: bool = false
+## Gira el componente (y su hitbox) hacia la dirección del golpe. Los ataques en área lo desactivan.
+@export var rotate_to_direction: bool = true
 
 var can_attack: bool = true
 var is_attacking: bool = false
@@ -52,7 +54,7 @@ func try_attack(direction: Vector2) -> void:
 		return
 
 	var token := _begin_attack(direction)
-	if direction != Vector2.ZERO:
+	if rotate_to_direction and direction != Vector2.ZERO:
 		rotation = direction.angle()
 	_set_hitbox_active(true)
 	_spawn_attack_fx(direction)

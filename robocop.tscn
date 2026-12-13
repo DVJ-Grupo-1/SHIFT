@@ -256,6 +256,8 @@ sprite = NodePath("../../AnimatedSprite2D")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
 script = ExtResource("4_h24n1")
+possessed_speed = 170.0
+role = "ASALTO"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
@@ -297,7 +299,7 @@ muzzle = NodePath("../GunComponent/pistola/Marker2D")
 team_comp = NodePath("../TeamComponent")
 projectile_speed = 220.0
 pellets = 5
-spread_degrees = 26.0
+spread_degrees = 18.0
 projectile_damage = 25.0
 attack_range = 200.0
 

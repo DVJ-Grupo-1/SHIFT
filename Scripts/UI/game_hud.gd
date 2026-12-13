@@ -18,6 +18,8 @@ var _terminal: ExitTerminal
 var _health_title: Label
 var _health_bar: ProgressBar
 var _disguise: Label
+var _overload_title: Label
+var _overload_bar: ProgressBar
 var _alert: Label
 var _objective: Label
 var _aim_bar: ProgressBar
@@ -103,13 +105,26 @@ func _update_health() -> void:
 func _update_disguise() -> void:
 	var in_host := _possession != null and is_instance_valid(_possession.current_host)
 	_disguise.visible = in_host
+	_overload_title.visible = in_host
+	_overload_bar.visible = in_host
 	if not in_host:
 		return
+
+	# Sobrecarga: se llena mientras llevas el cuerpo; llena, se puede detonar
+	var charge := _possession.overload_ratio()
+	_overload_bar.value = charge * 100.0
+	var charged := charge >= 1.0
+	_overload_title.text = "SOBRECARGA LISTA  [Q]" if charged else "SOBRECARGA"
+	_overload_title.add_theme_color_override("font_color", UITheme.WARNING if charged else UITheme.TEXT_DIM)
+	UITheme.tint_bar(_overload_bar, UITheme.WARNING if charged else UITheme.TEXT_DIM)
+	# Papel del huésped (lo define su PossessedState) y si te han descubierto
+	var state := _possession.current_host.get_node_or_null("StateMachine/PossessedState")
+	var role := String(state.get("role")) if state and state.get("role") != null else "HUÉSPED"
 	if _possession.is_disguised():
-		_disguise.text = "OCULTO"
+		_disguise.text = "%s · OCULTO" % role
 		_disguise.add_theme_color_override("font_color", UITheme.ACCENT)
 	else:
-		_disguise.text = "DESCUBIERTO"
+		_disguise.text = "%s · DESCUBIERTO" % role
 		_disguise.add_theme_color_override("font_color", UITheme.DANGER)
 
 
@@ -205,6 +220,11 @@ func _build() -> void:
 	left.add_child(_health_bar)
 	_disguise = UITheme.label("OCULTO", UITheme.SIZE_SMALL, UITheme.ACCENT)
 	left.add_child(_disguise)
+	_overload_title = UITheme.label("SOBRECARGA", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
+	left.add_child(_overload_title)
+	_overload_bar = _make_bar(Vector2(BAR_SIZE.x, 6.0))
+	_overload_bar.value = 0.0
+	left.add_child(_overload_bar)
 
 	# Arriba en el centro: estado de alerta
 	_alert = UITheme.label("CALMA", UITheme.SIZE_NORMAL, UITheme.TEXT_DIM)
