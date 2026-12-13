@@ -4,7 +4,7 @@ extends MeleeAttackComponent
 @export var projectile_scene: PackedScene
 @export var muzzle: Node2D # Punto de salida del disparo (si se deja vacío, sale desde este nodo)
 @export var team_comp: TeamComponent # Bando del enemigo (para que al poseerlo dispare a otros enemigos)
-@export var projectile_speed: float = 300.0
+@export var projectile_speed: float = 50.0
 @export var spawn_delay: float = 0.0 # Segundos de espera antes de soltar el proyectil (para cuadrar con la animación)
 
 func _ready() -> void:

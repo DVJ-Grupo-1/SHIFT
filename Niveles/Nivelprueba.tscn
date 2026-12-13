@@ -10,12 +10,11 @@
 [ext_resource type="Texture2D" uid="uid://c4oxt6u0hps1n" path="res://Art/tileset1/2_Industrial_Tileset_1_Background.png" id="8_30idd"]
 [ext_resource type="Texture2D" uid="uid://cgy4wcnt71d5" path="res://Art/Tileset2/tileset.png" id="9_1mmko"]
 [ext_resource type="Texture2D" uid="uid://ckpfuwls4er5" path="res://Art/tileset3/spritesheet (1).png" id="10_mj8mw"]
-[ext_resource type="PackedScene" uid="uid://cdh1rn10bqht8" path="res://Scenes/drongoofy.tscn" id="11_cv8ft"]
 [ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://Scenes/goofyahrobot.tscn" id="12_sjyli"]
 [ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://Scenes/Prota.tscn" id="13_xg7tu"]
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://Scripts/flyingGraph.gd" id="14_fiw8w"]
 [ext_resource type="PackedScene" uid="uid://n6qytq6tt54q" path="res://Scenes/jumpzone.tscn" id="15_6k6dc"]
-[ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://big_dron.tscn" id="16_6auls"]
+[ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://Scenes/big_dron.tscn" id="16_6auls"]
 [ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://Scenes/TurretEnemy.tscn" id="17_lrkie"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_q4wcf"]
@@ -1821,9 +1820,6 @@ tile_set = SubResource("TileSet_2sakk")
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1360926850]
 position = Vector2(-65, -21)
 zoom = Vector2(2.4, 2.4)
-
-[node name="Dron" parent="." unique_id=561695089 instance=ExtResource("11_cv8ft")]
-position = Vector2(60, -76)
 
 [node name="RUedas" parent="." unique_id=165857680 instance=ExtResource("12_sjyli")]
 position = Vector2(68, 68)

@@ -5,7 +5,7 @@ extends Node
 @export var velocity_comp: VelocityComponent
 @export var health_comp: HealthComponent
 @export var attack_comp: MeleeAttackComponent # <--- NUEVO
-
+@export var look_at_player: bool = false
 
 var is_locked: bool = false
 var is_attack_locked: bool = false
@@ -45,7 +45,8 @@ func _on_attack_started(direction: Vector2) -> void:
 	if health_comp and health_comp.is_dead:
 		return
 	# Orienta el sprite hacia el golpe aunque el enemigo esté quieto al atacar
-	if sprite and direction.x != 0.0:
+
+	if sprite and direction.x != 0.0 and not look_at_player:
 		sprite.flip_h = direction.x < 0.0
 
 	# Usa la misma ventana de is_attacking (attack_started -> attack_finished)

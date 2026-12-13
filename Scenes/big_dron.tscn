@@ -10,7 +10,7 @@
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="8_gh7fw"]
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="9_t3u0e"]
 [ext_resource type="Script" uid="uid://c0gr54crsvwwf" path="res://addons/arcbit/sprites/orb_projectile/ProjectileAttackComponent.gd" id="10_kgku2"]
-[ext_resource type="PackedScene" uid="uid://dwsmj04542jw2" path="res://BalaBigDron.tscn" id="11_kgku2"]
+[ext_resource type="PackedScene" uid="uid://dwsmj04542jw2" path="res://Scenes/BalaBigDron.tscn" id="11_kgku2"]
 [ext_resource type="Script" uid="uid://ccr006q2i03h7" path="res://Scripts/ScriptsComponents/flying_pathfinding_component.gd" id="12_mbibv"]
 [ext_resource type="Texture2D" uid="uid://c45da6dbykt87" path="res://Art/BigDron/Drone.png" id="12_whi0u"]
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://Scenes/vision_node.tscn" id="14_bjsy0"]
@@ -167,7 +167,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_o8vnt")
 }],
-"loop": 1,
+"loop": 0,
 "name": &"attack",
 "speed": 5.0
 }, {
@@ -208,7 +208,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_f7u4c")
 }],
-"loop": 1,
+"loop": 0,
 "name": &"death",
 "speed": 5.0
 }, {
@@ -260,7 +260,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_mbibv")
 }],
-"loop": 1,
+"loop": 0,
 "name": &"shoot",
 "speed": 5.0
 }]
@@ -268,6 +268,7 @@ animations = [{
 [node name="BigDron" type="CharacterBody2D" unique_id=1996198322]
 position = Vector2(2, -1)
 scale = Vector2(0.5, 0.5)
+collision_layer = 4
 
 [node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_kgku2")
@@ -280,13 +281,14 @@ team = NodePath("../../TeamComponent")
 vision_node = NodePath("../../VisionNode")
 sprite = NodePath("../../AnimatedSprite2D")
 
-[node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
+[node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node", "anim_comp")]
 script = ExtResource("3_54bmt")
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../ProjectileAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
+anim_comp = NodePath("../../FlyingAnimationComponent")
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=386324018 node_paths=PackedStringArray("velocity_comp", "pathfind_comp", "attack_comp", "anim_comp")]
 script = ExtResource("4_o8vnt")
@@ -330,7 +332,7 @@ shape = SubResource("CircleShape2D_rar15")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1826688857]
 sprite_frames = SubResource("SpriteFrames_8ug7u")
-animation = &"death"
+animation = &"shoot"
 
 [node name="Marker2D" type="Marker2D" parent="AnimatedSprite2D" unique_id=2047328869]
 position = Vector2(40, 0)
@@ -342,13 +344,14 @@ muzzle = NodePath("../AnimatedSprite2D/Marker2D")
 team_comp = NodePath("../TeamComponent")
 attack_range = 360.0
 
-[node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294 node_paths=PackedStringArray("sprite", "velocity_comp", "health_comp", "attack_comp")]
+[node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294 node_paths=PackedStringArray("state_machine", "sprite", "velocity_comp", "health_comp", "attack_comp")]
 script = ExtResource("15_3qx18")
-look_at_player = true
+state_machine = NodePath("../StateMachine")
 sprite = NodePath("../AnimatedSprite2D")
 velocity_comp = NodePath("../VelocityComponent")
 health_comp = NodePath("../HealthComponent")
 attack_comp = NodePath("../ProjectileAttackComponent")
+look_at_player = true
 
 [node name="VisionNode" parent="." unique_id=1322651396 instance=ExtResource("14_bjsy0")]
 vision_angle = 360.0

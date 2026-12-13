@@ -7,6 +7,7 @@ extends State
 @export var sprite: AnimatedSprite2D
 @export var possessed_tint: Color = Color(0.5, 0.9, 1.0, 1.0) # Tono azulado mientras está poseído
 @export var vision_node: VisionNode
+@export var anim_comp : AnimationComponent
 
 func enter(_msg: Dictionary = {}) -> void:
 	if team_comp:
@@ -34,7 +35,11 @@ func physics_update(_delta: float) -> void:
 	if attack_comp and attack_comp.should_lock_movement():
 		velocity_comp.stop()
 		return
-
+	if anim_comp and anim_comp.look_at_player and sprite:
+		var mouse_pos := sprite.get_global_mouse_position()
+		var dir_to_mouse := mouse_pos - sprite.global_position
+		anim_comp.aim_at(dir_to_mouse);
+		
 	# 1. Movimiento (se adapta automáticamente si el enemigo es terrestre o volador)
 	if velocity_comp.use_gravity:
 		var dir_x := Input.get_axis("izquierda", "derecha")
@@ -46,8 +51,15 @@ func physics_update(_delta: float) -> void:
 		velocity_comp.set_direction(dir)
 
 	# 2. Ataque orientado según hacia dónde mire el AnimatedSprite2D
-	if Input.is_action_just_pressed("atacar") and attack_comp:
+	if Input.is_action_just_pressed("atacar") and attack_comp and not anim_comp.look_at_player:
 		var aim_dir := Vector2.LEFT if (sprite and sprite.flip_h) else Vector2.RIGHT
 		attack_comp.try_attack(aim_dir)
+		if attack_comp.should_lock_movement():
+			velocity_comp.stop()
+	#ataque para cuando mira al cursor
+	if Input.is_action_just_pressed("atacar") and attack_comp and anim_comp.look_at_player:
+		var mouse_pos := sprite.get_global_mouse_position()
+		var dir_to_mouse := mouse_pos - sprite.global_position
+		attack_comp.try_attack(dir_to_mouse)
 		if attack_comp.should_lock_movement():
 			velocity_comp.stop()

@@ -70,13 +70,14 @@ animations = [{
 "texture": SubResource("AtlasTexture_v14ow")
 }],
 "loop": 1,
-"name": &"default",
+"name": &"piun",
 "speed": 15.0
 }]
 
-[node name="BalaBigDron" type="Area2D" unique_id=1147040068]
+[node name="BalaBigDron" type="Area2D" unique_id=1147040068 node_paths=PackedStringArray("anim")]
 scale = Vector2(0.5, 0.5)
 script = ExtResource("1_he7wv")
+anim = NodePath("AnimacionBala")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=365030560]
 shape = SubResource("CircleShape2D_8ug7u")
@@ -89,7 +90,8 @@ script = ExtResource("3_8jg7i")
 position = Vector2(-62, -46)
 shape = SubResource("CircleShape2D_7rdyg")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1540632904]
+[node name="AnimacionBala" type="AnimatedSprite2D" parent="." unique_id=1540632904]
 position = Vector2(-20, 0)
 sprite_frames = SubResource("SpriteFrames_8ug7u")
-frame_progress = 0.96950185
+animation = &"piun"
+frame_progress = 0.80236864

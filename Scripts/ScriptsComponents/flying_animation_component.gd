@@ -1,12 +1,13 @@
 class_name FlyingAnimationComponent
 extends AnimationComponent
-@export var look_at_player: bool = false
-@export var turn_speed: float = 15.0 # Velocidad de giro del cañón (sube el valor si lo quieres instantáneo)
+@export var turn_speed: float = 10.0 # Velocidad de giro del cañón (sube el valor si lo quieres instantáneo)
+@export var state_machine: StateMachine
 @export_group("Drone Hover Effect")
 @export var hover_amplitude: float = 4.0   # Píxeles que sube y baja
 @export var hover_speed: float = 4.5       # Velocidad de la oscilación
 @export var max_tilt_degrees: float = 10.0 # Inclinación al avanzar (pon 0 si no quieres que rote)
 
+var in_follow_state:bool = false;
 
 var base_sprite_pos: Vector2
 var hover_time: float = 0.0
@@ -36,17 +37,21 @@ func _process(delta: float) -> void:
 	var vel := velocity_comp.body.velocity
 
 	# 2. Inclinación aerodinámica suave hacia la dirección de vuelo
-	var speed_ratio := clampf(vel.x / maxf(velocity_comp.max_speed, 1.0), -1.0, 1.0)
-	var target_tilt := speed_ratio * max_tilt_degrees
-	sprite.rotation_degrees = lerpf(sprite.rotation_degrees, target_tilt, clampf(10.0 * delta, 0.0, 1.0))
+	if not is_instance_valid(state_machine):
+		return
+	
+	if state_machine.current_state.name != "FollowState" or not look_at_player:
+		var speed_ratio := clampf(vel.x / maxf(velocity_comp.max_speed, 1.0), -1.0, 1.0)
+		var target_tilt := speed_ratio * max_tilt_degrees
+		sprite.rotation_degrees = lerpf(sprite.rotation_degrees, target_tilt, clampf(10.0 * delta, 0.0, 1.0))
 
 	if is_locked or is_attack_locked:
 		return
 
 	# 3. Voltear sprite según la dirección horizontal
-	if absf(vel.x) > 5.0:
+	if absf(vel.x)  > 5.0 and not look_at_player:
 		sprite.flip_h = vel.x < 0.0
-
+		
 	# 4. Reproducir 'fly' al moverse (si no existe esa animación, usa 'idle' automáticamente)
 	if vel.length() > 15.0 and sprite.sprite_frames and sprite.sprite_frames.has_animation("fly"):
 		_play_safe("fly")
@@ -56,7 +61,6 @@ func _process(delta: float) -> void:
 func aim_at(direction: Vector2, delta: float = 1.0) -> void:
 	if not sprite or direction == Vector2.ZERO:
 		return
-
 	sprite.flip_h = false
-	sprite.flip_v = direction.x < 0.0
+	#sprite.flip_v = direction.x < 0.0
 	sprite.rotation = lerp_angle(sprite.rotation, direction.angle(), minf(turn_speed * delta, 1.0))
