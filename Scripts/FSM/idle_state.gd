@@ -36,10 +36,14 @@ var player: Node2D
 
 ## Tiempo restante de sobresalto; negativo = todavía no ha detectado a nadie.
 var _startle_timer: float = -1.0
+## Tiempo restante de aturdimiento (reinicio tras expulsar al jugador).
+var _stun_timer: float = 0.0
+var _spark_timer: float = 0.0
 
 var _has_home: bool = false
 var _home: Vector2
 var _home_rotation: float = 0.0
+var _home_flip: bool = false
 var _returning: bool = false
 var _patrol_dir: float = 1.0
 var _pause_timer: float = 0.0
@@ -49,9 +53,11 @@ var _path: Array[Vector2] = []
 var _path_timer: float = 0.0
 
 
-func enter(_msg: Dictionary = {}) -> void:
+func enter(msg: Dictionary = {}) -> void:
 	player = get_tree().get_first_node_in_group("player") as Node2D
 	_startle_timer = -1.0
+	_stun_timer = msg.get("stunned", 0.0)
+	_spark_timer = 0.0
 	_pause_timer = 0.0
 	_stuck_timer = 0.0
 	_path.clear()
@@ -65,6 +71,7 @@ func enter(_msg: Dictionary = {}) -> void:
 		if vision_node and is_instance_valid(vision_node.follow_node):
 			_home_rotation = vision_node.follow_node.rotation
 		if sprite:
+			_home_flip = sprite.flip_h
 			_patrol_dir = -1.0 if sprite.flip_h else 1.0
 	_returning = body != null and _distance_from_home(body) > patrol_distance + 24.0
 
@@ -77,9 +84,12 @@ func enter(_msg: Dictionary = {}) -> void:
 		# Los fijos (torreta) la dejan hasta que el nivel se calma.
 		if velocity_component:
 			LastSeenGhost.clear(self, vision_node.get_instance_id())
+		vision_node.set_stunned(_stun_timer > 0.0)
 
 
 func exit() -> void:
+	if vision_node:
+		vision_node.set_stunned(false)
 	if velocity_component:
 		velocity_component.stop()
 		velocity_component.speed_multiplier = 1.0
@@ -88,6 +98,10 @@ func exit() -> void:
 func physics_update(delta: float) -> void:
 	if not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as Node2D
+
+	if _stun_timer > 0.0:
+		_reboot(delta)
+		return
 
 	# Solo actualiza hacia dónde mira si el enemigo usa AnimatedSprite2D
 	if sprite and vision_node:
@@ -120,7 +134,10 @@ func _patrol(delta: float) -> void:
 	if _returning:
 		_return_home(delta, body)
 	elif patrol_distance <= 0.0:
+		# Guardia fijo: en su puesto vuelve a mirar hacia donde miraba al principio
 		velocity_component.stop()
+		if sprite and absf(body.velocity.x) < 5.0:
+			sprite.flip_h = _home_flip
 	elif _pause_timer > 0.0:
 		_pause_timer -= delta
 		velocity_component.stop()
@@ -228,6 +245,25 @@ func _find_jump_sensor(body: Node) -> JumpSensorComponent:
 		if child is JumpSensorComponent:
 			return child
 	return null
+
+
+# --- Aturdimiento ----------------------------------------------------------
+
+## Reinicio tras expulsar al jugador: quieto, sin ver, soltando chispas.
+func _reboot(delta: float) -> void:
+	_stun_timer -= delta
+	if velocity_component:
+		velocity_component.stop()
+
+	_spark_timer -= delta
+	if _spark_timer <= 0.0:
+		_spark_timer = 0.25
+		var origin := state_machine.get_parent() as Node2D
+		if origin:
+			ParticleFX.burst(self, ParticleFX.Kind.HIT, origin.global_position, Vector2.UP, ParticleFX.PLAYER_COLOR)
+
+	if _stun_timer <= 0.0 and vision_node:
+		vision_node.set_stunned(false)
 
 
 # --- Detección -------------------------------------------------------------

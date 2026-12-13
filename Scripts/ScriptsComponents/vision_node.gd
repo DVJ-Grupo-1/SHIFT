@@ -70,6 +70,8 @@ var awareness: Awareness = Awareness.CALM
 var detection_progress := 0.0
 var player_detected := false
 var is_possessed := false
+## Aturdido (recién expulsado el jugador): ni ve ni detecta, y su luz parpadea.
+var is_stunned := false
 ## Última posición en la que vio al objetivo.
 var last_seen_position := Vector2.ZERO
 
@@ -107,7 +109,7 @@ func _process(delta: float) -> void:
 		facing_angle = follow_node.global_rotation
 
 	_update_light(delta)
-	_indicator.alerted = awareness == Awareness.ALERT and not is_possessed
+	_indicator.alerted = awareness == Awareness.ALERT and can_detect()
 	_indicator.progress = get_detection_percentage() if awareness == Awareness.SUSPICIOUS else 0.0
 
 	if show_vision or show_debug:
@@ -141,10 +143,25 @@ func track(target: Node2D) -> bool:
 
 
 func can_detect() -> bool:
-	return not is_possessed and not _is_dead
+	return not is_possessed and not is_stunned and not _is_dead
+
+
+## ¿Tiene a [param target] a la vista ahora mismo, aunque vaya disfrazado de robot?
+## Sirve para saber quién presencia algo sospechoso; no cambia el nivel de alerta.
+func witnesses(target: Node2D) -> bool:
+	var reach := vision_range * (chase_range_multiplier if awareness == Awareness.ALERT else 1.0)
+	return _in_sight(target, reach)
 
 
 func _sees(target: Node2D, max_range: float) -> bool:
+	# Un jugador dentro de un huésped sin descubrir pasa por un compañero
+	var possession := PossessionComponent.of(target)
+	if possession and possession.is_disguised():
+		return false
+	return _in_sight(target, max_range)
+
+
+func _in_sight(target: Node2D, max_range: float) -> bool:
 	if not is_instance_valid(target) or not can_detect():
 		return false
 
@@ -162,10 +179,46 @@ func _sees(target: Node2D, max_range: float) -> bool:
 			return false
 
 	# 3. Línea de visión
-	var query := PhysicsRayQueryParameters2D.create(origin, target.global_position, occluder_mask)
-	if robot_body:
-		query.exclude = [robot_body.get_rid()]
-	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+	return _has_line_of_sight(origin, target.global_position)
+
+
+## Rayo hasta [param to]. Las plataformas atravesables (one-way) no tapan la
+## vista cuando se mira desde abajo, igual que el jugador puede subir a través de ellas.
+func _has_line_of_sight(from: Vector2, to: Vector2) -> bool:
+	var space := get_world_2d().direct_space_state
+	var looking_up := to.y < from.y
+	var start := from
+	# Límite de plataformas seguidas que puede atravesar un mismo rayo
+	for i in 6:
+		var query := PhysicsRayQueryParameters2D.create(start, to, occluder_mask)
+		if robot_body:
+			query.exclude = [robot_body.get_rid()]
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return true
+		if not (looking_up and _is_one_way_tile(hit)):
+			return false
+		# Continúa el rayo desde el otro lado de la plataforma
+		start = hit.position + (to - from).normalized() * 12.0
+		if (to - start).dot(to - from) <= 0.0:
+			return true
+	return false
+
+
+func _is_one_way_tile(hit: Dictionary) -> bool:
+	var layer := hit.get("collider") as TileMapLayer
+	if layer == null:
+		return false
+	# La celda se deduce del punto de impacto (un paso hacia dentro del tile): los
+	# tiles vecinos comparten cuerpo físico, así que el RID no identifica la celda.
+	var inside: Vector2 = hit["position"] - hit["normal"] * 2.0
+	var tile_data := layer.get_cell_tile_data(layer.local_to_map(layer.to_local(inside)))
+	if tile_data == null:
+		return false
+	for i in tile_data.get_collision_polygons_count(0):
+		if tile_data.is_collision_polygon_one_way(0, i):
+			return true
+	return false
 
 
 # --- Detección gradual -----------------------------------------------------
@@ -197,6 +250,10 @@ func alert(propagate: bool = true) -> void:
 	player_detected = true
 	detection_progress = detection_time
 	_was_seeing = true
+	# Avisado por un compañero o por un golpe: sabe dónde está el jugador en este momento
+	var target := get_tree().get_first_node_in_group("player") as Node2D
+	if target:
+		last_seen_position = target.global_position
 	_set_awareness(Awareness.ALERT)
 	player_spotted.emit()
 	if propagate:
@@ -221,6 +278,16 @@ func get_detection_percentage() -> float:
 ## Mientras el jugador controla a este enemigo no detecta a nadie y su luz es cian.
 func set_possessed(value: bool) -> void:
 	is_possessed = value
+	if value:
+		detection_progress = 0.0
+		player_detected = false
+		_was_seeing = false
+		_set_awareness(Awareness.CALM)
+
+
+## Aturdido tras expulsar al jugador: pierde lo que sabía y no detecta hasta recuperarse.
+func set_stunned(value: bool) -> void:
+	is_stunned = value
 	if value:
 		detection_progress = 0.0
 		player_detected = false
@@ -266,6 +333,8 @@ func _update_light(delta: float) -> void:
 		return
 
 	_light.global_rotation = facing_angle
+	# Aturdido: la luz parpadea débil mientras se reinicia
+	_light.energy = light_energy * (randf_range(0.0, 0.35) if is_stunned else 1.0)
 
 	var target_color := CALM_COLOR
 	if is_possessed:

@@ -14,7 +14,12 @@ func enter(_msg: Dictionary = {}) -> void:
 	current_host = _msg.get("host")
 	if velocity_component:
 		velocity_component.stop()
+		# Dentro del huésped el cuerpo no tiene física propia: sin esto la gravedad lo
+		# sigue acelerando y queda cada vez más hundido bajo el huésped, y los enemigos
+		# (que miran y apuntan a su posición) fallan.
+		velocity_component.set_physics_process(false)
 	if body:
+		body.velocity = Vector2.ZERO
 		body.visible = false
 		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if body_collision:
@@ -34,7 +39,10 @@ func physics_update(_delta: float) -> void:
 		state_machine.transition_to("PossessDashState")
 
 func exit() -> void:
+	if velocity_component:
+		velocity_component.set_physics_process(true)
 	if body:
+		body.velocity = Vector2.ZERO
 		body.visible = true
 		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 		body.reset_physics_interpolation()

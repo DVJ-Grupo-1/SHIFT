@@ -41,6 +41,10 @@ func physics_update(delta: float) -> void:
 	if (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_action_pressed("atacar")) and _timer <= 0.0:
 		_shoot(mouse_world)
 		_timer = fire_cooldown
+		# Disparar delata: los enemigos que vean la torreta descubren al jugador
+		var possession := PossessionComponent.find(self)
+		if possession:
+			possession.expose_to_witnesses()
 
 func _shoot(target_pos: Vector2) -> void:
 	if not escena_bala or not is_instance_valid(muzzle):

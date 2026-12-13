@@ -8,6 +8,9 @@ extends Node
 ## colisión de cada tile, así no hay que mantenerlos a mano en los TileSet.
 
 const GROUP := &"level_lighting"
+## Sentido de descarte con el que un borde dibujado de izquierda a derecha solo
+## proyecta sombra cuando la luz está por encima de él.
+const ONE_WAY_CULL_MODE := OccluderPolygon2D.CULL_CLOCKWISE
 
 ## Color por el que se multiplica todo lo que no recibe luz.
 @export var darkness: Color = Color(0.2, 0.22, 0.34)
@@ -95,6 +98,26 @@ func _copy_collision_to_occluders(tile_data: TileData) -> void:
 		return
 	tile_data.set_occluder_polygons_count(0, count)
 	for i in count:
+		var points := tile_data.get_collision_polygon_points(0, i)
 		var occluder := OccluderPolygon2D.new()
-		occluder.polygon = tile_data.get_collision_polygon_points(0, i)
+		if tile_data.is_collision_polygon_one_way(0, i):
+			# Plataforma atravesable: solo su borde superior, y solo tapa la luz que
+			# viene de arriba. Desde abajo la luz (y la visión) la atraviesan.
+			occluder.closed = false
+			occluder.cull_mode = ONE_WAY_CULL_MODE
+			occluder.polygon = _top_edge(points)
+		else:
+			occluder.polygon = points
 		tile_data.set_occluder_polygon(0, i, occluder)
+
+
+## Borde superior de un polígono, de izquierda a derecha.
+func _top_edge(points: PackedVector2Array) -> PackedVector2Array:
+	var top := points[0].y
+	var left := points[0].x
+	var right := points[0].x
+	for point in points:
+		top = minf(top, point.y)
+		left = minf(left, point.x)
+		right = maxf(right, point.x)
+	return PackedVector2Array([Vector2(left, top), Vector2(right, top)])

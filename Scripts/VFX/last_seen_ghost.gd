@@ -29,16 +29,24 @@ static func show_at(context: Node, player: Node2D, pos: Vector2, shown_by_id: in
 	if ghost == null or not is_instance_valid(player):
 		return
 
-	var sprite := _find_sprite(player)
-	if sprite and sprite.sprite_frames:
-		ghost.texture = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
-		ghost.flip_h = sprite.flip_h
-		ghost.offset = sprite.offset
-		ghost.centered = sprite.centered
-		ghost.global_scale = sprite.global_scale
-		ghost.global_position = pos + (sprite.global_position - player.global_position)
-	else:
-		ghost.global_position = pos
+	# Si el jugador iba dentro de un huésped, lo que vieron fue el robot
+	var seen: Node2D = player
+	var possession := PossessionComponent.of(player)
+	if possession and is_instance_valid(possession.current_host):
+		seen = possession.current_host
+
+	ghost.global_position = pos
+	ghost.region_enabled = false
+	var animated := _find_child(seen, "AnimatedSprite2D") as AnimatedSprite2D
+	var still := _find_child(seen, "Sprite2D") as Sprite2D
+	if animated and animated.sprite_frames:
+		ghost.texture = animated.sprite_frames.get_frame_texture(animated.animation, animated.frame)
+		ghost._copy_pose(animated, animated.flip_h, animated.offset, animated.centered, seen, pos)
+	elif still:
+		ghost.texture = still.texture
+		ghost.region_enabled = still.region_enabled
+		ghost.region_rect = still.region_rect
+		ghost._copy_pose(still, still.flip_h, still.offset, still.centered, seen, pos)
 
 	ghost.shown_by = shown_by_id
 	ghost._appear()
@@ -69,11 +77,20 @@ static func _get_or_create(context: Node) -> LastSeenGhost:
 	return ghost
 
 
-static func _find_sprite(player: Node) -> AnimatedSprite2D:
-	for child in player.get_children():
-		if child is AnimatedSprite2D:
+static func _find_child(parent: Node, type_name: String) -> Node:
+	for child in parent.get_children():
+		if child.is_class(type_name):
 			return child
 	return null
+
+
+func _copy_pose(source: Node2D, flip: bool, sprite_offset: Vector2, use_center: bool, seen: Node2D, pos: Vector2) -> void:
+	flip_h = flip
+	offset = sprite_offset
+	centered = use_center
+	global_scale = source.global_scale
+	global_rotation = source.global_rotation
+	global_position = pos + (source.global_position - seen.global_position)
 
 
 func _ready() -> void:

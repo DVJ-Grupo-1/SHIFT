@@ -40,6 +40,13 @@ func exit() -> void:
 		sprite.modulate = Color.WHITE
 		sprite.speed_scale = 1.0
 
+## Atacar delata: los enemigos que vean al huésped descubren al jugador.
+func _expose() -> void:
+	var possession := PossessionComponent.find(self)
+	if possession:
+		possession.expose_to_witnesses()
+
+
 func physics_update(delta: float) -> void:
 	if not velocity_comp:
 		return
@@ -72,5 +79,6 @@ func physics_update(delta: float) -> void:
 		if velocity_comp.body:
 			origin = velocity_comp.body
 		attack_comp.try_attack(origin.get_global_mouse_position() - origin.global_position)
+		_expose()
 		if attack_comp.should_lock_movement():
 			velocity_comp.stop()

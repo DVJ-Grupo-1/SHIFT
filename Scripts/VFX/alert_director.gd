@@ -114,6 +114,10 @@ func _calm_down() -> void:
 	mode = Mode.CALM
 	_apply_multipliers()
 	LastSeenGhost.clear(self)
+	# Con el nivel en calma, un huésped descubierto vuelve a pasar por un robot más
+	var possession := PossessionComponent.find(self)
+	if possession:
+		possession.restore_cover()
 	mode_changed.emit(mode)
 
 
@@ -135,14 +139,18 @@ func _apply_multipliers() -> void:
 		var vision := node as VisionNode
 		if vision == null:
 			continue
-		# Un enemigo poseído es el jugador: no recibe el bonus de enemigo
-		var boosted := in_combat and not vision.is_possessed
+		# Un enemigo poseído es el jugador: recibe su bonus de velocidad, no el de enemigo
+		var speed := 1.0
+		var attack_speed := 1.0
+		if in_combat:
+			speed = player_speed if vision.is_possessed else enemy_speed
+			attack_speed = 1.0 if vision.is_possessed else enemy_attack_speed
 		var body := vision.get_parent()
 		for child in body.get_children():
 			if child is VelocityComponent:
-				child.combat_multiplier = enemy_speed if boosted else 1.0
+				child.combat_multiplier = speed
 			elif child is MeleeAttackComponent:
-				child.combat_multiplier = enemy_attack_speed if boosted else 1.0
+				child.combat_multiplier = attack_speed
 
 	for player in get_tree().get_nodes_in_group("player"):
 		for child in player.get_children():

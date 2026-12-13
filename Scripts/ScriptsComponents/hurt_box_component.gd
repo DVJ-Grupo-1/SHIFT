@@ -22,4 +22,20 @@ func _on_area_entered(area: Area2D) -> void:
 				var push_dir := (global_position - hitbox.global_position).normalized()
 				ParticleFX.burst(self, ParticleFX.Kind.HIT, global_position, push_dir, ParticleFX.team_color(team))
 				AlertDirector.shake_camera(self, 2.5)
+				_alert_if_attacked_by_player(hitbox)
 		hit_received.emit(hitbox)
+
+
+## Un enemigo golpeado por el bando del jugador sabe quién ha sido: se rompe el
+## disfraz del huésped y este enemigo da la alarma.
+func _alert_if_attacked_by_player(hitbox: HitboxComponent) -> void:
+	if team == null or hitbox.team == null:
+		return
+	if team.team != TeamComponent.Team.ENEMY or hitbox.team.team != TeamComponent.Team.PLAYER:
+		return
+	var possession := PossessionComponent.find(self)
+	if possession:
+		possession.blow_cover()
+	var vision := get_parent().get_node_or_null("VisionNode") as VisionNode
+	if vision:
+		vision.alert()
