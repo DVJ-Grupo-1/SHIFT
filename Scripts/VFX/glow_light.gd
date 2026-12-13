@@ -56,6 +56,7 @@ func _ready() -> void:
 	else:
 		texture = LightTextures.radial()
 		texture_scale = LightTextures.scale_for(radius)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_base_energy = energy
 	set_process(flicker > 0.0)
 

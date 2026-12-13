@@ -308,12 +308,14 @@ func _create_light() -> void:
 	if not light_enabled:
 		return
 	_light = PointLight2D.new()
-	_light.texture = LightTextures.cone(vision_angle)
-	_light.texture_scale = LightTextures.scale_for(vision_range)
+	# Textura a tamaño real (un texel por píxel del mundo) y sin suavizado: pixel art
+	_light.texture = LightTextures.cone(vision_angle, vision_range)
+	_light.texture_scale = 1.0
+	_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_light.color = CALM_COLOR
 	_light.energy = light_energy
 	_light.shadow_enabled = light_shadows
-	_light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	_light.shadow_filter = Light2D.SHADOW_FILTER_NONE # sombras de borde nítido
 	_light.position = vision_origin.position
 	add_child(_light)
 
@@ -339,7 +341,7 @@ func _update_light(delta: float) -> void:
 
 	# En alerta la luz crece igual que el rango de persecución
 	var reach := vision_range * (chase_range_multiplier if awareness == Awareness.ALERT else 1.0)
-	_light.texture_scale = lerpf(_light.texture_scale, LightTextures.scale_for(reach), blend)
+	_light.texture_scale = lerpf(_light.texture_scale, reach / vision_range, blend)
 
 
 # --- Depuración ------------------------------------------------------------

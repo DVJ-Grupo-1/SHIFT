@@ -59,7 +59,7 @@ var is_completed: bool = false
 
 var _sprite: AnimatedSprite2D
 var _outline: AnimatedSprite2D
-var _counter: Label
+var _counter: PixelNumber
 var _light: GlowLight
 var _swirl: CPUParticles2D
 var _check_timer: float = 0.0
@@ -257,18 +257,10 @@ func _snap_to_floor() -> void:
 
 
 func _build_counter() -> void:
-	_counter = Label.new()
-	_counter.add_theme_font_size_override("font_size", 8)
-	_counter.add_theme_color_override("font_color", LOCKED_COLOR)
-	_counter.add_theme_color_override("font_outline_color", Color.BLACK)
-	_counter.add_theme_constant_override("outline_size", 3)
-	_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_counter.size = Vector2(32.0, 12.0)
-	_counter.position = Vector2(-16.0, -HEIGHT - 14.0)
+	_counter = PixelNumber.new()
+	_counter.color = LOCKED_COLOR
+	_counter.position = Vector2(0.0, -HEIGHT - 4.0)
 	_counter.z_index = ParticleFX.Z_INDEX
-	var unshaded := CanvasItemMaterial.new()
-	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	_counter.material = unshaded
 	add_child(_counter)
 
 
