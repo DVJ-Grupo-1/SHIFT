@@ -1,0 +1,41 @@
+extends Node2D
+## Barrera láser intermitente. La animación "ciclo" enciende y apaga su hitbox;
+## este script hace que la luz y las chispas acompañen al rayo.
+
+@onready var _hitbox_shape: CollisionShape2D = $HitboxComponent/CollisionShape2D
+@onready var _light: GlowLight = get_node_or_null("GlowLight") as GlowLight
+@onready var _sparks: CPUParticles2D = get_node_or_null("Sparks") as CPUParticles2D
+
+var _was_active: bool = false
+var _shimmer: CPUParticles2D
+
+
+func _ready() -> void:
+	# Chisporroteo a lo largo del rayo, del tamaño de su hitbox
+	_shimmer = ParticleFX.emitter(ParticleFX.Kind.BEAM, Color(1.0, 0.3, 0.25))
+	var rect := _hitbox_shape.shape as RectangleShape2D
+	if rect:
+		_shimmer.emission_rect_extents = rect.size * 0.5
+	_shimmer.position = _hitbox_shape.position
+	add_child(_shimmer)
+	_apply(false)
+
+
+func _process(_delta: float) -> void:
+	var active := not _hitbox_shape.disabled
+	if active == _was_active:
+		return
+	_was_active = active
+	_apply(active)
+	if active:
+		# Chasquido al encenderse
+		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, Color(1.0, 0.3, 0.25))
+		GlowLight.flash(self, global_position, Color(1.0, 0.4, 0.3), 90.0, 0.2)
+
+
+func _apply(active: bool) -> void:
+	if _light:
+		_light.visible = active
+	if _sparks:
+		_sparks.emitting = active
+	_shimmer.emitting = active

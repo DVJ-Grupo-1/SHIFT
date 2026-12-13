@@ -28,7 +28,11 @@ const LASER_AREA := Rect2(-2.0, -5.0, 4.0, 10.0)
 ## Si es false solo dañan al bando del jugador (a pie o dentro de un huésped).
 @export var hurts_enemies: bool = false
 
+const LASER_COLOR := Color(1.0, 0.3, 0.25)
+
 var _layers: Array[TileMapLayer] = []
+## Efectos de cada celda de láser: [{layer, cell, nodes}] (para apagarlos con el rayo animado)
+var _laser_fx: Array[Dictionary] = []
 ## instance_id del cuerpo -> instante (s) a partir del cual puede volver a recibir daño
 var _next_hit: Dictionary = {}
 var _clock: float = 0.0
@@ -52,11 +56,13 @@ func _ready() -> void:
 	for layer in get_parent().find_children("*", "TileMapLayer", true, false):
 		if _has_hazards(layer):
 			_layers.append(layer)
+			_decorate_lasers(layer)
 	set_physics_process(not _layers.is_empty())
 
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
+	_sync_laser_fx()
 	for body in _victims():
 		if _clock < _next_hit.get(body.get_instance_id(), 0.0):
 			continue
@@ -65,6 +71,51 @@ func _physics_process(delta: float) -> void:
 			continue
 		_next_hit[body.get_instance_id()] = _clock + hit_interval
 		_hurt(body, hit)
+
+
+# --- Efectos visuales de los láseres -----------------------------------------
+
+## Da a cada tile de láser su resplandor rojo, un chisporroteo a lo largo del
+## rayo y chispas en los emisores de los extremos.
+func _decorate_lasers(layer: TileMapLayer) -> void:
+	for cell in layer.get_used_cells():
+		if _static_kind(layer, cell) != Kind.LASER:
+			continue
+		var center := layer.to_global(layer.map_to_local(cell))
+		var nodes: Array[Node2D] = []
+
+		var light := GlowLight.create(LASER_COLOR, 34.0, 0.9)
+		light.flicker = 0.25
+		nodes.append(light)
+
+		var shimmer := ParticleFX.emitter(ParticleFX.Kind.BEAM, LASER_COLOR)
+		nodes.append(shimmer)
+
+		# Extremos del rayo: la celda vecina de arriba/abajo ya no es láser
+		for step in [Vector2i.UP, Vector2i.DOWN]:
+			if _static_kind(layer, cell + step) == Kind.LASER:
+				continue
+			var sparks := ParticleFX.emitter(ParticleFX.Kind.SPARKS, LASER_COLOR)
+			sparks.amount = 6
+			sparks.direction = Vector2(0.0, -step.y) # hacia el interior del rayo
+			sparks.position = Vector2(0.0, step.y * 6.0)
+			nodes.append(sparks)
+
+		for node in nodes:
+			add_child(node)
+			node.global_position = center + node.position
+		_laser_fx.append({"layer": layer, "cell": cell, "nodes": nodes})
+
+
+## Apaga los efectos de un láser animado mientras su rayo está apagado.
+func _sync_laser_fx() -> void:
+	for entry in _laser_fx:
+		var active := _kind_at(entry["layer"], entry["cell"]) == Kind.LASER
+		for node: Node2D in entry["nodes"]:
+			if node is CPUParticles2D:
+				node.emitting = active
+			else:
+				node.visible = active
 
 
 # --- Quién puede recibir daño ------------------------------------------------

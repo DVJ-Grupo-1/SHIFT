@@ -27,6 +27,7 @@ enum Kind {
 	SPARKS,     ## Chisporroteo de peligros del entorno
 	MOTES,      ## Motas flotantes de ambiente
 	PORTAL,     ## Remolino de un portal
+	BEAM,       ## Chisporroteo a lo largo de un rayo láser (el llamador ajusta emission_rect_extents)
 }
 
 const PLAYER_COLOR := Color(0.45, 0.95, 1.0)
@@ -248,6 +249,17 @@ static func configure(p: CPUParticles2D, kind: Kind, dir: Vector2 = Vector2.ZERO
 			_speed(p, 3.0, 10.0)
 			_size(p, 1.0, 2.0)
 			p.color_ramp = _pulse(tint)
+		Kind.BEAM:
+			p.amount = 14
+			p.lifetime = 0.45
+			p.explosiveness = 0.0
+			p.randomness = 1.0
+			p.spread = 180.0
+			p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+			p.emission_rect_extents = Vector2(2.0, 8.0)
+			_speed(p, 4.0, 16.0)
+			_size(p, 1.0, 2.0)
+			p.color_ramp = _fade(Color.WHITE, tint)
 		Kind.PORTAL:
 			p.amount = 18
 			p.lifetime = 0.9

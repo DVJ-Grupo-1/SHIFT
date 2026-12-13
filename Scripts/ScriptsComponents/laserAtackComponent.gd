@@ -11,6 +11,8 @@ const _CHARGE_PROPERTIES: Array[StringName] = [&"charge_duration", &"charge_time
 
 var _charge_property: StringName = &""
 var _base_charge_time: float = -1.0
+## Luces y partículas vivas mientras el rayo está disparado.
+var _beam_fx: Array[Node2D] = []
 
 
 func _ready() -> void:
@@ -27,6 +29,7 @@ func _ready() -> void:
 
 func cancel_attack() -> void:
 	super.cancel_attack()
+	_stop_beam_fx()
 	if is_instance_valid(laser) and laser.has_method("stop"):
 		laser.stop()
 
@@ -55,6 +58,7 @@ func try_attack(direction: Vector2) -> void:
 
 	laser.length = attack_range
 	laser.fire()
+	_spawn_charge_fx()
 
 	while is_inside_tree() and token == _attack_token and is_instance_valid(laser) \
 			and laser.state == ArcbitBeam2D.State.CHARGE:
@@ -64,6 +68,7 @@ func try_attack(direction: Vector2) -> void:
 		return
 
 	if not is_instance_valid(laser) or not laser.is_active():
+		_stop_beam_fx()
 		_set_hitbox_active(false)
 		_end_attack()
 		can_attack = true
@@ -73,8 +78,11 @@ func try_attack(direction: Vector2) -> void:
 	_set_hitbox_active(true)
 	_spawn_attack_fx(aim_dir)
 
+	_start_beam_fx()
+
 	if not await _wait(attack_duration, token):
 		return
+	_stop_beam_fx()
 	_set_hitbox_active(false)
 	if is_instance_valid(laser):
 		laser.stop()
@@ -89,3 +97,50 @@ func _spawn_attack_fx(direction: Vector2) -> void:
 	var color := _fx_color()
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, global_position, direction, color)
 	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, global_position + direction * attack_range, direction, color)
+
+
+## Energía concentrándose en la boca del arma mientras carga.
+func _spawn_charge_fx() -> void:
+	var charge := ParticleFX.burst(self, ParticleFX.Kind.POSSESS, global_position, Vector2.ZERO, _fx_color())
+	if charge:
+		charge.emission_sphere_radius = 14.0
+		charge.amount = 16
+
+
+## Mientras el rayo está disparado: resplandor a lo largo de su recorrido,
+## chisporroteo sobre el rayo y chispas continuas donde termina.
+func _start_beam_fx() -> void:
+	_stop_beam_fx()
+	var color := _fx_color()
+
+	# Posiciones locales sobre +X: el componente ya está girado o volteado hacia el objetivo
+	for fraction in [0.0, 0.5, 1.0]:
+		var light := GlowLight.create(color, 46.0, 1.1)
+		light.flicker = 0.3
+		light.position = Vector2(attack_range * fraction, 0.0)
+		_beam_fx.append(light)
+
+	var shimmer := ParticleFX.emitter(ParticleFX.Kind.BEAM, color)
+	shimmer.amount = 28
+	shimmer.emission_rect_extents = Vector2(attack_range * 0.5, 2.0)
+	shimmer.position = Vector2(attack_range * 0.5, 0.0)
+	_beam_fx.append(shimmer)
+
+	var sparks := ParticleFX.emitter(ParticleFX.Kind.SPARKS, color)
+	sparks.amount = 14
+	sparks.position = Vector2(attack_range, 0.0)
+	_beam_fx.append(sparks)
+
+	for node in _beam_fx:
+		add_child(node)
+
+
+func _stop_beam_fx() -> void:
+	for node in _beam_fx:
+		if not is_instance_valid(node):
+			continue
+		if node is CPUParticles2D:
+			ParticleFX.fade_out(node)
+		else:
+			node.queue_free()
+	_beam_fx.clear()
