@@ -54,7 +54,12 @@ func _get_aim_direction() -> Vector2:
 		if not vision_node or vision_node.can_see_target(_player):
 			return _player.global_position - global_position
 
-	# En reposo sin ver al jugador, apunta hacia donde mire el hombro actual
+	# En reposo sin ver al jugador, apunta hacia donde mira el robot
+	if vision_node:
+		return Vector2.RIGHT.rotated(vision_node.facing_angle)
+	var body_sprite := get_parent().get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if body_sprite:
+		return Vector2.LEFT if body_sprite.flip_h else Vector2.RIGHT
 	return Vector2.LEFT if position.x < 0.0 else Vector2.RIGHT
 
 func _on_attack_started(_direction: Vector2) -> void:

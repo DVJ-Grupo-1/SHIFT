@@ -33,8 +33,12 @@ const POSSESSED_COLOR := Color(0.45, 0.95, 1.0)
 		facing_angle = 0.0 if value else PI
 ## Si se asigna, el cono apunta hacia donde rote ese nodo (el cañón de la torreta).
 @export var follow_node: Node2D
-## Desplaza el punto desde el que se mira (y la luz) respecto al origen del enemigo.
+## Punto desde el que se mira (y del que sale la luz) respecto al origen del enemigo.
+## Si se deja a cero se centra solo en el dibujo del robot.
 @export var eye_offset := Vector2.ZERO
+## Radio del círculo que el enemigo percibe (e ilumina) a su alrededor aunque
+## no esté mirando hacia ahí: el cono nace de ese círculo, no de un punto.
+@export var near_radius := 14.0
 ## Capas físicas que tapan la visión. Por defecto la 1 (World): las paredes ocultan al jugador.
 @export_flags_2d_physics var occluder_mask: int = 1
 ## Cuerpo del propio enemigo, para que sus rayos no choquen consigo mismo.
@@ -83,13 +87,15 @@ var _light: PointLight2D
 var _indicator: AlertIndicator
 var _is_dead := false
 var _was_seeing := false
+var _eye := Vector2.ZERO
+var _eye_sprite: AnimatedSprite2D
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
 	facing_angle = 0.0 if facing_right else PI
-	if eye_offset != Vector2.ZERO:
-		vision_origin.position = eye_offset
+	_locate_eye()
+	_place_eye()
 
 	vision_polygon.color = vision_color
 	vision_polygon.visible = show_vision
@@ -109,6 +115,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(follow_node):
 		facing_angle = follow_node.global_rotation
+	_place_eye()
 
 	_update_light(delta)
 	_indicator.alerted = awareness == Awareness.ALERT and can_detect()
@@ -174,8 +181,8 @@ func _in_sight(target: Node2D, max_range: float) -> bool:
 	if to_target.length() > max_range:
 		return false
 
-	# 2. Ángulo (con 360° no hay punto ciego)
-	if vision_angle < 360.0:
+	# 2. Ángulo (con 360° no hay punto ciego; pegado al enemigo tampoco)
+	if vision_angle < 360.0 and to_target.length() > near_radius:
 		var forward := Vector2.RIGHT.rotated(facing_angle)
 		if absf(forward.angle_to(to_target)) > deg_to_rad(vision_angle * 0.5):
 			return false
@@ -302,6 +309,58 @@ func _on_owner_died() -> void:
 		tween.tween_callback(_light.hide)
 
 
+# --- Origen de la visión -----------------------------------------------------
+
+## Calcula dónde está el "ojo": el centro del dibujo del robot, no el origen del
+## nodo (que en muchos sprites cae en un borde o fuera del cuerpo).
+func _locate_eye() -> void:
+	_eye = eye_offset
+	_eye_sprite = null
+	if eye_offset != Vector2.ZERO:
+		return
+
+	for child in get_parent().get_children():
+		var animated := child as AnimatedSprite2D
+		if animated == null or animated.sprite_frames == null:
+			continue
+		var frames := animated.sprite_frames
+		var animation: StringName = animated.animation
+		if not frames.has_animation(animation):
+			animation = frames.get_animation_names()[0]
+		var texture := frames.get_frame_texture(animation, 0)
+		var image := texture.get_image() if texture else null
+		if image == null or image.is_empty():
+			break
+		# Centro de la parte dibujada del fotograma, en coordenadas del sprite
+		var used := image.get_used_rect()
+		var center := Vector2(used.position) + Vector2(used.size) * 0.5
+		if animated.centered:
+			center -= Vector2(image.get_size()) * 0.5
+		_eye = (center + animated.offset) * animated.scale
+		_eye_sprite = animated
+		return
+
+	# Sin sprite legible: el centro de su colisión
+	for child in get_parent().get_children():
+		var collision := child as CollisionShape2D
+		if collision:
+			_eye = collision.position
+			return
+
+
+## Coloca el origen de la visión y la luz; se refleja cuando el sprite se voltea.
+func _place_eye() -> void:
+	var eye := _eye
+	if is_instance_valid(_eye_sprite):
+		if _eye_sprite.flip_h:
+			eye.x = -eye.x
+		eye += _eye_sprite.position
+	if vision_origin.position != eye:
+		vision_origin.position = eye
+		if _light:
+			_light.position = eye
+
+
 # --- Luz -------------------------------------------------------------------
 
 func _create_light() -> void:
@@ -309,7 +368,7 @@ func _create_light() -> void:
 		return
 	_light = PointLight2D.new()
 	# Textura a tamaño real (un texel por píxel del mundo) y sin suavizado: pixel art
-	_light.texture = LightTextures.cone(vision_angle, vision_range)
+	_light.texture = LightTextures.cone(vision_angle, vision_range, near_radius)
 	_light.texture_scale = 1.0
 	_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_light.color = CALM_COLOR

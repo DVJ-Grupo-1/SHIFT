@@ -29,10 +29,13 @@ static func radial() -> Texture2D:
 ## Cono de [param angle_degrees] apuntando a +X (se orienta rotando la luz), con
 ## alcance de [param radius] píxeles. La textura mide el doble del radio, así
 ## que con texture_scale = 1 cada texel es un píxel del mundo.
-static func cone(angle_degrees: float, radius: float = RADIAL_RADIUS) -> Texture2D:
+## [param core_radius] añade un pequeño círculo de luz alrededor del origen, para
+## que el cono no nazca de un punto afilado sino de una fuente con cuerpo.
+static func cone(angle_degrees: float, radius: float = RADIAL_RADIUS, core_radius: float = 0.0) -> Texture2D:
 	var angle := clampi(roundi(angle_degrees), 1, 360)
 	var reach := maxi(roundi(radius), 8)
-	var key := Vector2i(angle, reach)
+	var core := clampf(core_radius, 0.0, reach) / reach
+	var key := Vector3i(angle, reach, roundi(core_radius))
 	if _cones.has(key):
 		return _cones[key]
 
@@ -47,8 +50,9 @@ static func cone(angle_degrees: float, radius: float = RADIAL_RADIUS) -> Texture
 			var dist := sqrt(dx * dx + dy * dy) / reach
 			if dist >= 1.0:
 				continue
-			# Borde del cono en seco: se lee exactamente hasta dónde llega la visión
-			if angle < 360 and absf(atan2(dy, dx)) > half_angle:
+			# Borde del cono en seco: se lee exactamente hasta dónde llega la visión.
+			# Fuera del cono solo se ilumina el círculo que rodea a la fuente.
+			if angle < 360 and dist > core and absf(atan2(dy, dx)) > half_angle:
 				continue
 			data[y * size + x] = _banded(0.5 + 0.5 * (1.0 - dist))
 
