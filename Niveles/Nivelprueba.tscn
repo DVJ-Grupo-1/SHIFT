@@ -1856,5 +1856,5 @@ follow_camera = true
 script = ExtResource("lvl_lighting")
 
 [node name="TerminalSalida" parent="." unique_id=273782103 instance=ExtResource("19_yy0va")]
-position = Vector2(-100, 33)
+position = Vector2(-144, 32)
 enemies_allowed = 1

@@ -12,10 +12,18 @@ const ATLAS := preload("res://Art/tileset3/animetedobjects.png")
 ## Primer fotograma del quiosco en el atlas; los demás van a su derecha.
 const FRAME_REGION := Rect2(256.0, 96.0, 32.0, 48.0)
 const FRAME_COUNT := 4
+## Fila del fotograma donde acaba el dibujo (por debajo hay píxeles vacíos):
+## se usa para que la base del quiosco pise exactamente el suelo.
+const OPAQUE_BOTTOM := 42.0
+const OPAQUE_TOP := 8.0
+## Altura visible del quiosco.
+const HEIGHT := OPAQUE_BOTTOM - OPAQUE_TOP
 
 const READY_COLOR := Color(0.35, 1.0, 0.6)
 const LOCKED_COLOR := Color(1.0, 0.35, 0.3)
 
+## Solo dibuja el contorno (el quiosco en sí lo pinta otro sprite, que sí recibe
+## la luz del nivel). Sin iluminación, para que el aviso se vea a oscuras.
 const _OUTLINE_SHADER := "
 shader_type canvas_item;
 render_mode unshaded;
@@ -23,7 +31,7 @@ uniform vec4 outline_color : source_color = vec4(0.35, 1.0, 0.6, 1.0);
 uniform float width = 1.0;
 uniform float pulse_speed = 4.0;
 void fragment() {
-	vec4 base = texture(TEXTURE, UV);
+	float inside = texture(TEXTURE, UV).a;
 	// Hay contorno donde el píxel es transparente pero algún vecino no lo es
 	float around = 0.0;
 	for (int x = -1; x <= 1; x++) {
@@ -32,9 +40,7 @@ void fragment() {
 		}
 	}
 	float pulse = 0.65 + 0.35 * sin(TIME * pulse_speed);
-	vec4 outline = vec4(outline_color.rgb, outline_color.a * pulse * around * (1.0 - base.a));
-	COLOR = mix(outline, base, base.a);
-	COLOR.a = max(base.a, outline.a);
+	COLOR = vec4(outline_color.rgb, outline_color.a * pulse * around * (1.0 - inside));
 }
 "
 
@@ -45,11 +51,14 @@ void fragment() {
 @export_file("*.tscn") var next_level: String = ""
 ## Segundos entre entrar en la terminal y el inicio de la transición.
 @export var exit_delay: float = 0.45
+## Al empezar baja hasta apoyarse en el suelo que tenga debajo (hasta 64 px).
+@export var snap_to_floor: bool = true
 
 var is_unlocked: bool = false
 var is_completed: bool = false
 
 var _sprite: AnimatedSprite2D
+var _outline: AnimatedSprite2D
 var _counter: Label
 var _light: GlowLight
 var _swirl: CPUParticles2D
@@ -57,9 +66,14 @@ var _check_timer: float = 0.0
 
 
 func _ready() -> void:
+	# Detrás de los personajes y delante de los tiles: es parte del escenario
+	z_index = -1
+	_build_base()
 	_build_sprite()
 	_build_counter()
 	_set_unlocked(false, true)
+	if snap_to_floor:
+		_snap_to_floor.call_deferred()
 	# Los enemigos terminan de entrar en el árbol tras este _ready
 	_refresh.call_deferred()
 
@@ -105,22 +119,24 @@ func _refresh() -> void:
 func _set_unlocked(value: bool, silent: bool = false) -> void:
 	is_unlocked = value
 	_counter.visible = not value
-	_sprite.material = _outline_material() if value else null
+	# Apagada: pantalla fija y atenuada. Encendida: animada, con contorno y luz propia.
+	_outline.visible = value
 	_sprite.modulate = Color.WHITE if value else Color(0.55, 0.55, 0.6)
-	if value:
-		_sprite.play("on")
-	else:
-		_sprite.stop()
-		_sprite.frame = 0
+	for sprite in [_sprite, _outline]:
+		if value:
+			sprite.play("on")
+		else:
+			sprite.stop()
+			sprite.frame = 0
 
 	if value and _light == null:
 		_light = GlowLight.create(READY_COLOR, 70.0, 1.0)
-		_light.position = Vector2(0.0, -28.0)
+		_light.position = Vector2(0.0, -HEIGHT * 0.75) # a la altura de la pantalla
 		add_child(_light)
 		_swirl = ParticleFX.emitter(ParticleFX.Kind.PORTAL, READY_COLOR)
 		_swirl.emission_sphere_radius = 22.0
 		_swirl.local_coords = true
-		_swirl.position = Vector2(0.0, -26.0)
+		_swirl.position = Vector2(0.0, -HEIGHT * 0.6)
 		add_child(_swirl)
 
 	if value and not silent:
@@ -171,6 +187,28 @@ func _change_level() -> void:
 		LevelTransition.go(self, target, _sprite.global_position, READY_COLOR)
 
 
+## Sombra de contacto y placa de anclaje: lo que hace que el quiosco se lea
+## atornillado al suelo y no flotando.
+func _build_base() -> void:
+	var shadow := Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in 14:
+		var angle := TAU * i / 14.0
+		points.append(Vector2(cos(angle) * 13.0, sin(angle) * 2.5))
+	shadow.polygon = points
+	shadow.color = Color(0.0, 0.0, 0.0, 0.45)
+	add_child(shadow)
+
+	var plate := Polygon2D.new()
+	plate.polygon = PackedVector2Array([Vector2(-11.0, -2.0), Vector2(11.0, -2.0), Vector2(13.0, 0.0), Vector2(-13.0, 0.0)])
+	plate.color = Color(0.16, 0.17, 0.26)
+	add_child(plate)
+	var trim := Polygon2D.new()
+	trim.polygon = PackedVector2Array([Vector2(-11.0, -2.0), Vector2(11.0, -2.0), Vector2(11.0, -1.0), Vector2(-11.0, -1.0)])
+	trim.color = Color(0.35, 0.4, 0.55)
+	add_child(trim)
+
+
 func _build_sprite() -> void:
 	var frames := SpriteFrames.new()
 	frames.add_animation(&"on")
@@ -182,13 +220,40 @@ func _build_sprite() -> void:
 		frame.region = Rect2(FRAME_REGION.position + Vector2(FRAME_REGION.size.x * i, 0.0), FRAME_REGION.size)
 		frames.add_frame(&"on", frame)
 
+	# El origen del nodo es el suelo: se sube el sprite lo justo para que el
+	# último píxel dibujado del quiosco quede apoyado en él.
+	var sprite_position := Vector2(0.0, FRAME_REGION.size.y * 0.5 - OPAQUE_BOTTOM)
+
+	# Contorno (detrás): solo visible con la terminal desbloqueada
+	_outline = AnimatedSprite2D.new()
+	_outline.sprite_frames = frames
+	_outline.animation = &"on"
+	_outline.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_outline.position = sprite_position
+	_outline.material = _outline_material()
+	_outline.visible = false
+	add_child(_outline)
+
+	# El quiosco: recibe la luz y las sombras del nivel como cualquier otro objeto
 	_sprite = AnimatedSprite2D.new()
 	_sprite.sprite_frames = frames
 	_sprite.animation = &"on"
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# El origen del nodo queda en la base: se coloca apoyándolo en el suelo
-	_sprite.position = Vector2(0.0, -FRAME_REGION.size.y * 0.5)
+	_sprite.position = sprite_position
 	add_child(_sprite)
+
+
+## Baja la terminal hasta el suelo que tenga debajo, para que no haga falta
+## colocarla al píxel en el editor.
+func _snap_to_floor() -> void:
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var from := global_position + Vector2(0.0, -8.0)
+	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 72.0), 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		global_position.y = hit["position"].y
 
 
 func _build_counter() -> void:
@@ -199,7 +264,7 @@ func _build_counter() -> void:
 	_counter.add_theme_constant_override("outline_size", 3)
 	_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_counter.size = Vector2(32.0, 12.0)
-	_counter.position = Vector2(-16.0, -FRAME_REGION.size.y - 12.0)
+	_counter.position = Vector2(-16.0, -HEIGHT - 14.0)
 	_counter.z_index = ParticleFX.Z_INDEX
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
