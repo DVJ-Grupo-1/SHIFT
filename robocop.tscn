@@ -21,6 +21,9 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nq0f5"]
 size = Vector2(13, 17)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ul6ju"]
+size = Vector2(14, 22)
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_h24n1"]
 size = Vector2(10, 20)
 
@@ -283,6 +286,8 @@ health = NodePath("../HealthComponent")
 team = NodePath("../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]
+position = Vector2(0, 5)
+shape = SubResource("RectangleShape2D_ul6ju")
 
 [node name="AttackComponent" type="Node2D" parent="." unique_id=20370316 node_paths=PackedStringArray("muzzle", "team_comp")]
 position = Vector2(-66, -45)
@@ -290,7 +295,10 @@ script = ExtResource("10_h75kh")
 projectile_scene = ExtResource("11_ul6ju")
 muzzle = NodePath("../GunComponent/pistola/Marker2D")
 team_comp = NodePath("../TeamComponent")
-projectile_speed = 150.0
+projectile_speed = 220.0
+pellets = 5
+spread_degrees = 26.0
+projectile_damage = 25.0
 attack_range = 200.0
 
 [node name="FlyingPathfindingComponent" type="Node" parent="." unique_id=1994089687]
@@ -330,11 +338,8 @@ position = Vector2(3, 3)
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("15_h24n1")]
 vision_range = 190.0
-vision_angle = 80.0
-show_vision = false
-show_debug = false
-vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
 robot_body = NodePath("..")
+vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
 
 [node name="JumpSensorComponent2" type="Node2D" parent="." unique_id=1819381517]
 position = Vector2(-2, 7)

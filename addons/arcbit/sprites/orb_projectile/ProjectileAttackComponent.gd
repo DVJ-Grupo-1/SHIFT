@@ -8,6 +8,14 @@ extends MeleeAttackComponent
 @export var projectile_speed: float = 50.0
 @export var spawn_delay: float = 0.5 # Segundos de espera antes de soltar el proyectil (para cuadrar con la animación)
 
+@export_group("Shotgun")
+## Proyectiles por disparo. Con más de uno se reparten en abanico (escopeta).
+@export_range(1, 12) var pellets: int = 1
+## Apertura total del abanico, en grados.
+@export var spread_degrees: float = 0.0
+## Daño de cada proyectil. 0 = el que traiga la escena del proyectil.
+@export var projectile_damage: float = 0.0
+
 
 func try_attack(direction: Vector2) -> void:
 	if not can_attack or not projectile_scene:
@@ -22,8 +30,14 @@ func try_attack(direction: Vector2) -> void:
 	if spawn_delay > 0.0 and not await _wait(spawn_delay, token):
 		return
 
-	# 3. Instancia el proyectil en la escena principal (independiente del enemigo)
-	_spawn_projectile(aim_dir)
+	# 3. Instancia los proyectiles en la escena principal (independientes del enemigo)
+	for i in pellets:
+		var offset := 0.0
+		if pellets > 1:
+			offset = deg_to_rad(spread_degrees) * (float(i) / (pellets - 1) - 0.5)
+		_spawn_projectile(aim_dir.rotated(offset))
+	var spawn_pos := muzzle.global_position if muzzle else global_position
+	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, spawn_pos, aim_dir, _fx_color())
 
 	# 4. Mantiene la postura de ataque durante attack_duration
 	if not await _wait(attack_duration, token):
@@ -64,8 +78,8 @@ func _spawn_projectile(aim_dir: Vector2) -> void:
 		var proj_hitbox := projectile.get_node_or_null("HitboxComponent") as HitboxComponent
 		if proj_hitbox and proj_hitbox.team == null:
 			proj_hitbox.team = team_comp
-
-	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, spawn_pos, aim_dir, _fx_color())
+		if proj_hitbox and projectile_damage > 0.0:
+			proj_hitbox.damage = projectile_damage
 
 
 func _fx_color() -> Color:

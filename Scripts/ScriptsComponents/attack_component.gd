@@ -94,7 +94,8 @@ func _speed_scale() -> float:
 
 func _set_hitbox_active(active: bool) -> void:
 	if hitbox_shape:
-		hitbox_shape.disabled = not active
+		# Diferido: puede llamarse desde una señal de física (p. ej. al morir por un impacto)
+		hitbox_shape.set_deferred("disabled", not active)
 	if visual_indicator:
 		visual_indicator.visible = active
 
