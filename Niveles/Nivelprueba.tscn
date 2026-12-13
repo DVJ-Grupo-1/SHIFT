@@ -16,6 +16,7 @@
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://Scripts/flyingGraph.gd" id="14_fiw8w"]
 [ext_resource type="PackedScene" uid="uid://n6qytq6tt54q" path="res://Scenes/jumpzone.tscn" id="15_6k6dc"]
 [ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://big_dron.tscn" id="16_6auls"]
+[ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://Scenes/TurretEnemy.tscn" id="17_lrkie"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_q4wcf"]
 texture = ExtResource("1_u5i5a")
@@ -1844,3 +1845,6 @@ position = Vector2(-157.00002, 29.999998)
 scale = Vector2(0.2, 0.4)
 
 [node name="BigDron" parent="." unique_id=1996198322 instance=ExtResource("16_6auls")]
+
+[node name="TurretEnemy" parent="." unique_id=1582033559 instance=ExtResource("17_lrkie")]
+position = Vector2(-210, 74)

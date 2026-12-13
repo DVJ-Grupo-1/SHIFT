@@ -1,4 +1,4 @@
-d; Engine configuration file.
+; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
 ; since the parameters that go here are not all obvious.
 ;
@@ -7,6 +7,8 @@ d; Engine configuration file.
 ;   param=value ; assign values to parameters
 
 config_version=5
+
+dconfig_version=5
 
 [application]
 
@@ -30,6 +32,7 @@ version_control/autoload_on_startup=true
 flying_graph=""
 player=""
 enemy=""
+
 [input]
 
 saltar={

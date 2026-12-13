@@ -5,13 +5,14 @@ extends Area2D
 @export var max_lifetime: float = 4.0
 
 @onready var hitbox: HitboxComponent = $HitboxComponent
-
+@onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
 var direction: Vector2 = Vector2.RIGHT
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	if hitbox:
 		hitbox.area_entered.connect(_on_hitbox_area_entered)
+	animated_sprite.play("idle")
 
 	# Seguridad por si queda dando vueltas fuera de vista
 	get_tree().create_timer(max_lifetime).timeout.connect(queue_free)
@@ -26,7 +27,8 @@ func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
 
 func _on_body_entered(_body: Node2D) -> void:
-	# Choca contra una pared o el suelo del TileMap
+	if _body is CharacterBody2D:
+		return
 	queue_free()
 
 func _on_hitbox_area_entered(area: Area2D) -> void:
