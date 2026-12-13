@@ -65,7 +65,12 @@ func _possess(enemy: CharacterBody2D) -> void:
 func eject_from_host() -> Vector2:
 	var eject_pos := global_position
 	if is_instance_valid(current_host):
-		eject_pos = current_host.global_position
+		var eject_marker := current_host.get_node_or_null("EjectPoint") as Marker2D
+		if eject_marker:
+			eject_pos = eject_marker.global_position
+		else:
+			eject_pos = current_host.global_position
+
 		_ignored_host = current_host
 		_ignore_timer = eject_ignore_time
 		

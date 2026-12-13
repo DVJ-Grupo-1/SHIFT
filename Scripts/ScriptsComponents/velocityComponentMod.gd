@@ -12,6 +12,7 @@ extends Node
 @export var jump_velocity: float = -380.0
 
 var desired_direction: Vector2 = Vector2.ZERO
+var speed_multiplier: float = 1.0
 
 func set_direction(direction: Vector2) -> void:
 	desired_direction = direction.normalized()
@@ -31,18 +32,19 @@ func _physics_process(delta: float) -> void:
 	if not body:
 		return
 	
+	var effective_speed := max_speed * speed_multiplier
 	var weight := acceleration if desired_direction != Vector2.ZERO else friction
 	var t := clampf(weight * delta, 0.0, 1.0)
 	
 	if use_gravity:
 		# Terrestre: suaviza solo X, aplica gravedad en Y
-		var target_vx := desired_direction.x * max_speed
+		var target_vx := desired_direction.x * effective_speed
 		body.velocity.x = lerpf(body.velocity.x, target_vx, t)
 		if not body.is_on_floor():
 			body.velocity.y += gravity * delta
 	else:
 		# Volador: movimiento libre en 2D
-		var target_velocity := desired_direction * max_speed
+		var target_velocity := desired_direction * effective_speed
 		body.velocity = body.velocity.lerp(target_velocity, t)
 		
 	body.move_and_slide()

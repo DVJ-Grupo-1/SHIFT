@@ -212,7 +212,7 @@ size = Vector2(67, 8)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
 size = Vector2(11, 17)
 
-[node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node")]
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node") groups=["GroundEnemy"]]
 collision_layer = 4
 script = ExtResource("1_f5q1v")
 animation_comp = NodePath("AnimationComponent")
@@ -252,13 +252,14 @@ attack_comp = NodePath("../../LaserAttackComponent")
 vision_node = NodePath("../../VisionNode")
 sprite = NodePath("../../AnimatedSprite2D")
 
-[node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
+[node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node", "anim_comp")]
 script = ExtResource("6_grp0s")
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../LaserAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
+anim_comp = NodePath("../../AnimationComponent")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
 script = ExtResource("7_pa2v2")

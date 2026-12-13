@@ -1843,4 +1843,4 @@ scale = Vector2(0.2, 0.4)
 [node name="BigDron" parent="." unique_id=1996198322 instance=ExtResource("16_6auls")]
 
 [node name="TurretEnemy" parent="." unique_id=1582033559 instance=ExtResource("17_lrkie")]
-position = Vector2(-210, 74)
+position = Vector2(-209, 73)

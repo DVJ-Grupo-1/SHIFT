@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c8uukb5efoew3"]
 
-[ext_resource type="Script" uid="uid://i7638y1t270u" path="res://Scenes/bala_torreta.gd" id="1_lsfxp"]
+[ext_resource type="Script" uid="uid://i7638y1t270u" path="res://Scripts/ScriptPersonajes/bala_torreta.gd" id="1_lsfxp"]
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="1_oyjbn"]
 [ext_resource type="Texture2D" uid="uid://bful0ta4le300" path="res://Art/Turret/lightning_ball_loop_32_32x32_12f.png" id="2_lsfxp"]
 

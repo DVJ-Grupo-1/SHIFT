@@ -16,7 +16,7 @@
 [ext_resource type="Script" uid="uid://lsf50meefgpf" path="res://Scripts/ScriptsComponents/dron_attack_component.gd" id="14_w8wl5"]
 [ext_resource type="Texture2D" uid="uid://by3qp47ga4f4p" path="res://Art/drongoofy/electrical_area.png" id="16_5tfyb"]
 [ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scripts/ScriptsComponents/flying_animation_component.gd" id="16_su25c"]
-[ext_resource type="Script" uid="uid://b1eofs3gfdfry" path="res://Scenes/electrical_area.gd" id="17_5tfyb"]
+[ext_resource type="Script" uid="uid://b1eofs3gfdfry" path="res://Scripts/ScriptPersonajes/electrical_area.gd" id="17_5tfyb"]
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://Scenes/vision_node.tscn" id="18_qlld1"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1a7ug"]
@@ -191,7 +191,7 @@ radius = 9.055386
 [sub_resource type="CircleShape2D" id="CircleShape2D_uqksg"]
 radius = 18.027756
 
-[node name="CharacterBody2D2" type="CharacterBody2D" unique_id=561695089]
+[node name="CharacterBody2D2" type="CharacterBody2D" unique_id=561695089 groups=["FlyingEnemy"]]
 collision_layer = 4
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=107202636]

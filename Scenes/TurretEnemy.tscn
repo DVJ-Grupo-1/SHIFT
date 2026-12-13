@@ -2,12 +2,13 @@
 
 [ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="1_34gg1"]
 [ext_resource type="Script" uid="uid://mjm28n1polj7" path="res://Scripts/FSM/idle_state.gd" id="2_m4ig6"]
-[ext_resource type="Script" uid="uid://dbimdejvs10ug" path="res://Scenes/turret_attack_state.gd" id="3_156s8"]
+[ext_resource type="Script" uid="uid://dbimdejvs10ug" path="res://Scripts/FSM/turret_attack_state.gd" id="3_156s8"]
 [ext_resource type="PackedScene" uid="uid://c8uukb5efoew3" path="res://Scenes/BalaTorreta.tscn" id="4_qjled"]
-[ext_resource type="Script" uid="uid://bvo8p5mi4twe8" path="res://Scripts/TurretPossesedState.gd" id="5_qjled"]
+[ext_resource type="Script" uid="uid://bvo8p5mi4twe8" path="res://Scripts/FSM/TurretPossesedState.gd" id="5_qjled"]
 [ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="6_nux18"]
 [ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="8_otrou"]
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="10_di4xg"]
+[ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://Scenes/vision_node.tscn" id="11_msqwh"]
 [ext_resource type="Texture2D" uid="uid://d3mnoo245kjwh" path="res://Art/Turret/Up_turret.png" id="13_arj7c"]
 [ext_resource type="Texture2D" uid="uid://llbf8lan34ox" path="res://Art/Turret/Down_turret.png" id="14_452pc"]
 
@@ -17,20 +18,25 @@ size = Vector2(42, 37)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_a5ic5"]
 size = Vector2(42, 37)
 
-[node name="TurretEnemy" type="CharacterBody2D" unique_id=1996198322]
+[node name="TurretEnemy" type="CharacterBody2D" unique_id=1996198322 groups=["TurretEnemy"]]
 
-[node name="StateMachine" type="Node" parent="." unique_id=764825526]
+[node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_34gg1")
+initial_state = NodePath("IdleState")
 
-[node name="IdleState" type="Node" parent="StateMachine" unique_id=109316935]
+[node name="IdleState" type="Node" parent="StateMachine" unique_id=109316935 node_paths=PackedStringArray("team", "vision_node")]
 script = ExtResource("2_m4ig6")
+team = NodePath("../../TeamComponent")
+vision_node = NodePath("../../VisionNode")
 
-[node name="TurretAttackState" type="Node" parent="StateMachine" unique_id=1544870181 node_paths=PackedStringArray("cannon", "muzzle", "team_comp")]
+[node name="TurretAttackState" type="Node" parent="StateMachine" unique_id=1544870181 node_paths=PackedStringArray("cannon", "muzzle", "team_comp", "vision_node")]
 script = ExtResource("3_156s8")
 cannon = NodePath("../../Up_turret")
 muzzle = NodePath("../../Up_turret/Muzzle")
 team_comp = NodePath("../../TeamComponent")
+vision_node = NodePath("../../VisionNode")
 escena_bala = ExtResource("4_qjled")
+fire_cooldown = 0.8
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("cannon", "muzzle", "team_comp")]
 script = ExtResource("5_qjled")
@@ -38,6 +44,7 @@ cannon = NodePath("../../Up_turret")
 muzzle = NodePath("../../Up_turret/Muzzle")
 team_comp = NodePath("../../TeamComponent")
 escena_bala = ExtResource("4_qjled")
+fire_cooldown = 0.6
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("6_nux18")
@@ -60,6 +67,7 @@ position = Vector2(0, -11.5)
 shape = SubResource("RectangleShape2D_a5ic5")
 
 [node name="Up_turret" type="Sprite2D" parent="." unique_id=1435143547]
+texture_filter = 1
 position = Vector2(0, -16)
 texture = ExtResource("13_arj7c")
 
@@ -68,8 +76,17 @@ position = Vector2(14, 0)
 
 [node name="Down_turret" type="Sprite2D" parent="." unique_id=1055449504]
 z_index = -1
+texture_filter = 1
 position = Vector2(-4, -1)
 texture = ExtResource("14_452pc")
 
 [node name="TurretPivot" type="Node2D" parent="." unique_id=1486011238]
 position = Vector2(-7, -17)
+
+[node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("11_msqwh")]
+vision_angle = 360.0
+show_debug = false
+robot_body = NodePath("..")
+
+[node name="EjectPoint" type="Marker2D" parent="." unique_id=1433922829]
+position = Vector2(0, -26)
