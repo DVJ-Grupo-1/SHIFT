@@ -5,11 +5,14 @@ extends CharacterBody2D
 const MAX_DROP := 2000.0
 
 @export var health_comp: HealthComponent
+@onready var animated_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D2") as AnimatedSprite2D
 
 
 func _ready() -> void:
 	if not health_comp:
 		health_comp = get_node_or_null("HealthComponent") as HealthComponent
+	if health_comp and not health_comp.died.is_connected(_on_died):
+		health_comp.died.connect(_on_died)
 	# Las plataformas atravesables necesitan más margen del que traen los tiles
 	OneWayPlatforms.widen_margins(self)
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
@@ -46,3 +49,8 @@ func _drop_to_floor() -> void:
 	reset_physics_interpolation()
 	# Ya en su sitio: empieza escondido en una terminal de pared hasta la primera acción
 	SpawnTerminal.ensure(self)
+
+
+func _on_died() -> void:
+	if animated_sprite and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation("Muerte"):
+		animated_sprite.play("Muerte")
