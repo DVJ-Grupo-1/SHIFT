@@ -15,6 +15,8 @@ extends Node
 var desired_direction: Vector2 = Vector2.ZERO
 var jumps_remaining: int = 2
 var gravity_paused: bool = false
+## Bonus de velocidad en modo alarma (lo escribe AlertDirector).
+var combat_multiplier: float = 1.0
 var _was_on_floor: bool = true
 
 func set_direction(direction: Vector2) -> void:
@@ -50,14 +52,14 @@ func _physics_process(delta: float) -> void:
 
 		var weight := acceleration if desired_direction.x != 0.0 else friction
 		var t := clampf(weight * delta, 0.0, 1.0)
-		body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed, t)
+		body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed * combat_multiplier, t)
 
 		if not body.is_on_floor() and not gravity_paused:
 			body.velocity.y += gravity * delta
 	else:
 		var weight := acceleration if desired_direction != Vector2.ZERO else friction
 		var t := clampf(weight * delta, 0.0, 1.0)
-		body.velocity = body.velocity.lerp(desired_direction * max_speed, t)
+		body.velocity = body.velocity.lerp(desired_direction * max_speed * combat_multiplier, t)
 	# --- EMPUJE DE CINTAS TRANSPORTADORAS ---
 	if body.is_on_floor():
 		for i in body.get_slide_collision_count():

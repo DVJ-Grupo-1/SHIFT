@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://b1xb27315jfb0" path="res://Art/tileset3/animetedobjects.png" id="3_7p6j4"]
 [ext_resource type="Script" uid="uid://dchvji681hrwy" path="res://Scripts/ScriptsComponents/portal.gd" id="5_evi0p"]
 [ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://Scripts/VFX/environment_particles.gd" id="6_b812v"]
+[ext_resource type="Script" path="res://Scripts/VFX/level_lighting.gd" id="lvl_lighting"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_7p6j4"]
 texture = ExtResource("1_8ffim")
@@ -730,3 +731,6 @@ shape = SubResource("RectangleShape2D_u5bk5")
 [node name="AmbientParticles" type="CPUParticles2D" parent="." unique_id=1063196244]
 script = ExtResource("6_b812v")
 follow_camera = true
+
+[node name="LevelLighting" type="Node" parent="."]
+script = ExtResource("lvl_lighting")

@@ -38,6 +38,9 @@ const DUST_COLOR := Color(0.8, 0.8, 0.85, 0.6)
 ## Por encima de personajes y tiles, por debajo de una futura capa de UI.
 const Z_INDEX := 20
 
+## Material compartido sin iluminación: las partículas brillan aunque el nivel esté a oscuras.
+static var _unshaded: CanvasItemMaterial
+
 
 ## Color asociado al bando: cian para el jugador, naranja para los enemigos.
 static func team_color(team: TeamComponent) -> Color:
@@ -68,6 +71,8 @@ static func burst(
 	particles.global_position = pos
 	particles.finished.connect(particles.queue_free)
 	particles.emitting = true
+	if kind == Kind.MUZZLE:
+		GlowLight.flash(context, pos, tint, 60.0, 0.12)
 	return particles
 
 
@@ -96,6 +101,10 @@ static func configure(p: CPUParticles2D, kind: Kind, dir: Vector2 = Vector2.ZERO
 	var aim := dir.normalized() if dir != Vector2.ZERO else Vector2.UP
 
 	# Valores base comunes; cada preset solo cambia lo que necesita.
+	if _unshaded == null:
+		_unshaded = CanvasItemMaterial.new()
+		_unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	p.material = _unshaded
 	p.z_index = Z_INDEX
 	p.local_coords = false
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

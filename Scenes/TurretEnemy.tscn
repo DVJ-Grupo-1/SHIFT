@@ -83,8 +83,11 @@ texture = ExtResource("14_452pc")
 [node name="TurretPivot" type="Node2D" parent="." unique_id=1486011238]
 position = Vector2(-7, -17)
 
-[node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("11_msqwh")]
-vision_angle = 360.0
+[node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body", "follow_node") instance=ExtResource("11_msqwh")]
+vision_range = 210.0
+vision_angle = 60.0
+follow_node = NodePath("../Up_turret")
+eye_offset = Vector2(0, -16)
 show_debug = false
 robot_body = NodePath("..")
 

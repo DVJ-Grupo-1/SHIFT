@@ -9,18 +9,24 @@ extends State
 @export var possessed_tint: Color = Color(0.5, 0.9, 1.0, 1.0)
 
 var _timer: float = 0.0
+var _vision: VisionNode
 
 func enter(_msg: Dictionary = {}) -> void:
 	if team_comp:
 		team_comp.team = TeamComponent.Team.PLAYER
 	if is_instance_valid(cannon):
 		cannon.modulate = possessed_tint
+	_vision = state_machine.get_parent().get_node_or_null("VisionNode") as VisionNode
+	if _vision:
+		_vision.set_possessed(true)
 
 func exit() -> void:
 	if team_comp:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if is_instance_valid(cannon):
 		cannon.modulate = Color.WHITE
+	if _vision:
+		_vision.set_possessed(false)
 
 func physics_update(delta: float) -> void:
 	if _timer > 0.0:

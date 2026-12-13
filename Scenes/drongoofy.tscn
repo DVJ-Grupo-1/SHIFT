@@ -203,7 +203,7 @@ shape = SubResource("CircleShape2D_w060r")
 
 [node name="StateMachine" type="Node" parent="." unique_id=391650205 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("4_qlld1")
-initial_state = NodePath("FollowState")
+initial_state = NodePath("IdleState")
 
 [node name="IdleState" type="Node" parent="StateMachine" unique_id=1111894416 node_paths=PackedStringArray("velocity_component", "team", "vision_node")]
 script = ExtResource("5_of0is")
@@ -279,7 +279,9 @@ texture = ExtResource("16_5tfyb")
 script = ExtResource("17_5tfyb")
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("18_qlld1")]
+vision_range = 95.0
 vision_angle = 360.0
+detection_time = 0.4
 show_vision = false
 show_debug = false
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

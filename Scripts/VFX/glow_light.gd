@@ -1,0 +1,48 @@
+class_name GlowLight
+extends PointLight2D
+## Luz puntual redonda reutilizable (portales, proyectiles, peligros, destellos).
+
+## Alcance de la luz en píxeles.
+@export var radius: float = 48.0:
+	set(value):
+		radius = value
+		texture_scale = LightTextures.scale_for(radius)
+## 0 = luz estable; hasta 1 = parpadeo fuerte (maquinaria, láseres).
+@export_range(0.0, 1.0) var flicker: float = 0.0
+
+var _base_energy: float = 1.0
+
+
+## Crea una luz ya configurada; el llamador la añade donde quiera.
+static func create(light_color: Color, light_radius: float, light_energy: float = 1.0) -> GlowLight:
+	var light := GlowLight.new()
+	light.color = light_color
+	light.radius = light_radius
+	light.energy = light_energy
+	return light
+
+
+## Destello breve en [param pos] (coordenadas globales) que se apaga y se libera solo.
+static func flash(context: Node, pos: Vector2, light_color: Color, light_radius: float, duration: float = 0.25) -> void:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return
+	var tree := context.get_tree()
+	var host: Node = tree.current_scene if tree.current_scene else tree.root
+	var light := create(light_color, light_radius, 1.6)
+	host.add_child(light)
+	light.global_position = pos
+	var tween := light.create_tween()
+	tween.tween_property(light, "energy", 0.0, duration)
+	tween.tween_callback(light.queue_free)
+
+
+func _ready() -> void:
+	texture = LightTextures.radial()
+	texture_scale = LightTextures.scale_for(radius)
+	_base_energy = energy
+	set_process(flicker > 0.0)
+
+
+func _process(delta: float) -> void:
+	var target := _base_energy * (1.0 - flicker * randf())
+	energy = lerpf(energy, target, clampf(20.0 * delta, 0.0, 1.0))

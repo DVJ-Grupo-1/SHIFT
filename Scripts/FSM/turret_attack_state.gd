@@ -28,7 +28,7 @@ func physics_update(delta: float) -> void:
 		return
 
 	# Si pierde de vista al jugador con el cono, vuelve a IdleState
-	if vision_node and not vision_node.can_see_target(target):
+	if vision_node and not vision_node.track(target):
 		state_machine.transition_to("IdleState")
 		return
 

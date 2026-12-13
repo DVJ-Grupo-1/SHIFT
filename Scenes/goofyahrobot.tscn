@@ -314,7 +314,8 @@ health_comp = NodePath("../HealthComponent")
 attack_comp = NodePath("../LaserAttackComponent")
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("16_pa2v2")]
-vision_angle = 360.0
+vision_range = 170.0
+vision_angle = 70.0
 show_vision = false
 show_debug = false
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

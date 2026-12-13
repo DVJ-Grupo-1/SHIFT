@@ -19,6 +19,7 @@ func _ready() -> void:
 		_hitbox.area_entered.connect(_on_hitbox_area_entered)
 	if anim:
 		anim.play("piun")
+	add_child(GlowLight.create(ParticleFX.ENEMY_COLOR, 36.0, 0.9))
 
 
 func _physics_process(delta: float) -> void:

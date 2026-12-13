@@ -35,14 +35,14 @@ func physics_update(delta: float) -> void:
 
 	var body := velocity_comp.body
 	
-	# --- HOOK PARA EL FUTURO VISION COMPONENT ---
 	var can_see_player: bool = is_instance_valid(player)
+	if can_see_player and vision_node:
+		can_see_player = vision_node.track(player)
 	if can_see_player:
 		last_known_position = player.global_position
 	elif body.global_position.distance_to(last_known_position) <= arrival_threshold:
 		state_machine.transition_to("IdleState")
 		return
-	# --------------------------------------------
 
 	if can_see_player and attack_comp and attack_comp.is_in_range(body.global_position, last_known_position):
 		attack_comp.try_attack(last_known_position - body.global_position)

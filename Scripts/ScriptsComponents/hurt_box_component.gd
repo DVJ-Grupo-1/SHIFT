@@ -21,4 +21,5 @@ func _on_area_entered(area: Area2D) -> void:
 			if not was_dead:
 				var push_dir := (global_position - hitbox.global_position).normalized()
 				ParticleFX.burst(self, ParticleFX.Kind.HIT, global_position, push_dir, ParticleFX.team_color(team))
+				AlertDirector.shake_camera(self, 2.5)
 		hit_received.emit(hitbox)

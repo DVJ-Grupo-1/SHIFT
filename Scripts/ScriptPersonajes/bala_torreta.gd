@@ -13,6 +13,7 @@ func _ready() -> void:
 	if hitbox:
 		hitbox.area_entered.connect(_on_hitbox_area_entered)
 	animated_sprite.play("idle")
+	add_child(GlowLight.create(ParticleFX.ENEMY_COLOR, 36.0, 0.9))
 
 	# Seguridad por si queda dando vueltas fuera de vista
 	get_tree().create_timer(max_lifetime).timeout.connect(queue_free)

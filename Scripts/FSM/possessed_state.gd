@@ -22,8 +22,12 @@ func enter(_msg: Dictionary = {}) -> void:
 		velocity_comp.speed_multiplier = move_speed_multiplier
 	if attack_comp:
 		attack_comp.attack_speed_multiplier = attack_speed_multiplier
+	if vision_node:
+		vision_node.set_possessed(true)
 
 func exit() -> void:
+	if vision_node:
+		vision_node.set_possessed(false)
 	if velocity_comp:
 		velocity_comp.stop()
 		velocity_comp.speed_multiplier = 1.0
@@ -47,6 +51,10 @@ func physics_update(delta: float) -> void:
 	# Los enemigos que apuntan (drones con cañón) giran el sprite hacia el cursor
 	if anim_comp and anim_comp.look_at_player and sprite:
 		anim_comp.aim_at(sprite.get_global_mouse_position() - sprite.global_position, delta)
+
+	# La luz del huésped acompaña hacia donde mira
+	if vision_node and sprite and not (anim_comp and anim_comp.look_at_player):
+		vision_node.facing_right = not sprite.flip_h
 
 	# 1. Movimiento (terrestre o volador)
 	if velocity_comp.use_gravity:

@@ -234,7 +234,7 @@ animations = [{
 
 [node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_4680y")
-initial_state = NodePath("FollowState")
+initial_state = NodePath("IdleState")
 
 [node name="IdleState" type="Node" parent="StateMachine" unique_id=109316935 node_paths=PackedStringArray("velocity_component", "team", "vision_node", "sprite")]
 script = ExtResource("2_noq2b")
@@ -329,7 +329,8 @@ frame_progress = 1.0
 position = Vector2(3, 3)
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("15_h24n1")]
-vision_angle = 360.0
+vision_range = 190.0
+vision_angle = 80.0
 show_vision = false
 show_debug = false
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

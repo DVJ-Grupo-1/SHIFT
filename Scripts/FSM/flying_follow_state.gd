@@ -8,6 +8,8 @@ extends State
 @export var min_range: float = 110.0
 @export var arrival_threshold: float = 12.0
 @export var anim_comp: AnimationComponent
+## Si no se asigna, se usa el VisionNode del propio cuerpo.
+@export var vision_node: VisionNode
 
 var player: Node2D
 var last_known_position: Vector2
@@ -16,6 +18,8 @@ var recalc_timer: float = 0.0
 
 func enter(msg: Dictionary = {}) -> void:
 	player = get_tree().get_first_node_in_group("player")
+	if vision_node == null and velocity_comp and velocity_comp.body:
+		vision_node = velocity_comp.body.get_node_or_null("VisionNode") as VisionNode
 	current_path.clear()
 	recalc_timer = 0.0
 	if msg.has("target_pos"):
@@ -39,14 +43,14 @@ func physics_update(delta: float) -> void:
 
 	var body := velocity_comp.body
 		
-	# --- HOOK PARA EL FUTURO VISION COMPONENT ---
 	var can_see_player: bool = is_instance_valid(player)
+	if can_see_player and vision_node:
+		can_see_player = vision_node.track(player)
 	if can_see_player:
 		last_known_position = player.global_position
 	elif body.global_position.distance_to(last_known_position) <= arrival_threshold:
 		state_machine.transition_to("IdleState")
 		return
-	# --------------------------------------------
 	
 	if can_see_player and anim_comp and anim_comp.look_at_player:
 		var dir_to_player := (player.global_position - body.global_position).normalized()

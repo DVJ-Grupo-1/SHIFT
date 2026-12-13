@@ -45,7 +45,7 @@ func physics_update(_delta: float) -> void:
 	# 2. Comprobar visión real con VisionNode
 	var can_see_player: bool = false
 	if player and vision_node:
-		can_see_player = vision_node.can_see_target(player)
+		can_see_player = vision_node.track(player)
 
 	var body := velocity_comp.body
 

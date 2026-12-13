@@ -19,6 +19,9 @@ enum Preset {
 ## Margen extra alrededor de la pantalla al seguir a la cámara (evita ver aparecer las motas).
 @export var screen_margin: float = 1.25
 
+const GROUP := &"environment_particles"
+const ALARM_TINT := Color(1.0, 0.25, 0.2, 0.6)
+
 const _KINDS := {
 	Preset.MOTES: ParticleFX.Kind.MOTES,
 	Preset.SPARKS: ParticleFX.Kind.SPARKS,
@@ -27,6 +30,7 @@ const _KINDS := {
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	ParticleFX.configure(self, _KINDS[preset], Vector2.UP, tint)
 	one_shot = false
 	emitting = true
@@ -39,6 +43,14 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_follow_camera()
+
+
+## Modo alarma (0..1): las motas de ambiente se enrojecen y se aceleran.
+func set_alarm(intensity: float) -> void:
+	if preset != Preset.MOTES:
+		return
+	speed_scale = lerpf(1.0, 3.0, intensity)
+	modulate = Color.WHITE.lerp(ALARM_TINT / tint, intensity) if intensity > 0.0 else Color.WHITE
 
 
 func _follow_camera() -> void:

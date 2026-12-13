@@ -18,6 +18,8 @@ var can_attack: bool = true
 var is_attacking: bool = false
 ## >1 acelera duración y enfriamiento (lo sube PossessedState al poseer al enemigo).
 var attack_speed_multiplier: float = 1.0
+## Bonus de cadencia en modo alarma (lo escribe AlertDirector). Se multiplica con el anterior.
+var combat_multiplier: float = 1.0
 
 ## Cada ataque recibe un token; si cambia durante una espera, el ataque fue cancelado.
 var _attack_token: int = 0
@@ -81,8 +83,13 @@ func _end_attack() -> void:
 ## Espera [param seconds] (escalados por la velocidad de ataque).
 ## Devuelve false si el ataque se canceló o el nodo salió del árbol mientras tanto.
 func _wait(seconds: float, token: int) -> bool:
-	await get_tree().create_timer(seconds / maxf(attack_speed_multiplier, 0.1)).timeout
+	await get_tree().create_timer(seconds / _speed_scale()).timeout
 	return is_inside_tree() and token == _attack_token
+
+
+## Velocidad de ataque efectiva (posesión x alarma).
+func _speed_scale() -> float:
+	return maxf(attack_speed_multiplier * combat_multiplier, 0.1)
 
 
 func _set_hitbox_active(active: bool) -> void:

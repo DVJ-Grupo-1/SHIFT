@@ -54,6 +54,8 @@ func _handle_death() -> void:
 		var color := ParticleFX.team_color(body.get_node_or_null("TeamComponent") as TeamComponent)
 		ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, body.global_position, Vector2.UP, color)
 		ParticleFX.burst(self, ParticleFX.Kind.SMOKE, body.global_position)
+		GlowLight.flash(self, body.global_position, color, 110.0, 0.4)
+		AlertDirector.shake_camera(self, 6.0)
 
 	if remove_owner_delay < 0.0 or body.is_in_group("player"):
 		return

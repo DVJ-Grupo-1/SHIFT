@@ -13,6 +13,8 @@ extends Node
 
 var desired_direction: Vector2 = Vector2.ZERO
 var speed_multiplier: float = 1.0
+## Bonus de velocidad en modo alarma (lo escribe AlertDirector). Se multiplica con speed_multiplier.
+var combat_multiplier: float = 1.0
 
 func set_direction(direction: Vector2) -> void:
 	desired_direction = direction.normalized()
@@ -32,7 +34,7 @@ func _physics_process(delta: float) -> void:
 	if not body:
 		return
 	
-	var effective_speed := max_speed * speed_multiplier
+	var effective_speed := max_speed * speed_multiplier * combat_multiplier
 	var weight := acceleration if desired_direction != Vector2.ZERO else friction
 	var t := clampf(weight * delta, 0.0, 1.0)
 	

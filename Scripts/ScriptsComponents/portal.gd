@@ -24,6 +24,7 @@ func _ready() -> void:
 		swirl.emission_sphere_radius = particle_radius
 		swirl.local_coords = true
 		add_child(swirl)
+		add_child(GlowLight.create(PORTAL_COLOR, particle_radius * 3.5, 0.9))
 
 
 func _on_body_entered(body: Node2D) -> void:

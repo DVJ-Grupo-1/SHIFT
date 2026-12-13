@@ -51,7 +51,7 @@ func try_attack(direction: Vector2) -> void:
 
 	# Acelera la fase de carga al estar poseído y la restaura cuando el multiplicador vuelve a 1.
 	if _base_charge_time > 0.0:
-		laser.set(_charge_property, _base_charge_time / maxf(attack_speed_multiplier, 0.1))
+		laser.set(_charge_property, _base_charge_time / _speed_scale())
 
 	laser.length = attack_range
 	laser.fire()
