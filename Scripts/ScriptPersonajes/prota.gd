@@ -11,6 +11,8 @@ func _ready() -> void:
 		health_comp = get_node_or_null("HealthComponent") as HealthComponent
 	if health_comp:
 		health_comp.died.connect(_on_died)
+	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
+	TileHazards.ensure.call_deferred(self)
 
 
 func _on_died() -> void:
