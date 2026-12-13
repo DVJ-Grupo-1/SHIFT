@@ -15,6 +15,7 @@
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://Scripts/flyingGraph.gd" id="14_fiw8w"]
 [ext_resource type="PackedScene" uid="uid://n6qytq6tt54q" path="res://Scenes/jumpzone.tscn" id="15_6k6dc"]
 [ext_resource type="PackedScene" uid="uid://b7jkawofhaytk" path="res://robocop.tscn" id="16_6auls"]
+[ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://Scripts/VFX/environment_particles.gd" id="17_c3h7h"]
 [ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://Scenes/TurretEnemy.tscn" id="17_lrkie"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_q4wcf"]
@@ -1844,3 +1845,7 @@ scale = Vector2(0.2, 0.4)
 position = Vector2(-209, 73)
 
 [node name="BasicEnemy" parent="." unique_id=1996198322 instance=ExtResource("16_6auls")]
+
+[node name="AmbientParticles" type="CPUParticles2D" parent="." unique_id=1504760530]
+script = ExtResource("17_c3h7h")
+follow_camera = true

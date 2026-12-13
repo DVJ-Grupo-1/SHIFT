@@ -1,5 +1,6 @@
 class_name ProjectileAttackComponent
 extends MeleeAttackComponent
+## Ataque a distancia: instancia un proyectil en la escena en lugar de activar un hitbox propio.
 
 @export var projectile_scene: PackedScene
 @export var muzzle: Node2D # Punto de salida del disparo (si se deja vacío, sale desde este nodo)
@@ -7,43 +8,32 @@ extends MeleeAttackComponent
 @export var projectile_speed: float = 50.0
 @export var spawn_delay: float = 0.5 # Segundos de espera antes de soltar el proyectil (para cuadrar con la animación)
 
-func _ready() -> void:
-	super._ready()
 
 func try_attack(direction: Vector2) -> void:
 	if not can_attack or not projectile_scene:
 		return
 
-	can_attack = false
-	is_attacking = true
-	
 	var aim_dir := direction.normalized() if direction != Vector2.ZERO else Vector2.RIGHT
 
-	# 1. Dispara la señal para que AnimationComponent reproduzca "attack"
-	attack_started.emit(aim_dir)
-	
-	# 2. Espera opcional por si la animación tiene fotogramas de preparación antes de lanzar
-	if spawn_delay > 0.0:
-		await get_tree().create_timer(spawn_delay).timeout
-		if not is_inside_tree():
-			return
-	
-	# 3. Instanciar y lanzar el proyectil en la escena principal (independiente del enemigo)
-	
-	_spawn_projectile(aim_dir)
+	# 1. Avisa a AnimationComponent / GunComponent para que reproduzcan el ataque
+	var token := _begin_attack(aim_dir)
 
-	# 4. Mantener la postura de ataque durante attack_duration
-	await get_tree().create_timer(attack_duration).timeout
-	if not is_inside_tree():
+	# 2. Espera opcional por si la animación tiene fotogramas de preparación antes de lanzar
+	if spawn_delay > 0.0 and not await _wait(spawn_delay, token):
 		return
 
-	is_attacking = false
-	attack_finished.emit()
+	# 3. Instancia el proyectil en la escena principal (independiente del enemigo)
+	_spawn_projectile(aim_dir)
+
+	# 4. Mantiene la postura de ataque durante attack_duration
+	if not await _wait(attack_duration, token):
+		return
+	_end_attack()
 
 	# 5. Enfriamiento antes del siguiente disparo
-	await get_tree().create_timer(cooldown).timeout
-	if is_inside_tree():
+	if await _wait(cooldown, token):
 		can_attack = true
+
 
 func _spawn_projectile(aim_dir: Vector2) -> void:
 	var projectile := projectile_scene.instantiate()
@@ -65,8 +55,18 @@ func _spawn_projectile(aim_dir: Vector2) -> void:
 		if "speed" in projectile:
 			projectile.speed = projectile_speed
 
-	# Heredar el bando del disparador (clave cuando el jugador posee al enemigo)
+	# Heredar el bando del disparador (clave cuando el jugador posee al enemigo).
+	# Sin bando, el HurtboxComponent ignora el impacto y el proyectil no hace daño.
 	if team_comp:
 		var proj_team := projectile.get_node_or_null("TeamComponent") as TeamComponent
 		if proj_team:
 			proj_team.team = team_comp.team
+		var proj_hitbox := projectile.get_node_or_null("HitboxComponent") as HitboxComponent
+		if proj_hitbox and proj_hitbox.team == null:
+			proj_hitbox.team = team_comp
+
+	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, spawn_pos, aim_dir, _fx_color())
+
+
+func _fx_color() -> Color:
+	return ParticleFX.team_color(team_comp)

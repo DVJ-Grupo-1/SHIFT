@@ -18,20 +18,18 @@ func enter(_msg: Dictionary = {}) -> void:
 	if sprite:
 		sprite.modulate = possessed_tint
 		sprite.speed_scale = attack_speed_multiplier
-	if velocity_comp and "speed_multiplier" in velocity_comp:
+	if velocity_comp:
 		velocity_comp.speed_multiplier = move_speed_multiplier
-	if attack_comp and "attack_speed_multiplier" in attack_comp:
+	if attack_comp:
 		attack_comp.attack_speed_multiplier = attack_speed_multiplier
 
 func exit() -> void:
 	if velocity_comp:
 		velocity_comp.stop()
-		if "speed_multiplier" in velocity_comp:
-			velocity_comp.speed_multiplier = 1.0
+		velocity_comp.speed_multiplier = 1.0
 	if attack_comp:
 		attack_comp.cancel_attack()
-		if "attack_speed_multiplier" in attack_comp:
-			attack_comp.attack_speed_multiplier = 1.0
+		attack_comp.attack_speed_multiplier = 1.0
 	if team_comp:
 		team_comp.team = TeamComponent.Team.ENEMY
 	if sprite:
@@ -46,11 +44,9 @@ func physics_update(delta: float) -> void:
 		velocity_comp.stop()
 		return
 
-	
-
-	if anim_comp.look_at_player and sprite:
-		var mouse_pos := sprite.get_global_mouse_position()
-		anim_comp.aim_at(mouse_pos - sprite.global_position)
+	# Los enemigos que apuntan (drones con cañón) giran el sprite hacia el cursor
+	if anim_comp and anim_comp.look_at_player and sprite:
+		anim_comp.aim_at(sprite.get_global_mouse_position() - sprite.global_position, delta)
 
 	# 1. Movimiento (terrestre o volador)
 	if velocity_comp.use_gravity:
@@ -62,14 +58,11 @@ func physics_update(delta: float) -> void:
 		var dir := Input.get_vector("izquierda", "derecha", "arriba", "abajo")
 		velocity_comp.set_direction(dir)
 
-	# 2. Ataque (hacia el cursor o hacia donde mire el sprite)
-	if Input.is_action_just_pressed("atacar") and attack_comp and not anim_comp.look_at_player:
-		var aim_dir: Vector2
-		aim_dir = Vector2.LEFT if (sprite and sprite.flip_h) else Vector2.RIGHT
-	if Input.is_action_just_pressed("atacar") and attack_comp and anim_comp.look_at_player:
-		var mouse_pos := sprite.get_global_mouse_position()
-		var aim_dir = (mouse_pos - sprite.global_position)
-		
-		attack_comp.try_attack(aim_dir)
+	# 2. Ataque hacia el cursor (cada AttackComponent lo adapta: el láser solo usa el lado)
+	if Input.is_action_just_pressed("atacar") and attack_comp:
+		var origin: Node2D = attack_comp
+		if velocity_comp.body:
+			origin = velocity_comp.body
+		attack_comp.try_attack(origin.get_global_mouse_position() - origin.global_position)
 		if attack_comp.should_lock_movement():
 			velocity_comp.stop()

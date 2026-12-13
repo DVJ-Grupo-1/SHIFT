@@ -4,7 +4,7 @@ extends Node
 @export var sprite: AnimatedSprite2D
 @export var velocity_comp: VelocityComponent
 @export var health_comp: HealthComponent
-@export var attack_comp: MeleeAttackComponent # <--- NUEVO
+@export var attack_comp: MeleeAttackComponent
 @export var look_at_player: bool = false
 
 var is_locked: bool = false
@@ -17,7 +17,7 @@ func _ready() -> void:
 		health_comp.damaged.connect(_on_damaged)
 		health_comp.died.connect(_on_died)
 	if attack_comp:
-		attack_comp.attack_started.connect(_on_attack_started) # <--- NUEVO
+		attack_comp.attack_started.connect(_on_attack_started)
 		attack_comp.attack_finished.connect(_on_attack_finished)
 
 func _process(_delta: float) -> void:
@@ -40,6 +40,10 @@ func _process(_delta: float) -> void:
 		_play_safe("run")
 	else:
 		_play_safe("idle")
+
+## Orienta el sprite hacia una dirección. Solo lo implementan los enemigos que apuntan.
+func aim_at(_direction: Vector2, _delta: float = 1.0) -> void:
+	pass
 
 func _on_attack_started(direction: Vector2) -> void:
 	if health_comp and health_comp.is_dead:

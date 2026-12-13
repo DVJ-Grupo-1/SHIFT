@@ -44,12 +44,17 @@ func _on_area_entered(area: Area2D) -> void:
 	if team_comp and hurtbox.team and team_comp.is_hostile_to(hurtbox.team):
 		var enemy := hurtbox.get_parent() as CharacterBody2D
 		# Ignora temporalmente al enemigo del que acabas de salir
-		if enemy and enemy != _ignored_host and enemy.has_node("StateMachine"):
+		if enemy and enemy != _ignored_host and enemy.has_node("StateMachine") and not _is_dead(enemy):
 			_possess(enemy)
+
+func _is_dead(enemy: Node) -> bool:
+	var health := enemy.get_node_or_null("HealthComponent") as HealthComponent
+	return health != null and health.is_dead
 
 func _possess(enemy: CharacterBody2D) -> void:
 	is_seeking_host = false
 	current_host = enemy
+	ParticleFX.burst(self, ParticleFX.Kind.POSSESS, enemy.global_position, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
 
 	# 1. Cambiar la máquina de estados del enemigo a PossessedState
 	var enemy_fsm := enemy.get_node("StateMachine") as StateMachine
@@ -57,7 +62,7 @@ func _possess(enemy: CharacterBody2D) -> void:
 
 	# 2. Enlazar la vida del enemigo: si muere, Prota también muere
 	host_health = enemy.get_node_or_null("HealthComponent") as HealthComponent
-	if host_health:
+	if host_health and not host_health.died.is_connected(_on_host_died):
 		host_health.died.connect(_on_host_died)
 
 	possessed_enemy.emit(enemy)
@@ -83,6 +88,7 @@ func eject_from_host() -> Vector2:
 
 	current_host = null
 	host_health = null
+	ParticleFX.burst(self, ParticleFX.Kind.EJECT, eject_pos, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
 	return eject_pos
 
 func _on_host_died() -> void:

@@ -2,18 +2,19 @@ class_name Prota
 extends CharacterBody2D
 
 @export var health_comp: HealthComponent
+## Segundos entre la muerte y el reinicio del nivel (deja ver la explosión).
+@export var respawn_delay: float = 1.2
+
 
 func _ready() -> void:
 	if not health_comp:
 		health_comp = get_node_or_null("HealthComponent") as HealthComponent
 	if health_comp:
-		health_comp.damaged.connect(_on_damaged)
 		health_comp.died.connect(_on_died)
 
-func _on_damaged(_amount: float) -> void:
-	# Placeholder hasta implementar la lógica completa de muerte/respawn
-	print("ahhh")
 
 func _on_died() -> void:
-	# TODO: añadir animación de muerte, respawn o pantalla de derrota
-	pass
+	# Sin sistema de vidas ni checkpoints todavía: morir reinicia el nivel actual.
+	await get_tree().create_timer(respawn_delay).timeout
+	if is_inside_tree():
+		get_tree().reload_current_scene()

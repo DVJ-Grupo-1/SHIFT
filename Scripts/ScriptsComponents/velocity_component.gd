@@ -15,6 +15,7 @@ extends Node
 var desired_direction: Vector2 = Vector2.ZERO
 var jumps_remaining: int = 2
 var gravity_paused: bool = false
+var _was_on_floor: bool = true
 
 func set_direction(direction: Vector2) -> void:
 	desired_direction = direction.normalized()
@@ -26,6 +27,7 @@ func jump() -> void:
 	if body and use_gravity and jumps_remaining > 0:
 		body.velocity.y = jump_velocity
 		jumps_remaining -= 1
+		_spawn_dust()
 
 func launch(velocity_vector: Vector2) -> void:
 	if body:
@@ -72,3 +74,23 @@ func _physics_process(delta: float) -> void:
 						break
 	# ----------------------------------------
 	body.move_and_slide()
+
+	# Polvo al aterrizar
+	var on_floor := body.is_on_floor()
+	if on_floor and not _was_on_floor and use_gravity:
+		_spawn_dust()
+	_was_on_floor = on_floor
+
+
+func _spawn_dust() -> void:
+	ParticleFX.burst(self, ParticleFX.Kind.DUST, _feet_position())
+
+
+## Punto inferior de la colisión del cuerpo (o su origen si no tiene forma rectangular).
+func _feet_position() -> Vector2:
+	for child in body.get_children():
+		var collision := child as CollisionShape2D
+		if collision and collision.shape is RectangleShape2D:
+			var half_height := (collision.shape as RectangleShape2D).size.y * 0.5
+			return collision.global_position + Vector2(0.0, half_height)
+	return body.global_position

@@ -10,6 +10,7 @@ extends State
 
 var dash_timer: float = 0.0
 var floor_grace_timer: float = 0.08 # Evita cancelar el salto en el primer frame al despegar del suelo
+var _trail: CPUParticles2D
 
 func enter(_msg: Dictionary = {}) -> void:
 	if not body or not velocity_component or not possession_comp or not hurtbox:
@@ -28,6 +29,11 @@ func enter(_msg: Dictionary = {}) -> void:
 	velocity_component.gravity_paused = true
 	velocity_component.set_direction(dir_to_cursor)
 	velocity_component.launch(dir_to_cursor * dash_speed)
+
+	# Estallido de arranque y estela mientras dura la búsqueda de huésped
+	ParticleFX.burst(self, ParticleFX.Kind.DASH, body.global_position, dir_to_cursor, ParticleFX.PLAYER_COLOR)
+	_trail = ParticleFX.emitter(ParticleFX.Kind.TRAIL, ParticleFX.PLAYER_COLOR)
+	body.add_child(_trail)
 
 	# Activar detección de enemigos
 	if not possession_comp.possessed_enemy.is_connected(_on_possessed_enemy):
@@ -53,6 +59,8 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to("PlayerControlState")
 
 func exit() -> void:
+	ParticleFX.fade_out(_trail)
+	_trail = null
 	if velocity_component:
 		velocity_component.gravity_paused = false
 		velocity_component.stop()
@@ -63,5 +71,6 @@ func exit() -> void:
 	if hurtbox:
 		hurtbox.set_deferred("monitorable", true)
 		hurtbox.set_deferred("monitoring", true)
+
 func _on_possessed_enemy(_enemy: CharacterBody2D) -> void:
 	state_machine.transition_to("DormantState", {"host": _enemy})

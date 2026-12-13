@@ -1,18 +1,25 @@
 extends Sprite2D
+## Indicador del área eléctrica del dron: parpadea mientras el ataque está activo.
 
-@export var min_alpha: float = 0.3  # Slightly translucent
-@export var max_alpha: float = 1.0  # Fully opaque
-@export var duration: float = 0.5   # Time (in seconds) for each fade
+@export var min_alpha: float = 0.3
+@export var max_alpha: float = 1.0
+@export var duration: float = 0.5 # Segundos de cada fundido
 
+var _tween: Tween
+
+
+## Inicia el parpadeo. Reutiliza un único tween para no acumular uno por ataque.
 func transpaco() -> void:
-	# Start at the translucent value
+	stop()
 	modulate.a = min_alpha
-	
-	# Create an infinitely looping tween
-	var tween = create_tween().set_loops()
-	tween.set_trans(Tween.TRANS_SINE) # Smooth sine-wave easing
-	tween.set_ease(Tween.EASE_IN_OUT)
-	
-	# Fade to opaque, then back to translucent
-	tween.tween_property(self, "modulate:a", max_alpha, duration)
-	tween.tween_property(self, "modulate:a", min_alpha, duration)
+	_tween = create_tween().set_loops()
+	_tween.set_trans(Tween.TRANS_SINE)
+	_tween.set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_property(self, "modulate:a", max_alpha, duration)
+	_tween.tween_property(self, "modulate:a", min_alpha, duration)
+
+
+func stop() -> void:
+	if _tween and _tween.is_valid():
+		_tween.kill()
+	_tween = null

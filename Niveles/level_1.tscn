@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://cc5j01hgscre8" path="res://Scenes/laser_barrier.tscn" id="2_xfk5q"]
 [ext_resource type="Texture2D" uid="uid://b1xb27315jfb0" path="res://Art/tileset3/animetedobjects.png" id="3_7p6j4"]
 [ext_resource type="Script" uid="uid://dchvji681hrwy" path="res://Scripts/ScriptsComponents/portal.gd" id="5_evi0p"]
+[ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://Scripts/VFX/environment_particles.gd" id="6_b812v"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_7p6j4"]
 texture = ExtResource("1_8ffim")
@@ -725,3 +726,7 @@ destination = NodePath("../PortalA")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="PortalB" unique_id=959323170]
 position = Vector2(0, -1)
 shape = SubResource("RectangleShape2D_u5bk5")
+
+[node name="AmbientParticles" type="CPUParticles2D" parent="." unique_id=1063196244]
+script = ExtResource("6_b812v")
+follow_camera = true

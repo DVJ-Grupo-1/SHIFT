@@ -47,3 +47,4 @@ func _shoot(target_pos: Vector2) -> void:
 	get_tree().current_scene.add_child(bala)
 	if bala.has_method("setup"):
 		bala.setup(dir, team_comp)
+	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, muzzle.global_position, dir, ParticleFX.team_color(team_comp))

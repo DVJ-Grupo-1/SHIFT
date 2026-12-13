@@ -11,6 +11,7 @@
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="9_76y8g"]
 [ext_resource type="Script" uid="uid://c0gr54crsvwwf" path="res://addons/arcbit/sprites/orb_projectile/ProjectileAttackComponent.gd" id="10_h75kh"]
 [ext_resource type="Script" uid="uid://ccpvftoe5hlq6" path="res://Scripts/ScriptsComponents/jump_sensor_component.gd" id="11_443o0"]
+[ext_resource type="PackedScene" uid="uid://cyh70fhfgjls5" path="res://bala_robocop.tscn" id="11_ul6ju"]
 [ext_resource type="Script" uid="uid://ccr006q2i03h7" path="res://Scripts/ScriptsComponents/flying_pathfinding_component.gd" id="12_6pi7h"]
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="13_tlcxg"]
 [ext_resource type="Texture2D" uid="uid://cu5dys2nsmwd0" path="res://Art/enemies/ROBO_WITHOUT HANDS.png" id="14_h24n1"]
@@ -283,10 +284,14 @@ team = NodePath("../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]
 
-[node name="AttackComponent" type="Node2D" parent="." unique_id=20370316 node_paths=PackedStringArray("muzzle")]
+[node name="AttackComponent" type="Node2D" parent="." unique_id=20370316 node_paths=PackedStringArray("muzzle", "team_comp")]
 position = Vector2(-66, -45)
 script = ExtResource("10_h75kh")
+projectile_scene = ExtResource("11_ul6ju")
 muzzle = NodePath("../GunComponent/pistola/Marker2D")
+team_comp = NodePath("../TeamComponent")
+projectile_speed = 150.0
+attack_range = 200.0
 
 [node name="FlyingPathfindingComponent" type="Node" parent="." unique_id=1994089687]
 script = ExtResource("12_6pi7h")

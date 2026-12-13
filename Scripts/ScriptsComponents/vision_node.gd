@@ -17,9 +17,10 @@ class_name VisionNode
 @export var detection_time := 1.5
 @export var detection_decay := 2.0
 
-# Collision Layer 3 = VisionOccluder
-const OCCLUDER_MASK := 1 << 2
+## Capas físicas que tapan la visión. Por defecto la 1 (World): las paredes ocultan al jugador.
+@export_flags_2d_physics var occluder_mask: int = 1
 
+## Cuerpo del propio enemigo, para que sus rayos no choquen consigo mismo.
 @export var robot_body: CollisionObject2D
 
 @onready var vision_origin: Marker2D = $VisionOrigin
@@ -68,7 +69,7 @@ func calculate_visibility() -> PackedVector2Array:
 		var query := PhysicsRayQueryParameters2D.create(
 			origin,
 			endpoint,
-			OCCLUDER_MASK
+			occluder_mask
 		)
 
 		if robot_body:
@@ -152,7 +153,7 @@ func can_see_target(target: Node2D) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(
 		origin,
 		target_position,
-		OCCLUDER_MASK
+		occluder_mask
 	)
 
 	if robot_body:

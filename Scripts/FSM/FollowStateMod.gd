@@ -29,7 +29,7 @@ func physics_update(_delta: float) -> void:
 	if not velocity_comp or not velocity_comp.body:
 		return
 		
-	if not player:
+	if not is_instance_valid(player):
 		velocity_comp.stop()
 		return
 
@@ -61,7 +61,7 @@ func physics_update(_delta: float) -> void:
 	
 	var dir_x := signf(player.global_position.x - body.global_position.x)
 	
-	if attack_comp and attack_comp.is_in_range(body.global_position, player.global_position) and vision_node.can_see_target(player):
+	if attack_comp and attack_comp.is_in_range(body.global_position, player.global_position) and can_see_player:
 		var dir_to_player := player.global_position - body.global_position
 		attack_comp.try_attack(dir_to_player)
 		if attack_comp.should_lock_movement():

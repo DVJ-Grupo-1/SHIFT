@@ -29,10 +29,15 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(_body: Node2D) -> void:
 	if _body is CharacterBody2D:
 		return
-	queue_free()
+	_explode()
 
 func _on_hitbox_area_entered(area: Area2D) -> void:
 	# Solo se destruye si golpea a alguien del bando contrario (ignora a la propia torreta)
 	if area is HurtboxComponent and hitbox and hitbox.team:
 		if area.team and hitbox.team.is_hostile_to(area.team):
-			queue_free()
+			_explode()
+
+func _explode() -> void:
+	var color := ParticleFX.team_color(hitbox.team if hitbox else null)
+	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, global_position, direction, color)
+	queue_free()

@@ -14,7 +14,11 @@ func _on_area_entered(area: Area2D) -> void:
 		return
 	
 	var hitbox := area as HitboxComponent
-	if team and hitbox.team and team.is_hostile_to(hitbox.team):
+	if hitbox.hits_everyone or (team and hitbox.team and team.is_hostile_to(hitbox.team)):
 		if health:
+			var was_dead := health.is_dead
 			health.take_damage(hitbox.damage)
+			if not was_dead:
+				var push_dir := (global_position - hitbox.global_position).normalized()
+				ParticleFX.burst(self, ParticleFX.Kind.HIT, global_position, push_dir, ParticleFX.team_color(team))
 		hit_received.emit(hitbox)

@@ -2,6 +2,7 @@
 
 [ext_resource type="Texture2D" uid="uid://cgy4wcnt71d5" path="res://Art/Tileset2/tileset.png" id="1_ss1o2"]
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="2_433wa"]
+[ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://Scripts/VFX/environment_particles.gd" id="3_433wa"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_0p2ku"]
 atlas = ExtResource("1_ss1o2")
@@ -118,6 +119,7 @@ frame = 1
 
 [node name="HitboxComponent" type="Area2D" parent="." unique_id=1067143630]
 script = ExtResource("2_433wa")
+hits_everyone = true
 metadata/_custom_type_script = "uid://yiq2ocigc0fp"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=1444857144]
@@ -127,3 +129,8 @@ shape = SubResource("RectangleShape2D_t818d")
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=453213363]
 libraries/ = SubResource("AnimationLibrary_l2lyb")
 autoplay = &"ciclo"
+
+[node name="Sparks" type="CPUParticles2D" parent="." unique_id=1772215914]
+script = ExtResource("3_433wa")
+preset = 1
+tint = Color(1, 0.3529412, 0.23529412, 1)
