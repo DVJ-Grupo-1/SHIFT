@@ -25,6 +25,38 @@ radius = 26.019224
 [sub_resource type="CircleShape2D" id="CircleShape2D_rar15"]
 radius = 24.0
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_s3jb0"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(0, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_c8ajt"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(96, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bxncv"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(192, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gh7fw"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(288, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_t3u0e"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(384, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_crcac"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(480, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bppm8"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(576, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mbibv"]
+atlas = ExtResource("12_whi0u")
+region = Rect2(672, 0, 96, 96)
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_bjsy0"]
 atlas = ExtResource("12_whi0u")
 region = Rect2(0, 288, 96, 96)
@@ -117,40 +149,37 @@ region = Rect2(384, 384, 96, 96)
 atlas = ExtResource("12_whi0u")
 region = Rect2(480, 384, 96, 96)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_s3jb0"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(0, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_c8ajt"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(96, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_bxncv"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(192, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_gh7fw"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(288, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_t3u0e"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(384, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_crcac"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(480, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_bppm8"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(576, 0, 96, 96)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_mbibv"]
-atlas = ExtResource("12_whi0u")
-region = Rect2(672, 0, 96, 96)
-
 [sub_resource type="SpriteFrames" id="SpriteFrames_8ug7u"]
 animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s3jb0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c8ajt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bxncv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gh7fw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_t3u0e")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_crcac")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bppm8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mbibv")
+}],
+"loop": 0,
+"name": &"attack",
+"speed": 5.0
+}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_bjsy0")
@@ -168,7 +197,7 @@ animations = [{
 "texture": SubResource("AtlasTexture_o8vnt")
 }],
 "loop": 0,
-"name": &"attack",
+"name": &"bruh",
 "speed": 5.0
 }, {
 "frames": [{
@@ -233,35 +262,6 @@ animations = [{
 }],
 "loop": 1,
 "name": &"idle ",
-"speed": 5.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_s3jb0")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c8ajt")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_bxncv")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_gh7fw")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_t3u0e")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_crcac")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_bppm8")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_mbibv")
-}],
-"loop": 0,
-"name": &"shoot",
 "speed": 5.0
 }]
 
@@ -332,7 +332,7 @@ shape = SubResource("CircleShape2D_rar15")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1826688857]
 sprite_frames = SubResource("SpriteFrames_8ug7u")
-animation = &"shoot"
+animation = &"attack"
 
 [node name="Marker2D" type="Marker2D" parent="AnimatedSprite2D" unique_id=2047328869]
 position = Vector2(40, 0)
@@ -342,6 +342,7 @@ script = ExtResource("10_kgku2")
 projectile_scene = ExtResource("11_kgku2")
 muzzle = NodePath("../AnimatedSprite2D/Marker2D")
 team_comp = NodePath("../TeamComponent")
+attack_duration = 0.5
 attack_range = 360.0
 
 [node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294 node_paths=PackedStringArray("state_machine", "sprite", "velocity_comp", "health_comp", "attack_comp")]

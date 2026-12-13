@@ -38,7 +38,7 @@ func exit() -> void:
 		sprite.modulate = Color.WHITE
 		sprite.speed_scale = 1.0
 
-func physics_update(_delta: float) -> void:
+func physics_update(delta: float) -> void:
 	if not velocity_comp:
 		return
 
@@ -46,9 +46,9 @@ func physics_update(_delta: float) -> void:
 		velocity_comp.stop()
 		return
 
-	var aims_at_cursor := anim_comp != null and anim_comp.look_at_player
+	
 
-	if aims_at_cursor and sprite:
+	if anim_comp.look_at_player and sprite:
 		var mouse_pos := sprite.get_global_mouse_position()
 		anim_comp.aim_at(mouse_pos - sprite.global_position)
 
@@ -63,13 +63,13 @@ func physics_update(_delta: float) -> void:
 		velocity_comp.set_direction(dir)
 
 	# 2. Ataque (hacia el cursor o hacia donde mire el sprite)
-	if Input.is_action_just_pressed("atacar") and attack_comp:
+	if Input.is_action_just_pressed("atacar") and attack_comp and not anim_comp.look_at_player:
 		var aim_dir: Vector2
-		if aims_at_cursor and sprite:
-			aim_dir = sprite.get_global_mouse_position() - sprite.global_position
-		else:
-			aim_dir = Vector2.LEFT if (sprite and sprite.flip_h) else Vector2.RIGHT
-
+		aim_dir = Vector2.LEFT if (sprite and sprite.flip_h) else Vector2.RIGHT
+	if Input.is_action_just_pressed("atacar") and attack_comp and anim_comp.look_at_player:
+		var mouse_pos := sprite.get_global_mouse_position()
+		var aim_dir = (mouse_pos - sprite.global_position)
+		
 		attack_comp.try_attack(aim_dir)
 		if attack_comp.should_lock_movement():
 			velocity_comp.stop()

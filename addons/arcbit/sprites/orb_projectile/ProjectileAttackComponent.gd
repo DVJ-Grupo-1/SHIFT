@@ -5,7 +5,7 @@ extends MeleeAttackComponent
 @export var muzzle: Node2D # Punto de salida del disparo (si se deja vacío, sale desde este nodo)
 @export var team_comp: TeamComponent # Bando del enemigo (para que al poseerlo dispare a otros enemigos)
 @export var projectile_speed: float = 50.0
-@export var spawn_delay: float = 0.0 # Segundos de espera antes de soltar el proyectil (para cuadrar con la animación)
+@export var spawn_delay: float = 0.5 # Segundos de espera antes de soltar el proyectil (para cuadrar con la animación)
 
 func _ready() -> void:
 	super._ready()
@@ -16,19 +16,20 @@ func try_attack(direction: Vector2) -> void:
 
 	can_attack = false
 	is_attacking = true
-
+	
 	var aim_dir := direction.normalized() if direction != Vector2.ZERO else Vector2.RIGHT
 
 	# 1. Dispara la señal para que AnimationComponent reproduzca "attack"
 	attack_started.emit(aim_dir)
-
+	
 	# 2. Espera opcional por si la animación tiene fotogramas de preparación antes de lanzar
 	if spawn_delay > 0.0:
 		await get_tree().create_timer(spawn_delay).timeout
 		if not is_inside_tree():
 			return
-
+	
 	# 3. Instanciar y lanzar el proyectil en la escena principal (independiente del enemigo)
+	
 	_spawn_projectile(aim_dir)
 
 	# 4. Mantener la postura de ataque durante attack_duration
