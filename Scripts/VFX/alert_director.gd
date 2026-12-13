@@ -29,6 +29,10 @@ const GROUP := &"alert_director"
 @export var vignette_color: Color = Color(1.0, 0.1, 0.1, 0.35)
 
 var mode: Mode = Mode.CALM
+## La alarma ya ha saltado alguna vez en este nivel. Desde entonces los enemigos
+## saben que el jugador anda por ahí: si lo ven, atacan sin sorprenderse.
+## Dura hasta que se recarga el nivel.
+var alarm_raised: bool = false
 ## 0 = calma, 1 = combate; transición suave que usan luz, viñeta y partículas.
 var intensity: float = 0.0
 
@@ -54,6 +58,14 @@ static func get_instance(context: Node) -> AlertDirector:
 	return director
 
 
+## ¿Ha saltado ya la alarma en este nivel? No crea el director si aún no existe.
+static func alarm_was_raised(context: Node) -> bool:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return false
+	var director := context.get_tree().get_first_node_in_group(GROUP) as AlertDirector
+	return director != null and director.alarm_raised
+
+
 ## Sacude la cámara activa. Se puede llamar desde cualquier nodo del árbol.
 static func shake_camera(context: Node, strength: float) -> void:
 	var director := get_instance(context)
@@ -75,14 +87,19 @@ func _exit_tree() -> void:
 func report_alert(source: VisionNode) -> void:
 	_calm_timer = calm_delay
 	_call_reinforcements(source)
+	var first_time := not alarm_raised
+	alarm_raised = true
 	if mode == Mode.COMBAT:
 		return
 	mode = Mode.COMBAT
 	_apply_multipliers()
-	_hit_stop()
-	_shake_strength = maxf(_shake_strength, detection_shake)
-	if is_instance_valid(source):
-		GlowLight.flash(self, source.global_position, AlertIndicator.ALERT_COLOR, 140.0, 0.35)
+	# El golpe de efecto (micro-pausa, sacudida, destello) es solo para la primera
+	# detección del nivel; las siguientes entran en combate sin interrumpir.
+	if first_time:
+		_hit_stop()
+		_shake_strength = maxf(_shake_strength, detection_shake)
+		if is_instance_valid(source):
+			GlowLight.flash(self, source.global_position, AlertIndicator.ALERT_COLOR, 140.0, 0.35)
 	mode_changed.emit(mode)
 
 

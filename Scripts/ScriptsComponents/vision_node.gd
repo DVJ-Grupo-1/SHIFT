@@ -16,6 +16,8 @@ enum Awareness { CALM, SUSPICIOUS, ALERT }
 const GROUP := &"vision_nodes"
 
 const CALM_COLOR := Color(1.0, 0.95, 0.8)
+## Color en reposo cuando la alarma ya ha saltado en el nivel: siguen en guardia.
+const ON_GUARD_COLOR := Color(1.0, 0.78, 0.5)
 const SUSPICIOUS_COLOR := Color(1.0, 0.7, 0.2)
 const ALERT_COLOR := Color(1.0, 0.25, 0.2)
 const POSSESSED_COLOR := Color(0.45, 0.95, 1.0)
@@ -336,13 +338,13 @@ func _update_light(delta: float) -> void:
 	# Aturdido: la luz parpadea débil mientras se reinicia
 	_light.energy = light_energy * (randf_range(0.0, 0.35) if is_stunned else 1.0)
 
-	var target_color := CALM_COLOR
+	var target_color := ON_GUARD_COLOR if AlertDirector.alarm_was_raised(self) else CALM_COLOR
 	if is_possessed:
 		target_color = POSSESSED_COLOR
 	elif awareness == Awareness.ALERT:
 		target_color = ALERT_COLOR
 	elif awareness == Awareness.SUSPICIOUS:
-		target_color = CALM_COLOR.lerp(SUSPICIOUS_COLOR, 0.5 + 0.5 * get_detection_percentage())
+		target_color = target_color.lerp(SUSPICIOUS_COLOR, 0.5 + 0.5 * get_detection_percentage())
 
 	var blend := clampf(10.0 * delta, 0.0, 1.0)
 	_light.color = _light.color.lerp(target_color, blend)

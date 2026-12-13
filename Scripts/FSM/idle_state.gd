@@ -114,10 +114,19 @@ func physics_update(delta: float) -> void:
 		return
 
 	if vision_node and is_instance_valid(player):
-		vision_node.update_detection(player, delta)
+		# Con la alarma ya dada en el nivel saben que el jugador está ahí: nada de
+		# barra ni sobresalto, en cuanto lo ven van a por él.
+		var on_guard := AlertDirector.alarm_was_raised(self)
+		if not on_guard:
+			vision_node.update_detection(player, delta)
+		elif vision_node.can_see_target(player):
+			vision_node.alert()
 		# player_detected también lo activa un compañero que da la alarma
 		if vision_node.player_detected:
-			_startle()
+			if on_guard:
+				state_machine.transition_to(_get_next_state(), {"target": player})
+			else:
+				_startle()
 			return
 
 	_patrol(delta)
