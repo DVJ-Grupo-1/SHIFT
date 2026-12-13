@@ -61,7 +61,9 @@ func transition_to(target_state_name: String, msg: Dictionary = {}) -> void:
 
 	current_state = get_node(target_state_name) as State
 	current_state.enter(msg)
-	transitioned.emit(current_state.name)
+	# enter() puede detener la máquina (p. ej. al entrar en la terminal de salida)
+	if current_state:
+		transitioned.emit(current_state.name)
 
 
 ## Sale del estado actual y detiene la máquina definitivamente.

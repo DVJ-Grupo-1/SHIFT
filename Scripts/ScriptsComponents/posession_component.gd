@@ -188,6 +188,11 @@ func stop_seeking() -> void:
 func _on_area_entered(area: Area2D) -> void:
 	if not is_seeking_host or current_host != null:
 		return
+	# La terminal de salida también se "posee": si está desbloqueada, acaba el nivel
+	if area is ExitTerminal:
+		if area.try_enter(get_parent()):
+			is_seeking_host = false
+		return
 	if not (area is HurtboxComponent):
 		return
 
