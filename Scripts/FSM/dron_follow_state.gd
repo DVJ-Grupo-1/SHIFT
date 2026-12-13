@@ -10,10 +10,19 @@ extends FollowState
 var current_path: Array[Vector2] = []
 var recalc_timer: float = 0.0
 
+## Segundos sin verlo tras los que se rinde aunque no haya llegado al punto.
+## (El tiempo vigilando el punto es search_time, heredado de FollowState.)
+@export var give_up_time: float = 7.0
+
+var _lost_time: float = 0.0
+var _hover_time: float = 0.0
+
 func enter(msg: Dictionary = {}) -> void:
 	player = get_tree().get_first_node_in_group("player")
 	current_path.clear()
 	recalc_timer = 0.0
+	_lost_time = 0.0
+	_hover_time = 0.0
 	if msg.has("target_pos"):
 		last_known_position = msg["target_pos"]
 	elif player:
@@ -40,9 +49,16 @@ func physics_update(delta: float) -> void:
 		can_see_player = vision_node.track(player)
 	if can_see_player:
 		last_known_position = player.global_position
-	elif body.global_position.distance_to(last_known_position) <= arrival_threshold:
-		state_machine.transition_to("IdleState")
-		return
+		_lost_time = 0.0
+		_hover_time = 0.0
+	else:
+		_lost_time += delta
+		if body.global_position.distance_to(last_known_position) <= arrival_threshold:
+			_hover_time += delta
+		# Vigila el punto un rato (su visión ya barre toda la zona) o se rinde si no consigue llegar
+		if _hover_time >= search_time or _lost_time >= give_up_time:
+			state_machine.transition_to("IdleState")
+			return
 
 	if can_see_player and attack_comp and attack_comp.is_in_range(body.global_position, last_known_position):
 		attack_comp.try_attack(last_known_position - body.global_position)
