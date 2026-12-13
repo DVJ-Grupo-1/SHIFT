@@ -246,10 +246,11 @@ func _hurt(body: CharacterBody2D, hit: Dictionary) -> void:
 
 	# Aparta al cuerpo: los pinchos lo lanzan hacia arriba, el láser hacia el lado por el que venía
 	if kind == Kind.SPIKES:
-		body.velocity.y = -knockback
-	else:
+		# Hacia arriba y hacia el lado por el que venía, para no volver a caer encima
 		var side := signf(body.global_position.x - hazard_position.x)
-		body.velocity = Vector2((side if side != 0.0 else 1.0) * knockback, -knockback * 0.4)
+		Knockback.apply(body, Vector2(side * knockback * 0.5, -knockback))
+	else:
+		Knockback.apply(body, Knockback.away_from(body, hazard_position, knockback))
 
 	var color := ParticleFX.NEUTRAL_COLOR if kind == Kind.SPIKES else Color(1.0, 0.3, 0.25)
 	ParticleFX.burst(self, ParticleFX.Kind.HIT, body.global_position, Vector2.UP, color)

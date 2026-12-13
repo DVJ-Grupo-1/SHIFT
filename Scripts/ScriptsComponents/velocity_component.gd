@@ -18,6 +18,8 @@ var gravity_paused: bool = false
 ## Bonus de velocidad en modo alarma (lo escribe AlertDirector).
 var combat_multiplier: float = 1.0
 var _was_on_floor: bool = true
+## Tiempo restante de retroceso: mientras dure, no obedece a desired_direction.
+var _knockback_timer: float = 0.0
 
 func set_direction(direction: Vector2) -> void:
 	desired_direction = direction.normalized()
@@ -39,6 +41,13 @@ func apply_impulse(impulse: Vector2) -> void:
 	if body:
 		body.velocity += impulse
 
+
+## Retroceso: fija la velocidad y suspende el control durante [param duration] segundos.
+func apply_knockback(impulse: Vector2, duration: float = 0.22) -> void:
+	if body:
+		body.velocity = impulse
+		_knockback_timer = duration
+
 func _physics_process(delta: float) -> void:
 	if not body:
 		return
@@ -50,9 +59,14 @@ func _physics_process(delta: float) -> void:
 			# Si caminó fuera de una plataforma sin saltar, gasta el salto de suelo y conserva el aéreo
 			jumps_remaining = max_jumps - 1
 
-		var weight := acceleration if desired_direction.x != 0.0 else friction
-		var t := clampf(weight * delta, 0.0, 1.0)
-		body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed * combat_multiplier, t)
+		if _knockback_timer > 0.0:
+			# En retroceso: conserva el empujón (con un poco de rozamiento) y no hay control
+			_knockback_timer -= delta
+			body.velocity.x = lerpf(body.velocity.x, 0.0, clampf(3.0 * delta, 0.0, 1.0))
+		else:
+			var weight := acceleration if desired_direction.x != 0.0 else friction
+			var t := clampf(weight * delta, 0.0, 1.0)
+			body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed * combat_multiplier, t)
 
 		if not body.is_on_floor() and not gravity_paused:
 			body.velocity.y += gravity * delta

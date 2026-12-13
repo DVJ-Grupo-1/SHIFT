@@ -296,6 +296,8 @@ metadata/_custom_type_script = "uid://c43wiw02yy07v"
 script = ExtResource("10_jisrl")
 damage = 100.0
 team = NodePath("../../../TeamComponent")
+player_damage = 40.0
+knockback = 280.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LaserAttackComponent/ArcbitBeam2D/HitboxComponent" unique_id=629212056]
 position = Vector2(35.5, 1)
