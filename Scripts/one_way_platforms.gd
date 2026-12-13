@@ -49,3 +49,24 @@ static func drop_through(body: CharacterBody2D) -> bool:
 	body.global_position.y += DROP_DISTANCE
 	body.velocity.y = maxf(body.velocity.y, 40.0)
 	return true
+
+
+## ¿Choca contra los tiles un proyectil ([param area]) que viaja en [param direction]?
+## Los tiles macizos lo paran siempre; las plataformas atravesables solo cuando
+## cae sobre ellas, igual que hacen con los personajes: desde abajo (o de lado)
+## las atraviesa.
+static func projectile_hits_tiles(area: Area2D, direction: Vector2) -> bool:
+	for body in area.get_overlapping_bodies():
+		var layer := body as TileMapLayer
+		if layer == null:
+			continue
+		var tile_data := layer.get_cell_tile_data(layer.local_to_map(layer.to_local(area.global_position)))
+		if tile_data == null or tile_data.get_collision_polygons_count(0) == 0:
+			continue # Roza el cuerpo del tilemap, pero su centro aún no está dentro de un tile sólido
+		var one_way := false
+		for i in tile_data.get_collision_polygons_count(0):
+			if tile_data.is_collision_polygon_one_way(0, i):
+				one_way = true
+		if not one_way or direction.y > 0.1:
+			return true
+	return false

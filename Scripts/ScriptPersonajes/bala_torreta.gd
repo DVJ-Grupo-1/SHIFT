@@ -26,9 +26,12 @@ func setup(shoot_direction: Vector2, shooter_team: TeamComponent) -> void:
 
 func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
+	if OneWayPlatforms.projectile_hits_tiles(self, direction):
+		_explode()
 
 func _on_body_entered(_body: Node2D) -> void:
-	if _body is CharacterBody2D:
+	# Los tiles se comprueban cada frame (para atravesar plataformas desde abajo)
+	if _body is CharacterBody2D or _body is TileMapLayer:
 		return
 	_explode()
 

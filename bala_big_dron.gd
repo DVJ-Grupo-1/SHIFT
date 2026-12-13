@@ -24,11 +24,14 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	position += direction * speed * delta
+	if OneWayPlatforms.projectile_hits_tiles(self, direction):
+		_explode()
 
 
 func _on_body_entered(body: Node2D) -> void:
-	# A los personajes los resuelve el hitbox por bandos; aquí solo cuenta el escenario
-	if body is CharacterBody2D:
+	# A los personajes los resuelve el hitbox por bandos, y los tiles se comprueban
+	# cada frame (para dejar pasar por las plataformas atravesables desde abajo)
+	if body is CharacterBody2D or body is TileMapLayer:
 		return
 	_explode()
 
