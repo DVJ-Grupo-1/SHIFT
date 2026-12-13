@@ -6,6 +6,15 @@ signal host_died
 
 @export var team_comp: TeamComponent
 @export var eject_ignore_time: float = 0.15
+@export_group("Aim")
+## Velocidad del juego mientras se apunta el salto de posesión (1 = normal).
+@export_range(0.05, 1.0) var aim_time_scale: float = 0.2
+## Segundos reales que se puede mantener el apuntado; al agotarse salta solo.
+@export var aim_max_time: float = 1.0
+## Longitud de la línea de apuntado, en píxeles.
+@export var aim_line_length: float = 110.0
+
+@export_group("")
 ## Segundos que el huésped queda aturdido (reiniciándose) después de expulsar al jugador.
 @export var reboot_time: float = 1.5
 
@@ -16,6 +25,11 @@ var host_health: HealthComponent = null
 ## Se rompe al atacar o poseer a la vista de un enemigo, o al dañar a uno;
 ## se recupera al cambiar de huésped o cuando el nivel vuelve a la calma.
 var cover_blown: bool = false
+## Apuntando el salto de posesión a cámara lenta (tecla mantenida).
+var is_aiming: bool = false
+
+var _aim_started_msec: int = 0
+var _aim_line: Line2D
 
 var _ignored_host: Node2D = null
 var _ignore_timer: float = 0.0
@@ -73,6 +87,86 @@ func _witnesses() -> Array[VisionNode]:
 		if vision and vision.get_parent() != current_host and vision.witnesses(player):
 			result.append(vision)
 	return result
+
+# --- Apuntado a cámara lenta ---------------------------------------------------
+
+## Empieza a apuntar: el juego se ralentiza hasta que se suelte la tecla o se agote el tiempo.
+func begin_aim() -> void:
+	if is_aiming:
+		return
+	is_aiming = true
+	_aim_started_msec = Time.get_ticks_msec()
+	Engine.time_scale = aim_time_scale
+	if _aim_line == null:
+		_aim_line = _create_aim_line()
+	_aim_line.visible = true
+	_update_aim_line()
+
+
+## Llamar cada frame mientras se apunta. Devuelve true cuando toca saltar:
+## porque se ha soltado la tecla o porque se ha agotado el tiempo.
+func should_release_aim() -> bool:
+	if not is_aiming:
+		return false
+	return not Input.is_action_pressed("poseer") or _aim_elapsed() >= aim_max_time
+
+
+## Deja de apuntar y devuelve el juego a su velocidad normal.
+func end_aim() -> void:
+	if not is_aiming:
+		return
+	is_aiming = false
+	Engine.time_scale = 1.0
+	if _aim_line:
+		_aim_line.visible = false
+
+
+func _aim_elapsed() -> float:
+	# Reloj real: el tiempo de juego va ralentizado mientras se apunta
+	return (Time.get_ticks_msec() - _aim_started_msec) / 1000.0
+
+
+func _process(_delta: float) -> void:
+	if not is_aiming:
+		return
+	# Se reafirma cada frame por si otro efecto (la micro-pausa de alarma) lo cambia
+	Engine.time_scale = aim_time_scale
+	_update_aim_line()
+
+
+func _exit_tree() -> void:
+	# time_scale es global: que no sobreviva al jugador (muerte, cambio de nivel)
+	if is_aiming:
+		Engine.time_scale = 1.0
+
+
+func _create_aim_line() -> Line2D:
+	var line := Line2D.new()
+	line.top_level = true
+	line.width = 1.5
+	line.default_color = ParticleFX.PLAYER_COLOR
+	line.z_index = ParticleFX.Z_INDEX
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	line.material = unshaded
+	# Se desvanece hacia la punta
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([ParticleFX.PLAYER_COLOR, Color(ParticleFX.PLAYER_COLOR, 0.0)])
+	line.gradient = gradient
+	add_child(line)
+	return line
+
+
+func _update_aim_line() -> void:
+	var origin := global_position
+	var direction := (get_global_mouse_position() - origin).normalized()
+	if direction == Vector2.ZERO:
+		direction = Vector2.UP
+	# La línea se acorta según se agota el tiempo de apuntado
+	var remaining := 1.0 - clampf(_aim_elapsed() / maxf(aim_max_time, 0.01), 0.0, 1.0)
+	var length := aim_line_length * (0.35 + 0.65 * remaining)
+	_aim_line.points = PackedVector2Array([origin, origin + direction * length])
+
 
 func _physics_process(delta: float) -> void:
 	if _ignore_timer > 0.0:

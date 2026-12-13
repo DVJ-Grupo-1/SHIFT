@@ -33,12 +33,20 @@ func enter(_msg: Dictionary = {}) -> void:
 func physics_update(_delta: float) -> void:
 	if is_instance_valid(current_host) and body:
 		body.global_position = current_host.global_position
-	# Al volver a pulsar posesión, sale desde la posición del enemigo e impulsa hacia el cursor
-	if Input.is_action_just_pressed("poseer") and possession_comp and body:
+	if not possession_comp or not body:
+		return
+	# Al volver a pulsar posesión apunta a cámara lenta sin salir todavía del huésped;
+	# al soltar (o agotarse el tiempo) sale desde su posición e impulsa hacia el cursor
+	if Input.is_action_just_pressed("poseer"):
+		possession_comp.begin_aim()
+	if possession_comp.should_release_aim():
+		possession_comp.end_aim()
 		body.global_position = possession_comp.eject_from_host()
 		state_machine.transition_to("PossessDashState")
 
 func exit() -> void:
+	if possession_comp:
+		possession_comp.end_aim()
 	if velocity_component:
 		velocity_component.set_physics_process(true)
 	if body:
