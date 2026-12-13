@@ -11,6 +11,8 @@ const GROUP := &"level_lighting"
 ## Sentido de descarte con el que un borde dibujado de izquierda a derecha solo
 ## proyecta sombra cuando la luz está por encima de él.
 const ONE_WAY_CULL_MODE := OccluderPolygon2D.CULL_CLOCKWISE
+## Píxeles que cada oclusor sobresale de su celda para solaparse con los vecinos sin dejar rendijas.
+const SEAM_OVERLAP := 0.5
 
 ## Color por el que se multiplica todo lo que no recibe luz.
 @export var darkness: Color = Color(0.2, 0.22, 0.34)
@@ -78,6 +80,7 @@ func _add_occluders(tile_set: TileSet) -> void:
 	if tile_set.get_physics_layers_count() == 0 or tile_set.get_occlusion_layers_count() > 0:
 		return
 	tile_set.add_occlusion_layer()
+	var half := Vector2(tile_set.tile_size) * 0.5
 
 	for source_index in tile_set.get_source_count():
 		var source := tile_set.get_source(tile_set.get_source_id(source_index)) as TileSetAtlasSource
@@ -87,10 +90,10 @@ func _add_occluders(tile_set: TileSet) -> void:
 			var coords := source.get_tile_id(tile_index)
 			for alt_index in source.get_alternative_tiles_count(coords):
 				var alt_id := source.get_alternative_tile_id(coords, alt_index)
-				_copy_collision_to_occluders(source.get_tile_data(coords, alt_id))
+				_copy_collision_to_occluders(source.get_tile_data(coords, alt_id), half)
 
 
-func _copy_collision_to_occluders(tile_data: TileData) -> void:
+func _copy_collision_to_occluders(tile_data: TileData, half: Vector2) -> void:
 	if tile_data == null:
 		return
 	var count := tile_data.get_collision_polygons_count(0)
@@ -105,14 +108,35 @@ func _copy_collision_to_occluders(tile_data: TileData) -> void:
 			# viene de arriba. Desde abajo la luz (y la visión) la atraviesan.
 			occluder.closed = false
 			occluder.cull_mode = ONE_WAY_CULL_MODE
-			occluder.polygon = _top_edge(points)
+			occluder.polygon = _top_edge(points, half.x + SEAM_OVERLAP)
+		elif _covers_cell(points, half):
+			# Bloque macizo: se usa la celda entera y un pelo más. Las colisiones
+			# dibujadas a mano no llegan al borde del tile (les falta 1 px) y por
+			# esas rendijas entre tiles vecinos se colaba la luz.
+			var reach := half + Vector2(SEAM_OVERLAP, SEAM_OVERLAP)
+			occluder.polygon = PackedVector2Array([
+				Vector2(-reach.x, -reach.y), Vector2(reach.x, -reach.y),
+				Vector2(reach.x, reach.y), Vector2(-reach.x, reach.y)])
 		else:
 			occluder.polygon = points
 		tile_data.set_occluder_polygon(0, i, occluder)
 
 
+## ¿Ocupa el polígono prácticamente toda la celda?
+func _covers_cell(points: PackedVector2Array, half: Vector2) -> bool:
+	var low := points[0]
+	var high := points[0]
+	for point in points:
+		low = low.min(point)
+		high = high.max(point)
+	var size := high - low
+	return size.x >= half.x * 2.0 * 0.8 and size.y >= half.y * 2.0 * 0.8
+
+
 ## Borde superior de un polígono, de izquierda a derecha.
-func _top_edge(points: PackedVector2Array) -> PackedVector2Array:
+## Si el polígono llega casi a los lados de la celda, el borde se alarga hasta
+## [param reach] para solaparse con el de la plataforma vecina.
+func _top_edge(points: PackedVector2Array, reach: float) -> PackedVector2Array:
 	var top := points[0].y
 	var left := points[0].x
 	var right := points[0].x
@@ -120,4 +144,8 @@ func _top_edge(points: PackedVector2Array) -> PackedVector2Array:
 		top = minf(top, point.y)
 		left = minf(left, point.x)
 		right = maxf(right, point.x)
+	if left <= -reach + 2.0:
+		left = -reach
+	if right >= reach - 2.0:
+		right = reach
 	return PackedVector2Array([Vector2(left, top), Vector2(right, top)])
