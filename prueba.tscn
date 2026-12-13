@@ -1,0 +1,33 @@
+[gd_scene format=3 uid="uid://rfnibqd0w3e6"]
+
+[ext_resource type="Texture2D" uid="uid://by3qp47ga4f4p" path="res://Art/drongoofy/electrical_area.png" id="1_71jk5"]
+
+[sub_resource type="GDScript" id="GDScript_71jk5"]
+script/source = "extends Sprite2D
+
+@export var min_alpha: float = 0.3  # Slightly translucent
+@export var max_alpha: float = 1.0  # Fully opaque
+@export var duration: float = 0.5   # Time (in seconds) for each fade
+
+func _ready() -> void:
+	# Start at the translucent value
+	modulate.a = min_alpha
+	
+	# Create an infinitely looping tween
+	var tween = create_tween().set_loops()
+	tween.set_trans(Tween.TRANS_SINE) # Smooth sine-wave easing
+	tween.set_ease(Tween.EASE_IN_OUT)
+	
+	# Fade to opaque, then back to translucent
+	tween.tween_property(self, \"modulate:a\", max_alpha, duration)
+	tween.tween_property(self, \"modulate:a\", min_alpha, duration)
+"
+
+[node name="Node2D" type="Node2D" unique_id=993136499]
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=387465448]
+texture = ExtResource("1_71jk5")
+script = SubResource("GDScript_71jk5")
+
+[node name="Camera2D" type="Camera2D" parent="Sprite2D" unique_id=815428628]
+zoom = Vector2(4, 4)

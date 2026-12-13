@@ -1,0 +1,72 @@
+[gd_resource type="SpriteFrames" load_steps=10 format=3]
+
+[ext_resource type="Texture2D" path="res://addons/arcbit/sprites/zap/zap_64x64_red.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="a1"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a2"]
+atlas = ExtResource("1")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a3"]
+atlas = ExtResource("1")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a4"]
+atlas = ExtResource("1")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a5"]
+atlas = ExtResource("1")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a6"]
+atlas = ExtResource("1")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a7"]
+atlas = ExtResource("1")
+region = Rect2(384, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="a8"]
+atlas = ExtResource("1")
+region = Rect2(448, 0, 64, 64)
+
+[resource]
+metadata/arcbit_pivot_x = 32
+metadata/arcbit_pivot_y = 32
+metadata/arcbit_w = 64
+metadata/arcbit_h = 64
+metadata/arcbit_kind = "fx"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("a1")
+}, {
+"duration": 1.25,
+"texture": SubResource("a2")
+}, {
+"duration": 1.25,
+"texture": SubResource("a3")
+}, {
+"duration": 1.5,
+"texture": SubResource("a4")
+}, {
+"duration": 1.5,
+"texture": SubResource("a5")
+}, {
+"duration": 1.75,
+"texture": SubResource("a6")
+}, {
+"duration": 1.75,
+"texture": SubResource("a7")
+}, {
+"duration": 2.0,
+"texture": SubResource("a8")
+}],
+"loop": false,
+"name": &"zap",
+"speed": 25.0
+}]

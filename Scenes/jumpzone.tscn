@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://n6qytq6tt54q"]
+
+[ext_resource type="Script" uid="uid://chma4fl4ncqch" path="res://Scripts/jumpzone.gd" id="1_pchw0"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
+size = Vector2(80, 20)
+
+[node name="Area2D" type="Area2D" unique_id=466428069]
+position = Vector2(0, 1)
+script = ExtResource("1_pchw0")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1626432474]
+shape = SubResource("RectangleShape2D_8ug7u")

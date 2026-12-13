@@ -1,0 +1,74 @@
+class_name VelocityComponentProta
+extends Node
+
+@export var body: CharacterBody2D
+@export var max_speed: float = 200.0
+@export var acceleration: float = 15.0
+@export var friction: float = 20.0
+@export var conveyor_speed: float = 40.0 # Velocidad de empuje de las cintas
+@export_group("Gravity & Jump")
+@export var use_gravity: bool = true
+@export var gravity: float = 980.0
+@export var jump_velocity: float = -380.0
+@export var max_jumps: int = 2
+
+var desired_direction: Vector2 = Vector2.ZERO
+var jumps_remaining: int = 2
+var gravity_paused: bool = false
+
+func set_direction(direction: Vector2) -> void:
+	desired_direction = direction.normalized()
+
+func stop() -> void:
+	desired_direction = Vector2.ZERO
+
+func jump() -> void:
+	if body and use_gravity and jumps_remaining > 0:
+		body.velocity.y = jump_velocity
+		jumps_remaining -= 1
+
+func launch(velocity_vector: Vector2) -> void:
+	if body:
+		body.velocity = velocity_vector
+
+func apply_impulse(impulse: Vector2) -> void:
+	if body:
+		body.velocity += impulse
+
+func _physics_process(delta: float) -> void:
+	if not body:
+		return
+	
+	if use_gravity:
+		if body.is_on_floor():
+			jumps_remaining = max_jumps
+		elif jumps_remaining == max_jumps:
+			# Si caminó fuera de una plataforma sin saltar, gasta el salto de suelo y conserva el aéreo
+			jumps_remaining = max_jumps - 1
+
+		var weight := acceleration if desired_direction.x != 0.0 else friction
+		var t := clampf(weight * delta, 0.0, 1.0)
+		body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed, t)
+
+		if not body.is_on_floor() and not gravity_paused:
+			body.velocity.y += gravity * delta
+	else:
+		var weight := acceleration if desired_direction != Vector2.ZERO else friction
+		var t := clampf(weight * delta, 0.0, 1.0)
+		body.velocity = body.velocity.lerp(desired_direction * max_speed, t)
+	# --- EMPUJE DE CINTAS TRANSPORTADORAS ---
+	if body.is_on_floor():
+		for i in body.get_slide_collision_count():
+			var collision := body.get_slide_collision(i)
+			# Comprueba que la colisión sea por debajo (suelo) y no contra una pared lateral
+			if collision.get_normal().y < -0.7:
+				var collider := collision.get_collider()
+				if collider is TileMapLayer:
+					if collider.name == "CorredoraDerecha":
+						body.velocity.x += conveyor_speed
+						break
+					elif collider.name == "CorredoraIzquierda":
+						body.velocity.x -= conveyor_speed
+						break
+	# ----------------------------------------
+	body.move_and_slide()

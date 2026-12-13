@@ -1,0 +1,21 @@
+{
+ "edition": "lite",
+ "effects": [
+  "laser",
+  "zap",
+  "orb_projectile"
+ ],
+ "colours": [
+  "blue",
+  "red"
+ ],
+ "sizes": [
+  "small",
+  "large"
+ ],
+ "kinds": {
+  "laser": "beam",
+  "zap": "fx",
+  "orb_projectile": "fx"
+ }
+}

@@ -1,0 +1,55 @@
+class_name DormantState
+extends State
+
+@export var body: CharacterBody2D
+@export var velocity_component: VelocityComponentProta
+@export var body_collision: CollisionShape2D
+@export var hurtbox: HurtboxComponent
+@export var possession_comp: PossessionComponent
+@export var health_comp: HealthComponent
+
+var current_host: Node2D
+
+func enter(_msg: Dictionary = {}) -> void:
+	current_host = _msg.get("host")
+	if velocity_component:
+		velocity_component.stop()
+	if body:
+		body.visible = false
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if body_collision:
+		body_collision.set_deferred("disabled", true)
+	if hurtbox:
+		hurtbox.set_deferred("monitorable", false)
+		hurtbox.set_deferred("monitoring", false)
+	if possession_comp and not possession_comp.host_died.is_connected(_on_host_died):
+		possession_comp.host_died.connect(_on_host_died)
+
+func physics_update(_delta: float) -> void:
+	if is_instance_valid(current_host) and body:
+		body.global_position = current_host.global_position
+	# Al volver a pulsar posesión, sale desde la posición del enemigo e impulsa hacia el cursor
+	if Input.is_action_just_pressed("poseer") and possession_comp and body:
+		body.global_position = possession_comp.eject_from_host()
+		state_machine.transition_to("PossessDashState")
+
+func exit() -> void:
+	if body:
+		body.visible = true
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+		body.reset_physics_interpolation()
+	if body_collision:
+		body_collision.set_deferred("disabled", false)
+	if hurtbox:
+		hurtbox.set_deferred("monitorable", true)
+		hurtbox.set_deferred("monitoring", true)
+	if possession_comp and possession_comp.host_died.is_connected(_on_host_died):
+		possession_comp.host_died.disconnect(_on_host_died)
+
+func _on_host_died() -> void:
+	# Primero reaparece Prota en el lugar del enemigo y luego recibe daño letal
+	if possession_comp and body:
+		body.global_position = possession_comp.eject_from_host()
+	state_machine.transition_to("PlayerControlState")
+	if health_comp:
+		health_comp.take_damage(99999.0)
