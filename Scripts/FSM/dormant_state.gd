@@ -37,6 +37,13 @@ func physics_update(_delta: float) -> void:
 		return
 	# Al volver a pulsar posesión apunta a cámara lenta sin salir todavía del huésped;
 	# al soltar (o agotarse el tiempo) sale desde su posición e impulsa hacia el cursor
+	# Antivirus: se acabó el tiempo dentro de este cuerpo y expulsa al jugador
+	if possession_comp.antivirus_expired():
+		possession_comp.end_aim()
+		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, body.global_position, Vector2.ZERO, AntivirusShield.COOLDOWN_COLOR)
+		body.global_position = possession_comp.eject_from_host()
+		state_machine.transition_to("PossessDashState")
+		return
 	# Sobrecarga: detona al huésped y sale despedido hacia el cursor
 	if Input.is_action_just_pressed("sobrecarga") and possession_comp.can_overload():
 		possession_comp.end_aim()

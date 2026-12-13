@@ -111,6 +111,12 @@ func _ready() -> void:
 	if health:
 		health.died.connect(_on_owner_died)
 
+	# Los enemigos del grupo "antivirus" llevan su escudo a la vista
+	if PossessionComponent.has_antivirus(get_parent()):
+		var shield := AntivirusShield.new()
+		shield.position = vision_origin.position
+		get_parent().add_child.call_deferred(shield)
+
 
 func _process(delta: float) -> void:
 	if is_instance_valid(follow_node):

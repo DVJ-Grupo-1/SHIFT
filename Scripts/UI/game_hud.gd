@@ -110,6 +110,18 @@ func _update_disguise() -> void:
 	if not in_host:
 		return
 
+	# Antivirus: cuenta atrás hasta que el cuerpo te expulse, y sin sobrecarga
+	if _possession.host_has_antivirus():
+		var left := _possession.antivirus_time_left()
+		_overload_bar.value = left / maxf(_possession.antivirus_time, 0.01) * 100.0
+		_overload_title.text = "ANTIVIRUS  %.1f s" % left
+		# Parpadea en el último segundo y medio
+		var urgent := left <= 1.5 and int(left * 8.0) % 2 == 0
+		var tint := Color.WHITE if urgent else UITheme.DANGER
+		_overload_title.add_theme_color_override("font_color", tint)
+		UITheme.tint_bar(_overload_bar, tint)
+		return
+
 	# Sobrecarga: se llena mientras llevas el cuerpo; llena, se puede detonar
 	var charge := _possession.overload_ratio()
 	_overload_bar.value = charge * 100.0
@@ -146,13 +158,8 @@ func _update_objective() -> void:
 	if not is_instance_valid(_terminal):
 		_objective.text = ""
 		return
-	if _terminal.is_unlocked:
-		_objective.text = "TERMINAL ABIERTA"
-		_objective.add_theme_color_override("font_color", UITheme.SUCCESS)
-	else:
-		var remaining := maxi(_terminal.enemies_alive() - _terminal.enemies_allowed, 0)
-		_objective.text = "Enemigos por eliminar: %d" % remaining
-		_objective.add_theme_color_override("font_color", UITheme.TEXT)
+	_objective.text = _terminal.objective_text()
+	_objective.add_theme_color_override("font_color", UITheme.SUCCESS if _terminal.is_unlocked else UITheme.TEXT)
 
 
 func _update_aim() -> void:

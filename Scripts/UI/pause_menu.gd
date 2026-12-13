@@ -83,6 +83,9 @@ func _add_button(parent: Node, text: String, action: Callable) -> Button:
 
 func _restart() -> void:
 	_resume_clean()
+	# Reiniciar es empezar la zona de cero, no volver al punto de guardado
+	if get_tree().current_scene:
+		ZoneState.clear(get_tree().current_scene.scene_file_path)
 	get_tree().reload_current_scene()
 
 

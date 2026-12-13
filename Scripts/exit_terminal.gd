@@ -44,6 +44,12 @@ void fragment() {
 }
 "
 
+enum UnlockMode {
+	ENEMIES, ## Cuando quedan como mucho [member enemies_allowed] enemigos vivos
+	NODES,   ## Cuando están activados todos los HackNode de la zona
+}
+
+@export var unlock_mode: UnlockMode = UnlockMode.ENEMIES
 ## Se desbloquea cuando quedan como mucho estos enemigos vivos (0 = hay que eliminarlos a todos).
 @export var enemies_allowed: int = 0
 ## Normalmente se deja vacío: el siguiente nivel sale de la lista de
@@ -109,10 +115,26 @@ func try_enter(player: Node2D) -> bool:
 	return true
 
 
+## Lo que falta para desbloquearla: enemigos por eliminar o nodos por activar.
+func remaining() -> int:
+	if unlock_mode == UnlockMode.NODES:
+		return HackNode.total(self) - HackNode.active_count(self)
+	return maxi(enemies_alive() - enemies_allowed, 0)
+
+
+## Texto del objetivo para el HUD.
+func objective_text() -> String:
+	if is_unlocked:
+		return "TERMINAL ABIERTA"
+	if unlock_mode == UnlockMode.NODES:
+		return "Nodos: %d/%d" % [HackNode.active_count(self), HackNode.total(self)]
+	return "Enemigos por eliminar: %d" % remaining()
+
+
 func _refresh() -> void:
-	var remaining := maxi(enemies_alive() - enemies_allowed, 0)
-	_counter.text = str(remaining)
-	if remaining == 0 and not is_unlocked:
+	var left := remaining()
+	_counter.text = str(left)
+	if left == 0 and not is_unlocked:
 		_set_unlocked(true)
 
 
@@ -148,6 +170,9 @@ func _set_unlocked(value: bool, silent: bool = false) -> void:
 func _complete(player: Node2D) -> void:
 	is_completed = true
 	level_completed.emit()
+	# La zona está superada: la próxima vez empieza de cero
+	if get_tree().current_scene:
+		ZoneState.clear(get_tree().current_scene.scene_file_path)
 
 	# El jugador desaparece dentro de la terminal y deja de poder actuar o recibir daño
 	var fsm := player.get_node_or_null("StateMachine") as StateMachine

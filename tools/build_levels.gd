@@ -13,6 +13,15 @@ extends SceneTree
 ##   =  plataforma atravesable        ^  pinchos        |  rayo láser vertical
 ##   L  lámpara de techo (decorado, ocupa 2x2)
 ##   P  jugador    X  terminal de salida    1 2  pareja de portales
+##   n  nodo de la red    s  punto de guardado
+##   z  sello: compuerta que se abre al activar todos los nodos
+##   a e f g h  compuertas (las celdas contiguas forman una sola)
+##   A E F G H  interruptor de la compuerta con la misma letra
+##
+## CABECERAS OPCIONALES
+##   # unlock: nodes                  la terminal se abre con los nodos, no eliminando enemigos
+##   # switch A: role ASALTO          modo del interruptor A (role <PAPEL> | shot | touch)
+##   # antivirus: Robocop1, Torreta1  enemigos con antivirus (nombres que les da el generador)
 ##   R  robot láser (mira a la derecha)     r  robot láser (mira a la izquierda)
 ##   C  robocop    T  torreta (mira a la derecha)
 ##   D  dron eléctrico    B  dron grande
@@ -58,6 +67,14 @@ const SCENES := {
 	"D": "res://Scenes/drongoofy.tscn",
 	"B": "res://Scenes/big_dron.tscn",
 	"X": "res://Scenes/exit_terminal.tscn",
+}
+const DOOR_CHARS := "aefghz"
+const SWITCH_CHARS := "AEFGH"
+const LEVEL_SCRIPTS := {
+	"door": "res://Scripts/level/level_door.gd",
+	"switch": "res://Scripts/level/level_switch.gd",
+	"node": "res://Scripts/level/hack_node.gd",
+	"checkpoint": "res://Scripts/level/checkpoint.gd",
 }
 const NAMES := {"P": "Prota", "R": "RobotLaser", "r": "RobotLaser", "C": "Robocop", "T": "Torreta", "D": "DronElectrico", "B": "DronGrande", "X": "TerminalSalida"}
 
@@ -258,6 +275,9 @@ func _wall_tile(x: int, y: int) -> Vector2i:
 func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 	var portals := {}
 	var counters := {}
+	var antivirus: Array[String] = []
+	for entry in String(meta.get("antivirus", "")).split(",", false):
+		antivirus.append(entry.strip_edges())
 	# El jugador primero: así queda arriba en el árbol de la escena
 	for pass_char in ["P", ""]:
 		for y in _height:
@@ -276,16 +296,83 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 						# El origen de la terminal está en su base: se apoya en el suelo
 						node.position.y = (y + 1) * TILE
 						node.set("enemies_allowed", int(meta.get("enemies_allowed", "0")))
+						if String(meta.get("unlock", "")) == "nodes":
+							node.set("unlock_mode", 1) # ExitTerminal.UnlockMode.NODES
+					elif node.name in antivirus:
+						node.add_to_group("antivirus", true)
 					elif ch == "r":
 						node.set("facing_right", false)
 					level_root.add_child(node)
 					node.owner = level_root
 				elif ch == "1" or ch == "2":
 					portals[ch] = _make_portal(level_root, "Portal" + ("A" if ch == "1" else "B"), center)
+				elif ch == "n":
+					counters["n"] = counters.get("n", 0) + 1
+					var hack := _add_scripted(level_root, "Area2D", "Nodo%d" % counters["n"], LEVEL_SCRIPTS["node"]) as Node2D
+					hack.position = center
+				elif ch == "s":
+					counters["s"] = counters.get("s", 0) + 1
+					var save := _add_scripted(level_root, "Area2D", "PuntoGuardado%d" % counters["s"], LEVEL_SCRIPTS["checkpoint"]) as Node2D
+					save.position = Vector2(center.x, (y + 1) * TILE)
 
 	if portals.has("1") and portals.has("2"):
 		portals["1"].set("destination", portals["2"])
 		portals["2"].set("destination", portals["1"])
+
+	_spawn_doors_and_switches(level_root, meta)
+
+
+## Compuertas (cada grupo de celdas contiguas con la misma letra es una) y sus interruptores.
+func _spawn_doors_and_switches(level_root: Node, meta: Dictionary) -> void:
+	var doors := {} # letra -> nombres de las compuertas con esa letra
+	var visited := {}
+	for y in _height:
+		for x in _width:
+			var ch := _at(x, y)
+			if not DOOR_CHARS.contains(ch) or visited.has(Vector2i(x, y)):
+				continue
+			# Rectángulo que ocupan las celdas contiguas de esta letra
+			var area := Rect2i(x, y, 1, 1)
+			var pending: Array[Vector2i] = [Vector2i(x, y)]
+			while not pending.is_empty():
+				var cell: Vector2i = pending.pop_back()
+				if visited.has(cell) or _at(cell.x, cell.y) != ch:
+					continue
+				visited[cell] = true
+				area = area.merge(Rect2i(cell, Vector2i.ONE))
+				for step in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+					pending.append(cell + step)
+
+			var names: Array = doors.get(ch, [])
+			var door_name := "Sello" if ch == "z" else "Compuerta_%s" % ch
+			if not names.is_empty():
+				door_name += str(names.size() + 1)
+			var door := _add_scripted(level_root, "StaticBody2D", door_name, LEVEL_SCRIPTS["door"]) as Node2D
+			door.position = (Vector2(area.position) + Vector2(area.size) * 0.5) * TILE
+			door.set("size", Vector2(area.size) * TILE)
+			door.set("opens_with_all_nodes", ch == "z")
+			names.append(door_name)
+			doors[ch] = names
+
+	for y in _height:
+		for x in _width:
+			var ch := _at(x, y)
+			if not SWITCH_CHARS.contains(ch):
+				continue
+			var switch := _add_scripted(level_root, "Area2D", "Interruptor_%s" % ch, LEVEL_SCRIPTS["switch"]) as Node2D
+			# Formato de la cabecera: "role <PAPEL>", "shot" o "touch" (por defecto)
+			var spec := String(meta.get("switch %s" % ch, "touch")).split(" ", false)
+			var mode: int = {"role": 0, "shot": 1, "touch": 2}.get(spec[0], 2)
+			switch.set("mode", mode)
+			if mode == 0 and spec.size() > 1:
+				switch.set("required_role", spec[1])
+			# La placa (role) va a ras de suelo; la diana y la palanca, centradas en su celda
+			var switch_y := (y + 1.0) * TILE if mode == 0 else (y + 0.5) * TILE
+			switch.position = Vector2(x * TILE + TILE * 0.5, switch_y)
+			var paths: Array[NodePath] = []
+			for door_name: String in doors.get(ch.to_lower(), []):
+				paths.append(NodePath("../" + door_name))
+			switch.set("doors", paths)
 
 
 func _make_portal(level_root: Node, portal_name: String, center: Vector2) -> Area2D:

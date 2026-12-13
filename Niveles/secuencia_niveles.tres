@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1_7p5n7")
-levels = Array[String](["res://Niveles/Nivelprueba.tscn", "res://Niveles/level_1.tscn", "res://Niveles/nivel_01.tscn", "res://Niveles/nivel_02.tscn", "res://Niveles/nivel_03.tscn", "res://Niveles/nivel_04.tscn"])
+levels = Array[String](["res://Niveles/Nivelprueba.tscn", "res://Niveles/level_1.tscn", "res://Niveles/nivel_01.tscn", "res://Niveles/nivel_02.tscn", "res://Niveles/nivel_03.tscn", "res://Niveles/nivel_04.tscn", "res://Niveles/zona_01.tscn"])

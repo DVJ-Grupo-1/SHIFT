@@ -20,6 +20,8 @@ var _color: Color
 static func go(context: Node, scene_path: String, from_world: Vector2, color: Color) -> void:
 	if not is_instance_valid(context) or not context.is_inside_tree():
 		return
+	# Se entra en la zona de cero: lo guardado de una visita anterior ya no vale
+	ZoneState.clear(scene_path)
 	var transition := LevelTransition.new()
 	transition._color = color
 	context.get_tree().root.add_child(transition)

@@ -15,6 +15,8 @@ func _ready() -> void:
 	TileHazards.ensure.call_deferred(self)
 	# Interfaz de partida (vida, objetivo, pausa...)
 	GameHUD.ensure.call_deferred(self)
+	# Si la zona tiene partida guardada (punto de guardado), se retoma desde ahí
+	ZoneState.restore.call_deferred(self)
 
 
 func _on_died() -> void:
