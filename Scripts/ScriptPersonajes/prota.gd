@@ -13,6 +13,8 @@ func _ready() -> void:
 		health_comp.died.connect(_on_died)
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
 	TileHazards.ensure.call_deferred(self)
+	# Interfaz de partida (vida, objetivo, pausa...)
+	GameHUD.ensure.call_deferred(self)
 
 
 func _on_died() -> void:

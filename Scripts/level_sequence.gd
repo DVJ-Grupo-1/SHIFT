@@ -29,22 +29,36 @@ func next_after(scene_path: String) -> String:
 	if index == -1:
 		return ""
 	if index + 1 < levels.size():
-		return _normalize(levels[index + 1])
-	return _normalize(levels[0]) if loop and not levels.is_empty() else ""
+		return normalize(levels[index + 1])
+	return normalize(levels[0]) if loop and not levels.is_empty() else ""
 
 
 func index_of(scene_path: String) -> int:
-	var wanted := _normalize(scene_path)
+	var wanted := normalize(scene_path)
 	for i in levels.size():
-		if _normalize(levels[i]) == wanted:
+		if normalize(levels[i]) == wanted:
 			return i
 	return -1
 
 
 ## El inspector puede guardar las rutas como uid://; se comparan siempre como res://.
-static func _normalize(path: String) -> String:
+static func normalize(path: String) -> String:
 	if path.begins_with("uid://"):
 		var id := ResourceUID.text_to_id(path)
 		if ResourceUID.has_id(id):
 			return ResourceUID.get_id_path(id)
 	return path
+
+
+## Nombre legible de un nivel: el de su nodo raíz ("ElPozo" -> "El Pozo") o, si
+## la raíz conserva un nombre genérico, el del fichero.
+static func title_of(scene_path: String) -> String:
+	var path := normalize(scene_path)
+	var title := path.get_file().get_basename()
+	if ResourceLoader.exists(path):
+		var packed := load(path) as PackedScene
+		if packed and packed.get_state().get_node_count() > 0:
+			var root_name := String(packed.get_state().get_node_name(0))
+			if not root_name in ["Node2D", "Node", "Control"]:
+				title = root_name
+	return title.capitalize()

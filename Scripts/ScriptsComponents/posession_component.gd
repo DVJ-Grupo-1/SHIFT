@@ -121,6 +121,13 @@ func end_aim() -> void:
 		_aim_line.visible = false
 
 
+## Fracción (1 → 0) del tiempo de apuntado que queda antes de que salte solo.
+func aim_remaining_ratio() -> float:
+	if not is_aiming:
+		return 0.0
+	return 1.0 - clampf(_aim_elapsed() / maxf(aim_max_time, 0.01), 0.0, 1.0)
+
+
 func _aim_elapsed() -> float:
 	# Reloj real: el tiempo de juego va ralentizado mientras se apunta
 	return (Time.get_ticks_msec() - _aim_started_msec) / 1000.0
