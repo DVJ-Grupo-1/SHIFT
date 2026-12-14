@@ -213,13 +213,14 @@ vision_node = NodePath("../../VisionNode")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=1064617785 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
 script = ExtResource("6_8nqox")
-possessed_speed = 210.0
-role = "INFILTRADOR"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
+possessed_speed = 210.0
+role = "INFILTRADOR"
+possession_time = 8.0
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=143047502 node_paths=PackedStringArray("pathfind_comp", "velocity_comp", "attack_comp", "vision_node", "sprite")]
 script = ExtResource("7_w8wl5")
@@ -235,6 +236,7 @@ script = ExtResource("8_mskw2")
 [node name="VelocityComponent" type="Node" parent="." unique_id=2110080519 node_paths=PackedStringArray("body")]
 script = ExtResource("9_cpx4c")
 body = NodePath("..")
+max_speed = 120.0
 use_gravity = false
 
 [node name="HealthComponent" type="Node" parent="." unique_id=1765750873]
@@ -271,9 +273,9 @@ move_while_attacking = true
 position = Vector2(66, 45)
 script = ExtResource("13_svoh3")
 damage = 35.0
+team = NodePath("../../TeamComponent")
 player_damage = 10.0
 stun_time = 2.0
-team = NodePath("../../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackComponent/HitboxComponent" unique_id=1118271415]
 shape = SubResource("CircleShape2D_uqksg")
@@ -286,8 +288,6 @@ script = ExtResource("17_5tfyb")
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("18_qlld1")]
 vision_range = 95.0
 vision_angle = 360.0
-detection_time = 0.4
-show_vision = false
-show_debug = false
-vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
 robot_body = NodePath("..")
+detection_time = 0.4
+vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

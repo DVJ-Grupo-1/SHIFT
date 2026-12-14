@@ -5,11 +5,24 @@ extends State
 @export var velocity_component: VelocityComponentProta
 @export var possession_comp: PossessionComponent
 @export var hurtbox: HurtboxComponent
+## Salto de posesión, en dos fases:
+##  1. Impulso recto hacia el cursor, sin gravedad. Durante [member invincible_time]
+##     el jugador es invencible.
+##  2. Caída: vuelve la gravedad y el jugador es vulnerable. No puede saltar, pero
+##     sí corregir un poco la trayectoria a los lados, y si toca a un enemigo lo posee.
+## Termina al poseer a alguien o al tocar el suelo.
+
 @export var dash_speed: float = 520.0
-@export var dash_duration: float = 0.22
+## Segundos de impulso recto, sin gravedad.
+@export var dash_duration: float = 0.25
+## Segundos de invencibilidad desde que empieza el salto.
+@export var invincible_time: float = 0.25
+## Control lateral durante la caída, como fracción de la velocidad normal a pie.
+@export_range(0.0, 1.0) var air_control: float = 0.4
 
 var dash_timer: float = 0.0
 var floor_grace_timer: float = 0.08 # Evita cancelar el salto en el primer frame al despegar del suelo
+var _invincible_left: float = 0.0
 var _trail: CPUParticles2D
 
 func enter(_msg: Dictionary = {}) -> void:
@@ -18,8 +31,10 @@ func enter(_msg: Dictionary = {}) -> void:
 
 	dash_timer = dash_duration
 	floor_grace_timer = 0.08
-	hurtbox.set_deferred("monitorable", false)
-	hurtbox.set_deferred("monitoring", false)
+	possession_comp.is_dashing = true
+	possession_comp.start_dash_cooldown()
+	_invincible_left = invincible_time
+	_set_vulnerable(_invincible_left <= 0.0)
 
 	# Calcular vector hacia el cursor e impulsar
 	var dir_to_cursor := (body.get_global_mouse_position() - body.global_position).normalized()
@@ -38,6 +53,8 @@ func enter(_msg: Dictionary = {}) -> void:
 	# Activar detección de enemigos
 	if not possession_comp.possessed_enemy.is_connected(_on_possessed_enemy):
 		possession_comp.possessed_enemy.connect(_on_possessed_enemy)
+	if not possession_comp.rejected.is_connected(_on_rejected):
+		possession_comp.rejected.connect(_on_rejected)
 	possession_comp.start_seeking()
 
 func physics_update(delta: float) -> void:
@@ -46,13 +63,22 @@ func physics_update(delta: float) -> void:
 
 	floor_grace_timer -= delta
 
+	if _invincible_left > 0.0:
+		_invincible_left -= delta
+		if _invincible_left <= 0.0:
+			_set_vulnerable(true)
+
 	# Fase 1: Impulso recto rápido
 	if dash_timer > 0.0:
 		dash_timer -= delta
 		if dash_timer <= 0.0:
 			# Fase 2: Vuelve la gravedad, pero sigue buscando enemigo hasta tocar el suelo
 			velocity_component.gravity_paused = false
-			velocity_component.stop()
+			velocity_component.control_scale = air_control
+	if dash_timer <= 0.0:
+		# Cayendo: sin salto, solo un poco de control a los lados
+		velocity_component.jumps_remaining = 0
+		velocity_component.set_direction(Vector2(Input.get_axis("izquierda", "derecha"), 0.0))
 
 	# Si toca el suelo sin haber poseído a nadie, vuelve al control normal
 	if floor_grace_timer <= 0.0 and body.is_on_floor():
@@ -63,14 +89,31 @@ func exit() -> void:
 	_trail = null
 	if velocity_component:
 		velocity_component.gravity_paused = false
+		velocity_component.control_scale = 1.0
 		velocity_component.stop()
 	if possession_comp:
+		possession_comp.is_dashing = false
 		possession_comp.stop_seeking()
+		if possession_comp.rejected.is_connected(_on_rejected):
+			possession_comp.rejected.disconnect(_on_rejected)
 		if possession_comp.possessed_enemy.is_connected(_on_possessed_enemy):
 			possession_comp.possessed_enemy.disconnect(_on_possessed_enemy)
 	if hurtbox:
 		hurtbox.set_deferred("monitorable", true)
 		hurtbox.set_deferred("monitoring", true)
+
+func _set_vulnerable(vulnerable: bool) -> void:
+	hurtbox.set_deferred("monitorable", vulnerable)
+	hurtbox.set_deferred("monitoring", vulnerable)
+
+
+## Un antivirus ha rechazado el salto: rebota hacia atrás y cae.
+func _on_rejected(_enemy: CharacterBody2D) -> void:
+	dash_timer = 0.0
+	velocity_component.gravity_paused = false
+	velocity_component.control_scale = air_control
+	velocity_component.apply_knockback(Vector2(-signf(body.velocity.x) * 140.0, -160.0), 0.2)
+
 
 func _on_possessed_enemy(_enemy: CharacterBody2D) -> void:
 	state_machine.transition_to("DormantState", {"host": _enemy})

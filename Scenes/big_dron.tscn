@@ -283,20 +283,23 @@ sprite = NodePath("../../AnimatedSprite2D")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node", "anim_comp")]
 script = ExtResource("3_54bmt")
-possessed_speed = 170.0
-role = "ARTILLERÍA"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../ProjectileAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 anim_comp = NodePath("../../FlyingAnimationComponent")
+possessed_speed = 170.0
+role = "ARTILLERÍA"
+possession_time = 4.0
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=386324018 node_paths=PackedStringArray("velocity_comp", "pathfind_comp", "attack_comp", "anim_comp")]
 script = ExtResource("4_o8vnt")
 velocity_comp = NodePath("../../VelocityComponent")
 pathfind_comp = NodePath("../../FlyingPathfindingComponent")
 attack_comp = NodePath("../../ProjectileAttackComponent")
+max_range = 150.0
+min_range = 90.0
 anim_comp = NodePath("../../FlyingAnimationComponent")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
@@ -305,6 +308,7 @@ script = ExtResource("5_s3jb0")
 [node name="VelocityComponent" type="Node" parent="." unique_id=1414050275 node_paths=PackedStringArray("body")]
 script = ExtResource("6_c8ajt")
 body = NodePath("..")
+max_speed = 85.0
 use_gravity = false
 
 [node name="HealthComponent" type="Node" parent="." unique_id=33329769]
@@ -341,13 +345,15 @@ position = Vector2(40, 0)
 
 [node name="ProjectileAttackComponent" type="Node2D" parent="." unique_id=20370316 node_paths=PackedStringArray("muzzle", "team_comp")]
 script = ExtResource("10_kgku2")
-possessed_speed_multiplier = 4.4
-possessed_damage = 34.0
 projectile_scene = ExtResource("11_kgku2")
 muzzle = NodePath("../AnimatedSprite2D/Marker2D")
 team_comp = NodePath("../TeamComponent")
+projectile_speed = 150.0
+possessed_speed_multiplier = 1.6
+possessed_damage = 34.0
 attack_duration = 0.5
 attack_range = 360.0
+move_while_attacking = true
 
 [node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294 node_paths=PackedStringArray("state_machine", "sprite", "velocity_comp", "health_comp", "attack_comp")]
 script = ExtResource("15_3qx18")
@@ -362,6 +368,4 @@ look_at_player = true
 vision_range = 120.0
 vision_angle = 360.0
 detection_time = 0.4
-show_vision = false
-show_debug = false
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

@@ -3,6 +3,11 @@ extends Area2D
 
 signal possessed_enemy(enemy: CharacterBody2D)
 signal host_died
+## Un enemigo protegido por antivirus ha rechazado el salto de posesión.
+signal rejected(enemy: CharacterBody2D)
+
+## Tiempo de posesión de un huésped cuyo PossessedState no lo indica.
+const DEFAULT_POSSESSION_TIME := 6.0
 
 @export var team_comp: TeamComponent
 @export var eject_ignore_time: float = 0.15
@@ -21,22 +26,13 @@ signal host_died
 @export var chain_bonus: float = 15.0
 @export var chain_window: float = 2.5
 
-@export_group("Overload")
-## Segundos de posesión necesarios para poder sobrecargar al huésped.
-@export var overload_charge_time: float = 4.0
-## Daño de la explosión a los enemigos cercanos.
-@export var overload_damage: float = 80.0
-@export var overload_radius: float = 70.0
-
-@export_group("Antivirus")
-## Segundos que se puede permanecer dentro de un enemigo con antivirus (grupo "antivirus").
-@export var antivirus_time: float = 6.0
-## Segundos que ese enemigo rechaza una nueva posesión después de salir de él.
-@export var antivirus_cooldown: float = 8.0
+@export_group("Dash")
+## Segundos que tarda en volver a estar disponible el salto de posesión después de usarlo.
+@export var dash_cooldown: float = 2.0
 
 @export_group("")
 ## Segundos que el huésped queda aturdido (reiniciándose) después de expulsar al jugador.
-@export var reboot_time: float = 1.5
+@export var reboot_time: float = 0.8
 
 var is_seeking_host: bool = false
 var current_host: CharacterBody2D = null
@@ -48,14 +44,19 @@ var cover_blown: bool = false
 ## Apuntando el salto de posesión a cámara lenta (tecla mantenida).
 var is_aiming: bool = false
 
+## En pleno salto de posesión (lo marca PossessDashState; lo lee el HUD).
+var is_dashing: bool = false
+## El salto está anulado: el jugador cae tras ser expulsado de un huésped (EjectedState).
+var dash_locked: bool = false
+
 var _aim_started_msec: int = 0
-## Segundos que lleva dentro del huésped actual (carga de la sobrecarga).
+## Segundos que lleva dentro del huésped actual y los que aguanta ese cuerpo.
 var _possession_time: float = 0.0
+var _host_time_limit: float = DEFAULT_POSSESSION_TIME
 ## Segundos desde que salió del último huésped (para la cadena).
 var _time_since_eject: float = 999.0
-## Reloj de juego y, por enemigo con antivirus, el instante en que vuelve a aceptar una posesión.
-var _clock: float = 0.0
-var _antivirus_ready_at: Dictionary = {}
+## Segundos que faltan para poder volver a usar el salto de posesión.
+var _dash_ready_in: float = 0.0
 var _aim_line: Line2D
 
 var _ignored_host: Node2D = null
@@ -119,7 +120,7 @@ func _witnesses() -> Array[VisionNode]:
 
 ## Empieza a apuntar: el juego se ralentiza hasta que se suelte la tecla o se agote el tiempo.
 func begin_aim() -> void:
-	if is_aiming:
+	if is_aiming or not can_dash():
 		return
 	is_aiming = true
 	_aim_started_msec = Time.get_ticks_msec()
@@ -202,17 +203,49 @@ func _update_aim_line() -> void:
 	_aim_line.points = PackedVector2Array([origin, origin + direction * length])
 
 
-# --- Sobrecarga ----------------------------------------------------------------
+# --- Enfriamiento del salto -----------------------------------------------------
 
-## Carga de la sobrecarga, de 0 a 1.
-func overload_ratio() -> float:
+## ¿Se puede usar ahora el salto de posesión?
+func can_dash() -> bool:
+	return not dash_locked and _dash_ready_in <= 0.0
+
+
+## Llamar al usar el salto: empieza a contar el enfriamiento.
+func start_dash_cooldown() -> void:
+	_dash_ready_in = dash_cooldown
+
+
+## Recarga del salto, de 0 (recién usado) a 1 (listo).
+func dash_ready_ratio() -> float:
+	if dash_cooldown <= 0.0:
+		return 1.0
+	return 1.0 - clampf(_dash_ready_in / dash_cooldown, 0.0, 1.0)
+
+
+# --- Tiempo de posesión ----------------------------------------------------------
+
+## Segundos que quedan antes de que el huésped expulse al jugador (0 si no lleva ninguno).
+func possession_time_left() -> float:
 	if not is_instance_valid(current_host):
 		return 0.0
-	return clampf(_possession_time / maxf(overload_charge_time, 0.01), 0.0, 1.0)
+	return maxf(_host_time_limit - _possession_time, 0.0)
 
 
-func can_overload() -> bool:
-	return is_instance_valid(current_host) and overload_ratio() >= 1.0 and not host_has_antivirus()
+## Tiempo de posesión que queda, de 1 (recién poseído) a 0 (expulsión).
+func possession_ratio() -> float:
+	return possession_time_left() / maxf(_host_time_limit, 0.01)
+
+
+## El cuerpo actual ya no aguanta más: toca salir a la fuerza.
+func possession_expired() -> bool:
+	return is_instance_valid(current_host) and _possession_time >= _host_time_limit
+
+
+## Segundos que aguanta [param enemy] poseído; lo define el `possession_time` de su PossessedState.
+static func time_limit_of(enemy: Node) -> float:
+	var state := enemy.get_node_or_null("StateMachine/PossessedState") if is_instance_valid(enemy) else null
+	var seconds: Variant = state.get("possession_time") if state else null
+	return float(seconds) if seconds != null and float(seconds) > 0.0 else DEFAULT_POSSESSION_TIME
 
 
 # --- Antivirus -----------------------------------------------------------------
@@ -221,65 +254,20 @@ static func has_antivirus(enemy: Node) -> bool:
 	return is_instance_valid(enemy) and enemy.is_in_group("antivirus")
 
 
-## ¿Tiene antivirus el cuerpo que lleva ahora el jugador?
-func host_has_antivirus() -> bool:
-	return has_antivirus(current_host)
-
-
-## Segundos que quedan antes de que el antivirus expulse al jugador (0 si no aplica).
-func antivirus_time_left() -> float:
-	if not host_has_antivirus():
-		return 0.0
-	return maxf(antivirus_time - _possession_time, 0.0)
-
-
-## El antivirus del huésped actual ha agotado su tiempo: toca salir a la fuerza.
-func antivirus_expired() -> bool:
-	return host_has_antivirus() and _possession_time >= antivirus_time
-
-
-## Segundos que [param enemy] seguirá rechazando una posesión (0 = se le puede poseer).
-func antivirus_cooldown_left(enemy: Node) -> float:
-	if not is_instance_valid(enemy):
-		return 0.0
-	return maxf(float(_antivirus_ready_at.get(enemy.get_instance_id(), 0.0)) - _clock, 0.0)
-
-
-## Detona al huésped: el jugador sale despedido y el cuerpo explota, dañando a
-## los enemigos cercanos. Devuelve la posición desde la que sale el jugador.
-func overload() -> Vector2:
-	var host := current_host
-	var center := host.global_position
-	# Primero se suelta al jugador: si el huésped muriera con él dentro, moriría también
-	var eject_pos := eject_from_host()
-
-	for node in get_tree().get_nodes_in_group(VisionNode.GROUP):
-		var vision := node as VisionNode
-		var body := vision.get_parent() as Node2D
-		if body == null or body == host:
-			continue
-		var distance := body.global_position.distance_to(center)
-		if distance <= overload_radius:
-			var health := body.get_node_or_null("HealthComponent") as HealthComponent
-			if health:
-				health.take_damage(overload_damage)
-		# La explosión se oye: quien esté cerca sabe que el jugador anda por ahí
-		if distance <= overload_radius * 3.0:
-			vision.alert()
-
-	var host_health_comp := host.get_node_or_null("HealthComponent") as HealthComponent
-	if host_health_comp:
-		host_health_comp.take_damage(999999.0)
-
-	ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, center, Vector2.UP, ParticleFX.PLAYER_COLOR)
-	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, center, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
-	GlowLight.flash(self, center, ParticleFX.PLAYER_COLOR, overload_radius * 2.2, 0.45)
-	AlertDirector.shake_camera(self, 9.0)
-	return eject_pos
+## ¿Rechaza [param enemy] la posesión? El antivirus protege mientras quede vivo
+## algún enemigo sin él; cuando solo quedan protegidos, el escudo cae y se les
+## puede poseer (si no, el nivel no tendría salida).
+static func is_protected(enemy: Node) -> bool:
+	if not has_antivirus(enemy):
+		return false
+	for other in Enemies.alive(enemy):
+		if not other.is_in_group("antivirus"):
+			return true
+	return false
 
 
 func _physics_process(delta: float) -> void:
-	_clock += delta
+	_dash_ready_in = maxf(_dash_ready_in - delta, 0.0)
 	if is_instance_valid(current_host):
 		_possession_time += delta
 	else:
@@ -324,9 +312,10 @@ func _on_area_entered(area: Area2D) -> void:
 		var enemy := hurtbox.get_parent() as CharacterBody2D
 		# Ignora temporalmente al enemigo del que acabas de salir
 		if enemy and enemy != _ignored_host and enemy.has_node("StateMachine") and not _is_dead(enemy):
-			if antivirus_cooldown_left(enemy) > 0.0:
-				# El antivirus rechaza al jugador: chispazo y el salto sigue de largo
-				ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, enemy.global_position, Vector2.ZERO, AntivirusShield.COOLDOWN_COLOR)
+			if is_protected(enemy):
+				# El antivirus rechaza al jugador: chispazo y el salto rebota
+				ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, enemy.global_position, Vector2.ZERO, AntivirusShield.COLOR)
+				rejected.emit(enemy)
 				return
 			_possess(enemy)
 
@@ -351,12 +340,18 @@ func _possess(enemy: CharacterBody2D) -> void:
 		host_health.died.connect(_on_host_died)
 
 	_possession_time = 0.0
+	_host_time_limit = time_limit_of(enemy)
 	_heal_on_possess(enemy)
 	possessed_enemy.emit(enemy)
 
 func eject_from_host() -> Vector2:
 	var eject_pos := global_position
+	# Si era el último enemigo que quedaba, no sobrevive a la salida del jugador
+	var doomed: HealthComponent = null
 	if is_instance_valid(current_host):
+		var alive := Enemies.alive(self)
+		if alive.size() == 1 and alive[0] == current_host:
+			doomed = host_health
 		var eject_marker := current_host.get_node_or_null("EjectPoint") as Marker2D
 		if eject_marker:
 			eject_pos = eject_marker.global_position
@@ -365,9 +360,7 @@ func eject_from_host() -> Vector2:
 
 		_ignored_host = current_host
 		_ignore_timer = eject_ignore_time
-		if host_has_antivirus():
-			_antivirus_ready_at[current_host.get_instance_id()] = _clock + antivirus_cooldown
-		
+
 		# El huésped vuelve a vigilar, pero aturdido un momento: salir de él no te delata al instante
 		var enemy_fsm := current_host.get_node_or_null("StateMachine") as StateMachine
 		if enemy_fsm:
@@ -381,6 +374,9 @@ func eject_from_host() -> Vector2:
 	cover_blown = false
 	_time_since_eject = 0.0
 	ParticleFX.burst(self, ParticleFX.Kind.EJECT, eject_pos, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
+	# Ya desligado del jugador: su muerte no le arrastra
+	if is_instance_valid(doomed) and not doomed.is_dead:
+		doomed.take_damage(999999.0)
 	return eject_pos
 
 func _on_host_died() -> void:

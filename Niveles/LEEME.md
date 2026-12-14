@@ -1,19 +1,44 @@
 # Niveles
 
-## Orden de los niveles
+## Cómo se juega un nivel
+- Al cargar, todo está quieto hasta la primera acción del jugador.
+- Se gana eliminando a **todos** los enemigos y poseyendo la terminal de salida. Si solo
+  queda uno y sales de él, muere.
+- Al ganar o morir sale una pantalla con *Reiniciar nivel* y *Volver al lobby*.
+- Ganar un nivel desbloquea el siguiente. El progreso se guarda en `user://progreso.cfg`
+  (borrarlo lo reinicia).
+
+Todo esto lo lleva `Scripts/level/level_flow.gd`, que se crea solo: no hay que añadir nada al nivel.
+
+## Orden de los niveles y lobby
 El orden está en `secuencia_niveles.tres`. Ábrelo en el inspector y edita la lista
-`levels`: añade, quita o arrastra escenas. La terminal de salida de cada nivel lleva
-al que va detrás en la lista; tras el último se vuelve al primero (`loop`).
+`levels`: añade, quita o arrastra escenas.
+
+El lobby (`lobby.tscn`, generado desde `tools/levels/lobby.txt`) tiene una terminal por nivel:
+la primera `N` del mapa lleva al primer nivel de la lista, la segunda al segundo, etc. Si añades
+niveles a la lista, añade también una `N` al mapa del lobby y regenera.
 
 ## Añadir un nivel hecho a mano
-1. Crea la escena con un `Prota` y los enemigos que quieras.
-2. Instancia `Scenes/exit_terminal.tscn` apoyada en el suelo y ajusta `enemies_allowed`
-   (enemigos que pueden quedar vivos para que se desbloquee).
+1. Crea la escena con un `Prota` y los enemigos que quieras (sin enemigos, la terminal está
+   abierta desde el principio).
+2. Instancia `Scenes/exit_terminal.tscn` apoyada en el suelo.
 3. Añade un nodo con `Scripts/VFX/level_lighting.gd` (oscuridad y sombras) y, si el nivel
    no cabe en pantalla, una `Camera2D` con `Scripts/level_camera.gd`.
-4. Añade la escena a `secuencia_niveles.tres`.
+4. Añade la escena a `secuencia_niveles.tres` y una `N` al lobby.
 
-No hace falta nada más: trampas, alarma y transición entre niveles funcionan solas.
+No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan solas.
+
+## Ajustes de juego
+| Qué | Dónde |
+|---|---|
+| Segundos que aguanta cada enemigo poseído (3 a 10) | `possession_time` en el `PossessedState` de su escena |
+| Enfriamiento del salto de posesión | `dash_cooldown` en el `PosessionComponent` de `Scenes/Prota.tscn` |
+| Invencibilidad, duración y control en el aire del salto | `invincible_time`, `dash_duration`, `air_control` en `PossessDashState` de `Scenes/Prota.tscn` |
+| Impulso al ser expulsado de un huésped | `launch` en `EjectedState` de `Scenes/Prota.tscn` |
+| Velocidad de persecución de cada enemigo | `max_speed` de su `VelocityComponent` |
+| Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
+| Picado del dron eléctrico | grupo *Swoop* de su `FollowState` |
+| Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
 
 ## Piezas para zonas interconectadas
 Scripts en `Scripts/level/`. Se añaden como nodos sueltos con su script; no necesitan escena propia.
@@ -25,15 +50,14 @@ Scripts en `Scripts/level/`. Se añaden como nodos sueltos con su script; no nec
 | Nodo | `Area2D` + `hack_node.gd` | Se activa con el salto de posesión. Al activarlos todos se abre el sello. |
 | Punto de guardado | `Area2D` + `checkpoint.gd` | Guarda posición y progreso; al morir se reaparece ahí. |
 
-- Para que la terminal de salida se abra con los nodos, pon su `unlock_mode` en `NODES`.
-- **Antivirus:** añade el enemigo al grupo `antivirus` (pestaña Nodo > Grupos). Solo se le puede
-  poseer unos segundos, luego rechaza una nueva posesión un rato y no admite sobrecarga. Los
-  tiempos están en el `PosessionComponent` de `Scenes/Prota.tscn`.
-- **Qué cuerpo abre qué:** el dron eléctrico es el único que cabe por conductos de 1 tile; los
-  pozos altos sin plataformas solo se suben volando; el dron grande no cabe en pasillos de 2 tiles.
+Ningún nivel las usa ahora mismo (el objetivo es siempre eliminar a todos), pero siguen disponibles.
+
+- **Antivirus:** añade el enemigo al grupo `antivirus` (pestaña Nodo > Grupos). No se le puede
+  poseer mientras quede vivo algún enemigo sin antivirus; cuando solo quedan protegidos, el
+  escudo cae.
 
 ## Niveles generados desde texto
-`nivel_01` a `nivel_04` y `zona_01` salen de los mapas de `tools/levels/*.txt`. Para cambiarlos,
+`nivel_01` a `nivel_04`, `zona_01` y `lobby` salen de los mapas de `tools/levels/*.txt`. Para cambiarlos,
 edita el mapa (la leyenda está al principio de `tools/build_levels.gd`) y regenera:
 
     godot --headless --path . --script tools/build_levels.gd

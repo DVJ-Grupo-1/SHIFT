@@ -17,6 +17,9 @@ var jumps_remaining: int = 2
 var gravity_paused: bool = false
 ## Bonus de velocidad en modo alarma (lo escribe AlertDirector).
 var combat_multiplier: float = 1.0
+## Fracción del control lateral disponible (1 = normal). El salto de posesión la
+## baja mientras cae, para que solo se pueda corregir un poco la trayectoria.
+var control_scale: float = 1.0
 var _was_on_floor: bool = true
 ## Tiempo restante de retroceso: mientras dure, no obedece a desired_direction.
 var _knockback_timer: float = 0.0
@@ -66,7 +69,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			var weight := acceleration if desired_direction.x != 0.0 else friction
 			var t := clampf(weight * delta, 0.0, 1.0)
-			body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed * combat_multiplier, t)
+			body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed * combat_multiplier * control_scale, t)
 
 		if not body.is_on_floor() and not gravity_paused:
 			body.velocity.y += gravity * delta

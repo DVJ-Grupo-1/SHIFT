@@ -1,11 +1,10 @@
 extends Control
-## Menú principal: jugar desde el primer nivel, elegir nivel o salir.
-## La lista de niveles sale de Niveles/secuencia_niveles.tres.
+## Menú principal: jugar o salir. "Jugar" lleva al lobby, el nivel desde el que
+## se entra a cada nivel desbloqueado poseyendo su terminal.
 
 const TITLE := "SHIFTBOUND"
 const TAGLINE := "Hackea, posee y sobrevive a cada SHIFT del sistema"
 
-var _level_list: VBoxContainer
 var _play_button: Button
 var _starting: bool = false
 
@@ -59,25 +58,8 @@ func _build() -> void:
 	spacer.custom_minimum_size = Vector2(0.0, 24.0)
 	column.add_child(spacer)
 
-	var sequence := LevelSequence.load_default()
-	var levels: Array[String] = sequence.levels if sequence else []
-
-	_play_button = _add_button(column, "Jugar", func() -> void: _start(levels[0] if not levels.is_empty() else ""))
-	_play_button.disabled = levels.is_empty()
-	var choose := _add_button(column, "Elegir nivel", _toggle_level_list)
-	choose.disabled = levels.is_empty()
-
-	_level_list = VBoxContainer.new()
-	_level_list.add_theme_constant_override("separation", 6)
-	_level_list.visible = false
-	column.add_child(_level_list)
-	for i in levels.size():
-		var path := LevelSequence.normalize(levels[i])
-		var entry := UITheme.button("%d · %s" % [i + 1, LevelSequence.title_of(path)])
-		entry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		entry.pressed.connect(_start.bind(path))
-		_level_list.add_child(entry)
-
+	_play_button = _add_button(column, "Jugar", func() -> void: _start(LevelFlow.LOBBY))
+	_play_button.disabled = not ResourceLoader.exists(LevelFlow.LOBBY)
 	_add_button(column, "Salir", get_tree().quit)
 
 
@@ -87,10 +69,6 @@ func _add_button(parent: Node, text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
-
-
-func _toggle_level_list() -> void:
-	_level_list.visible = not _level_list.visible
 
 
 func _start(scene_path: String) -> void:

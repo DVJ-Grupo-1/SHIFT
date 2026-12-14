@@ -2,12 +2,22 @@ class_name PauseMenu
 extends CanvasLayer
 ## Menú de pausa. Se abre y se cierra con Esc (acción ui_cancel).
 
+const GROUP := &"pause_menu"
 const MAIN_MENU := "res://Scenes/UI/main_menu.tscn"
 
 var _first_button: Button
 
 
+## ¿Está abierto el menú de pausa de la escena?
+static func is_open(context: Node) -> bool:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return false
+	var menu := context.get_tree().get_first_node_in_group(GROUP) as PauseMenu
+	return menu != null and menu.visible
+
+
 func _ready() -> void:
+	add_to_group(GROUP)
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -28,6 +38,9 @@ func toggle() -> void:
 
 
 func open() -> void:
+	# Las pantallas de derrota y victoria ya tienen sus propios botones
+	if LevelFlow.is_showing_result(self):
+		return
 	# El apuntado a cámara lenta cambia Engine.time_scale: se cancela antes de pausar
 	var possession := PossessionComponent.find(self)
 	if possession:
@@ -38,7 +51,8 @@ func open() -> void:
 
 
 func close() -> void:
-	get_tree().paused = false
+	# Si el nivel aún no ha arrancado (o ya ha acabado), sigue congelado
+	get_tree().paused = LevelFlow.is_frozen(self)
 	visible = false
 
 
@@ -70,6 +84,7 @@ func _build() -> void:
 
 	_first_button = _add_button(column, "Continuar", close)
 	_add_button(column, "Reiniciar nivel", _restart)
+	_add_button(column, "Volver al lobby", _go_to_lobby)
 	_add_button(column, "Menú principal", _go_to_menu)
 	_add_button(column, "Salir del juego", get_tree().quit)
 
@@ -87,6 +102,12 @@ func _restart() -> void:
 	if get_tree().current_scene:
 		ZoneState.clear(get_tree().current_scene.scene_file_path)
 	get_tree().reload_current_scene()
+
+
+func _go_to_lobby() -> void:
+	_resume_clean()
+	if ResourceLoader.exists(LevelFlow.LOBBY):
+		get_tree().change_scene_to_file(LevelFlow.LOBBY)
 
 
 func _go_to_menu() -> void:

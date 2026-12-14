@@ -36,7 +36,7 @@ muzzle = NodePath("../../Up_turret/Muzzle")
 team_comp = NodePath("../../TeamComponent")
 vision_node = NodePath("../../VisionNode")
 escena_bala = ExtResource("4_qjled")
-fire_cooldown = 0.8
+fire_cooldown = 1.1
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("cannon", "muzzle", "team_comp")]
 script = ExtResource("5_qjled")
@@ -83,12 +83,11 @@ texture = ExtResource("14_452pc")
 [node name="TurretPivot" type="Node2D" parent="." unique_id=1486011238]
 position = Vector2(-7, -17)
 
-[node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body", "follow_node") instance=ExtResource("11_msqwh")]
+[node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("follow_node", "robot_body") instance=ExtResource("11_msqwh")]
 vision_range = 210.0
 vision_angle = 60.0
 follow_node = NodePath("../Up_turret")
 eye_offset = Vector2(0, -16)
-show_debug = false
 robot_body = NodePath("..")
 
 [node name="EjectPoint" type="Marker2D" parent="." unique_id=1433922829]

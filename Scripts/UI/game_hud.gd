@@ -1,7 +1,8 @@
 class_name GameHUD
 extends CanvasLayer
 ## Interfaz de partida: vida, objetivo, estado de alerta, disfraz, tiempo de
-## apuntado, nombre del nivel y pantalla de muerte. Incluye el menú de pausa.
+## posesión, icono del salto de posesión, tiempo de apuntado y nombre del nivel.
+## Incluye el menú de pausa. Las pantallas de derrota y victoria son de LevelFlow.
 ##
 ## Hay uno por escena y se crea solo al aparecer el jugador ([method ensure]):
 ## no hay que añadirlo a mano a los niveles.
@@ -18,13 +19,13 @@ var _terminal: ExitTerminal
 var _health_title: Label
 var _health_bar: ProgressBar
 var _disguise: Label
-var _overload_title: Label
-var _overload_bar: ProgressBar
+var _link_title: Label
+var _link_bar: ProgressBar
+var _dash_icon: AbilityIcon
 var _alert: Label
 var _objective: Label
 var _aim_bar: ProgressBar
 var _banner: Label
-var _death: Control
 
 var _last_health_ratio: float = 1.0
 var _search_timer: float = 0.0
@@ -49,19 +50,24 @@ func _ready() -> void:
 	_build()
 	add_child(PauseMenu.new())
 	_find_references()
+	# El nivel arranca congelado: que lo fijo se vea bien antes del primer _process
+	_update_health()
+	_update_objective()
+	_update_dash_icon()
 	_show_level_banner()
 
 
 func _process(delta: float) -> void:
 	_search_timer -= delta
 	if _search_timer <= 0.0:
-		_search_timer = 0.5
+		_search_timer = 0.25
 		_find_references()
 	_update_health()
 	_update_disguise()
 	_update_alert()
 	_update_objective()
 	_update_aim()
+	_update_dash_icon()
 
 
 # --- Datos del juego -----------------------------------------------------------
@@ -72,11 +78,16 @@ func _find_references() -> void:
 		if _player:
 			_possession = PossessionComponent.of(_player)
 			_player_health = _player.get_node_or_null("HealthComponent") as HealthComponent
-			if _player_health and not _player_health.died.is_connected(_on_player_died):
-				_player_health.died.connect(_on_player_died)
-	if not is_instance_valid(_terminal) and get_tree().current_scene:
+	if get_tree().current_scene:
+		# Con varias terminales (el lobby), el objetivo habla de la más cercana al jugador
 		var found := get_tree().current_scene.find_children("*", "ExitTerminal", true, false)
-		_terminal = found[0] as ExitTerminal if not found.is_empty() else null
+		var best := INF
+		for node in found:
+			var terminal := node as ExitTerminal
+			var distance := terminal.global_position.distance_to(_player.global_position) if is_instance_valid(_player) else 0.0
+			if distance < best:
+				best = distance
+				_terminal = terminal
 
 
 func _update_health() -> void:
@@ -105,30 +116,23 @@ func _update_health() -> void:
 func _update_disguise() -> void:
 	var in_host := _possession != null and is_instance_valid(_possession.current_host)
 	_disguise.visible = in_host
-	_overload_title.visible = in_host
-	_overload_bar.visible = in_host
+	_link_title.visible = in_host
+	_link_bar.visible = in_host
 	if not in_host:
 		return
 
-	# Antivirus: cuenta atrás hasta que el cuerpo te expulse, y sin sobrecarga
-	if _possession.host_has_antivirus():
-		var left := _possession.antivirus_time_left()
-		_overload_bar.value = left / maxf(_possession.antivirus_time, 0.01) * 100.0
-		_overload_title.text = "ANTIVIRUS  %.1f s" % left
-		# Parpadea en el último segundo y medio
-		var urgent := left <= 1.5 and int(left * 8.0) % 2 == 0
-		var tint := Color.WHITE if urgent else UITheme.DANGER
-		_overload_title.add_theme_color_override("font_color", tint)
-		UITheme.tint_bar(_overload_bar, tint)
-		return
+	# Tiempo que aguanta el cuerpo: al agotarse te expulsa
+	var left := _possession.possession_time_left()
+	_link_bar.value = _possession.possession_ratio() * 100.0
+	_link_title.text = "ENLACE  %.1f s" % left
+	# Parpadea en el último segundo y medio
+	var urgent := left <= 1.5
+	var tint := UITheme.ACCENT
+	if urgent:
+		tint = Color.WHITE if int(left * 8.0) % 2 == 0 else UITheme.DANGER
+	_link_title.add_theme_color_override("font_color", tint)
+	UITheme.tint_bar(_link_bar, tint)
 
-	# Sobrecarga: se llena mientras llevas el cuerpo; llena, se puede detonar
-	var charge := _possession.overload_ratio()
-	_overload_bar.value = charge * 100.0
-	var charged := charge >= 1.0
-	_overload_title.text = "SOBRECARGA LISTA  [Q]" if charged else "SOBRECARGA"
-	_overload_title.add_theme_color_override("font_color", UITheme.WARNING if charged else UITheme.TEXT_DIM)
-	UITheme.tint_bar(_overload_bar, UITheme.WARNING if charged else UITheme.TEXT_DIM)
 	# Papel del huésped (lo define su PossessedState) y si te han descubierto
 	var state := _possession.current_host.get_node_or_null("StateMachine/PossessedState")
 	var role := String(state.get("role")) if state and state.get("role") != null else "HUÉSPED"
@@ -169,10 +173,32 @@ func _update_aim() -> void:
 		_aim_bar.value = _possession.aim_remaining_ratio() * 100.0
 
 
-func _on_player_died() -> void:
-	_death.visible = true
-	_death.modulate.a = 0.0
-	create_tween().tween_property(_death, "modulate:a", 1.0, 0.5)
+func _update_dash_icon() -> void:
+	if _possession == null:
+		_dash_icon.visible = false
+		return
+	_dash_icon.visible = true
+	if not _dash_icon.has_silhouette():
+		_dash_icon.set_source(_player_frame())
+	if _possession.dash_locked:
+		_dash_icon.set_state(AbilityIcon.Mode.LOCKED, 0.0)
+	elif _possession.is_aiming or _possession.is_dashing:
+		_dash_icon.set_state(AbilityIcon.Mode.ACTIVE, 1.0)
+	elif _possession.can_dash():
+		_dash_icon.set_state(AbilityIcon.Mode.READY, 1.0)
+	else:
+		_dash_icon.set_state(AbilityIcon.Mode.COOLDOWN, _possession.dash_ready_ratio())
+
+
+## Un fotograma del sprite del jugador, para sacar de él la silueta del icono.
+func _player_frame() -> Texture2D:
+	if not is_instance_valid(_player):
+		return null
+	for child in _player.get_children():
+		var sprite := child as AnimatedSprite2D
+		if sprite and sprite.sprite_frames and sprite.sprite_frames.has_animation(sprite.animation):
+			return sprite.sprite_frames.get_frame_texture(sprite.animation, 0)
+	return null
 
 
 func _show_level_banner() -> void:
@@ -227,11 +253,26 @@ func _build() -> void:
 	left.add_child(_health_bar)
 	_disguise = UITheme.label("OCULTO", UITheme.SIZE_SMALL, UITheme.ACCENT)
 	left.add_child(_disguise)
-	_overload_title = UITheme.label("SOBRECARGA", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
-	left.add_child(_overload_title)
-	_overload_bar = _make_bar(Vector2(BAR_SIZE.x, 6.0))
-	_overload_bar.value = 0.0
-	left.add_child(_overload_bar)
+	_link_title = UITheme.label("ENLACE", UITheme.SIZE_SMALL, UITheme.ACCENT)
+	left.add_child(_link_title)
+	_link_bar = _make_bar(Vector2(BAR_SIZE.x, 8.0))
+	left.add_child(_link_bar)
+	# Solo se ven dentro de un huésped (el nivel arranca congelado, antes del primer _process)
+	for item: Control in [_disguise, _link_title, _link_bar]:
+		item.visible = false
+
+	# Abajo a la izquierda: el salto de posesión y su recarga
+	var ability := VBoxContainer.new()
+	ability.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ability.size_flags_vertical = Control.SIZE_SHRINK_END
+	ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ability.add_theme_constant_override("separation", 2)
+	margin.add_child(ability)
+	_dash_icon = AbilityIcon.new()
+	ability.add_child(_dash_icon)
+	var key := UITheme.label("SHIFT", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
+	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ability.add_child(key)
 
 	# Arriba en el centro: estado de alerta
 	_alert = UITheme.label("CALMA", UITheme.SIZE_NORMAL, UITheme.TEXT_DIM)
@@ -260,18 +301,6 @@ func _build() -> void:
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_banner)
 
-	# Pantalla de muerte
-	_death = ColorRect.new()
-	(_death as ColorRect).color = Color(0.25, 0.0, 0.02, 0.55)
-	_death.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_death.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_death.visible = false
-	root.add_child(_death)
-	var lost := UITheme.label("CONEXIÓN PERDIDA", UITheme.SIZE_LARGE, UITheme.DANGER)
-	lost.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_death.add_child(lost)
 
 
 func _make_bar(bar_size: Vector2) -> ProgressBar:

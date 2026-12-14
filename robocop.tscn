@@ -253,16 +253,18 @@ jump_sensor = NodePath("../../JumpSensorComponent2")
 attack_comp = NodePath("../../AttackComponent")
 vision_node = NodePath("../../VisionNode")
 sprite = NodePath("../../AnimatedSprite2D")
+keep_distance_min = 70.0
+keep_distance_max = 150.0
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
 script = ExtResource("4_h24n1")
-possessed_speed = 170.0
-role = "ASALTO"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
+possessed_speed = 170.0
+role = "ASALTO"
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("5_ul6ju")
@@ -270,6 +272,7 @@ script = ExtResource("5_ul6ju")
 [node name="VelocityComponent" type="Node" parent="." unique_id=1414050275 node_paths=PackedStringArray("body")]
 script = ExtResource("6_q16xu")
 body = NodePath("..")
+max_speed = 105.0
 
 [node name="HealthComponent" type="Node" parent="." unique_id=33329769]
 script = ExtResource("7_norv5")

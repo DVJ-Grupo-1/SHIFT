@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path . --script tools/build_levels.gd
 ##
 ## Cada mapa es una rejilla de caracteres; ver LEYENDA más abajo. Las líneas que
-## empiezan por "# clave: valor" son datos del nivel (name, enemies_allowed).
+## empiezan por "# clave: valor" son datos del nivel (name y las cabeceras de más abajo).
 ## El orden de los niveles NO se decide aquí sino en Niveles/secuencia_niveles.tres.
 ##
 ## LEYENDA
@@ -13,15 +13,19 @@ extends SceneTree
 ##   =  plataforma atravesable        ^  pinchos        |  rayo láser vertical
 ##   L  lámpara de techo (decorado, ocupa 2x2)
 ##   P  jugador    X  terminal de salida    1 2  pareja de portales
+##   N  terminal de nivel (lobby): la 1.ª que aparece lleva al 1.er nivel de la secuencia, etc.
 ##   n  nodo de la red    s  punto de guardado
 ##   z  sello: compuerta que se abre al activar todos los nodos
 ##   a e f g h  compuertas (las celdas contiguas forman una sola)
 ##   A E F G H  interruptor de la compuerta con la misma letra
 ##
 ## CABECERAS OPCIONALES
+##   # lobby: true                    es el lobby: sin arranque en quieto ni pantalla de resultado
 ##   # unlock: nodes                  la terminal se abre con los nodos, no eliminando enemigos
-##   # switch A: role ASALTO          modo del interruptor A (role <PAPEL> | shot | touch)
-##   # antivirus: Robocop1, Torreta1  enemigos con antivirus (nombres que les da el generador)
+##   # switch A: role ASALTO          modo del interruptor A (role <PAPEL> | role | shot | touch);
+##                                    "role" sin papel = vale cualquier cuerpo poseído
+##   # antivirus: Robocop1, Torreta1  enemigos que no se pueden poseer mientras quede vivo
+##                                    alguno sin antivirus (nombres que les da el generador)
 ##   R  robot láser (mira a la derecha)     r  robot láser (mira a la izquierda)
 ##   C  robocop    T  torreta (mira a la derecha)
 ##   D  dron eléctrico    B  dron grande
@@ -153,6 +157,8 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	camera.set("level_bounds", Rect2(0, 0, _width * TILE, _height * TILE))
 
 	_spawn_entities(level_root, meta)
+	if String(meta.get("lobby", "")) == "true":
+		level_root.add_to_group("lobby", true)
 
 	var packed := PackedScene.new()
 	packed.pack(level_root)
@@ -306,6 +312,16 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 					node.owner = level_root
 				elif ch == "1" or ch == "2":
 					portals[ch] = _make_portal(level_root, "Portal" + ("A" if ch == "1" else "B"), center)
+				elif ch == "N":
+					var index: int = counters.get("N", 0)
+					counters["N"] = index + 1
+					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
+					level_terminal.set_script(load("res://Scripts/level/level_terminal.gd"))
+					level_terminal.set("level_index", index)
+					level_terminal.name = "TerminalNivel%d" % (index + 1)
+					level_terminal.position = Vector2(center.x, (y + 1) * TILE)
+					level_root.add_child(level_terminal)
+					level_terminal.owner = level_root
 				elif ch == "n":
 					counters["n"] = counters.get("n", 0) + 1
 					var hack := _add_scripted(level_root, "Area2D", "Nodo%d" % counters["n"], LEVEL_SCRIPTS["node"]) as Node2D

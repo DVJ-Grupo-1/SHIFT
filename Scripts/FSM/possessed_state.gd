@@ -17,6 +17,8 @@ extends State
 @export var possessed_attack_range: float = 0.0
 ## Nombre del papel de este huésped; lo muestra el HUD.
 @export var role: String = "HUÉSPED"
+## Segundos que el jugador puede controlar este cuerpo antes de ser expulsado.
+@export_range(3.0, 10.0, 0.5) var possession_time: float = 6.0
 
 var _aura: CPUParticles2D
 var _ai_attack_range: float = 0.0

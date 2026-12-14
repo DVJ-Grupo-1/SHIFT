@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://cwcuy0liflmfg" path="res://Scripts/FSM/player_dash_state.gd" id="4_g38gq"]
 [ext_resource type="Script" uid="uid://lifnci3vqhbk" path="res://Scripts/ScriptsComponents/team_component.gd" id="4_s7e0m"]
 [ext_resource type="Script" uid="uid://c5unfmnwxmh54" path="res://Scripts/ScriptsComponents/velocity_component.gd" id="5_g38gq"]
+[ext_resource type="Script" uid="uid://d817besqkly8" path="res://Scripts/FSM/ejected_state.gd" id="6_b8w6t"]
 [ext_resource type="Script" uid="uid://cibf5kfd3hc3b" path="res://Scripts/ScriptsComponents/health_component.gd" id="6_spiio"]
 [ext_resource type="Script" uid="uid://yiq2ocigc0fp" path="res://Scripts/ScriptsComponents/hitbox_component.gd" id="7_b8w6t"]
 [ext_resource type="Script" uid="uid://dkvudjtedgvh8" path="res://Scripts/ScriptsComponents/hurt_box_component.gd" id="8_bqc0a"]
@@ -45,7 +46,7 @@ size = Vector2(13, 18)
 [sub_resource type="CircleShape2D" id="CircleShape2D_8ug7u"]
 radius = 23.021729
 
-[node name="Prota" type="CharacterBody2D" unique_id=1996198322 groups=["player"] node_paths=PackedStringArray("health_comp")]
+[node name="Prota" type="CharacterBody2D" unique_id=1996198322 node_paths=PackedStringArray("health_comp") groups=["player"]]
 collision_layer = 2
 script = ExtResource("13_prota")
 health_comp = NodePath("HealthComponent")
@@ -73,6 +74,9 @@ body = NodePath("../..")
 velocity_component = NodePath("../../VelocityComponentProta")
 possession_comp = NodePath("../../PosessionComponent")
 hurtbox = NodePath("../../HurtBoxComponent")
+
+[node name="EjectedState" type="Node" parent="StateMachine" unique_id=1162949910]
+script = ExtResource("6_b8w6t")
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("4_s7e0m")

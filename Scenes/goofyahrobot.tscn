@@ -254,15 +254,16 @@ sprite = NodePath("../../AnimatedSprite2D")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node", "anim_comp")]
 script = ExtResource("6_grp0s")
-possessed_speed = 150.0
-possessed_attack_range = 150.0
-role = "FRANCOTIRADOR"
 velocity_comp = NodePath("../../VelocityComponent")
 team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../LaserAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 anim_comp = NodePath("../../AnimationComponent")
+possessed_speed = 150.0
+possessed_attack_range = 150.0
+role = "FRANCOTIRADOR"
+possession_time = 5.0
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
 script = ExtResource("7_pa2v2")
@@ -270,6 +271,7 @@ script = ExtResource("7_pa2v2")
 [node name="VelocityComponent" type="Node" parent="." unique_id=1230862123 node_paths=PackedStringArray("body")]
 script = ExtResource("8_f5q1v")
 body = NodePath("..")
+max_speed = 90.0
 
 [node name="HealthComponent" type="Node" parent="." unique_id=830055476]
 script = ExtResource("9_311lu")
@@ -286,6 +288,7 @@ shape = SubResource("CapsuleShape2D_fdnlq")
 script = ExtResource("11_kxhd3")
 laser = NodePath("ArcbitBeam2D")
 hitbox_shape = NodePath("ArcbitBeam2D/HitboxComponent/CollisionShape2D")
+attack_range = 60.0
 
 [node name="ArcbitBeam2D" type="Node2D" parent="LaserAttackComponent" unique_id=1441058162]
 texture_filter = 1
@@ -319,9 +322,6 @@ health_comp = NodePath("../HealthComponent")
 attack_comp = NodePath("../LaserAttackComponent")
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("16_pa2v2")]
-vision_range = 170.0
 vision_angle = 70.0
-show_vision = false
-show_debug = false
-vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
 robot_body = NodePath("..")
+vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

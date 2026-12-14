@@ -1,9 +1,8 @@
 class_name ExitTerminal
 extends Area2D
-## Terminal de salida del nivel. Está bloqueada hasta que quedan como mucho
-## [member enemies_allowed] enemigos vivos; entonces se enciende con un contorno
-## brillante y el jugador puede poseerla con el salto de posesión para terminar
-## el nivel y pasar al siguiente.
+## Terminal de salida del nivel. Está bloqueada hasta que no queda ningún
+## enemigo vivo; entonces se enciende con un contorno brillante y el jugador
+## puede poseerla con el salto de posesión para ganar el nivel.
 
 signal unlocked
 signal level_completed
@@ -52,10 +51,7 @@ enum UnlockMode {
 @export var unlock_mode: UnlockMode = UnlockMode.ENEMIES
 ## Se desbloquea cuando quedan como mucho estos enemigos vivos (0 = hay que eliminarlos a todos).
 @export var enemies_allowed: int = 0
-## Normalmente se deja vacío: el siguiente nivel sale de la lista de
-## Niveles/secuencia_niveles.tres. Rellénalo solo para saltarte esa lista.
-@export_file("*.tscn") var next_level: String = ""
-## Segundos entre entrar en la terminal y el inicio de la transición.
+## Segundos entre entrar en la terminal y la pantalla de victoria.
 @export var exit_delay: float = 0.45
 ## Al empezar baja hasta apoyarse en el suelo que tenga debajo (hasta 64 px).
 @export var snap_to_floor: bool = true
@@ -95,12 +91,7 @@ func _physics_process(delta: float) -> void:
 
 ## Enemigos vivos en el nivel (el huésped que controla el jugador también cuenta).
 func enemies_alive() -> int:
-	var count := 0
-	for node in get_tree().get_nodes_in_group(VisionNode.GROUP):
-		var health := node.get_parent().get_node_or_null("HealthComponent") as HealthComponent
-		if health == null or not health.is_dead:
-			count += 1
-	return count
+	return Enemies.alive(self).size()
 
 
 ## El jugador intenta entrar con el salto de posesión. Devuelve true si la terminal lo acepta.
@@ -186,30 +177,15 @@ func _complete(player: Node2D) -> void:
 	GlowLight.flash(self, _sprite.global_position, READY_COLOR, 220.0, 0.6)
 	AlertDirector.shake_camera(self, 4.0)
 
-	_change_level()
+	_finish()
 
 
-## Nivel al que lleva esta terminal: el indicado a mano en [member next_level] o,
-## si está vacío, el siguiente de la secuencia del juego. Sin ninguno, se repite el actual.
-func target_level() -> String:
-	if not next_level.is_empty():
-		return next_level
-	var current := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
-	var sequence := LevelSequence.load_default()
-	var following := sequence.next_after(current) if sequence else ""
-	return following if not following.is_empty() else current
-
-
-func _change_level() -> void:
-	# Un instante para ver cómo la terminal absorbe al jugador antes de la transición
+## Lo que pasa una vez absorbido el jugador: aquí, la pantalla de victoria.
+func _finish() -> void:
+	# Un instante para ver cómo la terminal absorbe al jugador antes del resultado
 	await get_tree().create_timer(exit_delay).timeout
-	if not is_inside_tree():
-		return
-	var target := target_level()
-	if target.is_empty():
-		get_tree().reload_current_scene()
-	else:
-		LevelTransition.go(self, target, _sprite.global_position, READY_COLOR)
+	if is_inside_tree():
+		LevelFlow.show_victory(self)
 
 
 ## Sombra de contacto y placa de anclaje: lo que hace que el quiosco se lea

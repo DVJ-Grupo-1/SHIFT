@@ -35,21 +35,12 @@ func physics_update(_delta: float) -> void:
 		body.global_position = current_host.global_position
 	if not possession_comp or not body:
 		return
+	# Se acabó el tiempo que aguanta este cuerpo: expulsa al jugador, que cae indefenso
+	if possession_comp.possession_expired():
+		_force_eject()
+		return
 	# Al volver a pulsar posesión apunta a cámara lenta sin salir todavía del huésped;
 	# al soltar (o agotarse el tiempo) sale desde su posición e impulsa hacia el cursor
-	# Antivirus: se acabó el tiempo dentro de este cuerpo y expulsa al jugador
-	if possession_comp.antivirus_expired():
-		possession_comp.end_aim()
-		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, body.global_position, Vector2.ZERO, AntivirusShield.COOLDOWN_COLOR)
-		body.global_position = possession_comp.eject_from_host()
-		state_machine.transition_to("PossessDashState")
-		return
-	# Sobrecarga: detona al huésped y sale despedido hacia el cursor
-	if Input.is_action_just_pressed("sobrecarga") and possession_comp.can_overload():
-		possession_comp.end_aim()
-		body.global_position = possession_comp.overload()
-		state_machine.transition_to("PossessDashState")
-		return
 	if Input.is_action_just_pressed("poseer"):
 		possession_comp.begin_aim()
 	if possession_comp.should_release_aim():
@@ -74,6 +65,19 @@ func exit() -> void:
 		hurtbox.set_deferred("monitoring", true)
 	if possession_comp and possession_comp.host_died.is_connected(_on_host_died):
 		possession_comp.host_died.disconnect(_on_host_died)
+
+## Sale despedido hacia arriba y hacia un lado: el que esté pulsando el jugador o,
+## si no pulsa ninguno, hacia donde se movía el huésped.
+func _force_eject() -> void:
+	possession_comp.end_aim()
+	var side := signf(Input.get_axis("izquierda", "derecha"))
+	if side == 0.0 and current_host is CharacterBody2D:
+		side = signf((current_host as CharacterBody2D).velocity.x)
+	if side == 0.0:
+		side = 1.0 if randf() < 0.5 else -1.0
+	body.global_position = possession_comp.eject_from_host()
+	state_machine.transition_to("EjectedState", {"side": side})
+
 
 func _on_host_died() -> void:
 	# Primero reaparece Prota en el lugar del enemigo y luego recibe daño letal
