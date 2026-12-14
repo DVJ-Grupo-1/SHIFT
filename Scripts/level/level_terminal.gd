@@ -12,7 +12,6 @@ extends ExitTerminal
 
 func _ready() -> void:
 	super._ready()
-	_return_player.call_deferred()
 
 
 ## Escena a la que lleva, o "" si la secuencia no tiene tantos niveles.
@@ -54,14 +53,3 @@ func _finish() -> void:
 	await get_tree().create_timer(exit_delay).timeout
 	if is_inside_tree():
 		LevelTransition.go(self, level_path(), _sprite.global_position, READY_COLOR)
-
-
-## Al volver de un nivel, el jugador aparece junto a la terminal por la que entró.
-func _return_player() -> void:
-	if GameProgress.last_played.is_empty() or GameProgress.last_played != level_path():
-		return
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player:
-		# Junto a su terminal y a su altura (el lobby tiene varios pisos)
-		player.global_position = Vector2(global_position.x - 22.0, global_position.y - 12.0)
-		GameProgress.last_played = ""

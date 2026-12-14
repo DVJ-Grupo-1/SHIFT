@@ -8,9 +8,6 @@ const SECTION := "progreso"
 
 ## Fichero de guardado. Borrarlo reinicia el progreso.
 static var save_path: String = "user://progreso.cfg"
-## Último nivel de la secuencia en el que se ha entrado: al volver al lobby, el
-## jugador aparece junto a su terminal.
-static var last_played: String = ""
 
 
 ## Niveles a los que se puede entrar (como mínimo, el primero).

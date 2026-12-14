@@ -87,8 +87,6 @@ func _ready() -> void:
 		phase = Phase.PLAYING
 		_prompt.visible = false
 		return
-	if scene:
-		GameProgress.last_played = scene.scene_file_path
 	_freeze()
 
 
