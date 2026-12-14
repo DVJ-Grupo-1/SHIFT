@@ -8,9 +8,16 @@ extends Node2D
 ## Se crea sola junto al jugador ([method ensure]); no hay que colocarla.
 
 const GROUP := &"spawn_terminal"
-const SHEET := preload("res://Art/tileset3/animetedobjects.png")
-## Pantalla mural: 4 fotogramas de 32x32 seguidos.
-const FRAMES_ORIGIN := Vector2(256, 192)
+## Hoja propia de la terminal (sale de la pantalla mural de animetedobjects.png):
+## fila 0, la terminal con la pantalla a oscuras (4 fotogramas); fila 1, las
+## líneas de barrido que pasan por encima del ojo; fila 2, el ojo abierto,
+## entornado y cerrado.
+const SHEET := preload("res://Art/Terminal/terminal_virus.png")
+const FRAMES_ORIGIN := Vector2(0, 0)
+const LINES_ORIGIN := Vector2(0, 32)
+const EYE_ORIGIN := Vector2(0, 64)
+## Centro de la pantalla dentro del fotograma, respecto al centro del sprite.
+const SCREEN_CENTER := Vector2(-1.0, 0.0)
 const FRAME_SIZE := Vector2(32, 32)
 const FRAME_COUNT := 4
 const FRAME_TIME := 0.16
@@ -22,8 +29,11 @@ var _player: Node2D
 var _atlas: AtlasTexture
 var _screen: Sprite2D
 var _face: Node2D
-var _eye: Polygon2D
+var _eye: Sprite2D
+var _eye_atlas: AtlasTexture
 var _pupil: Polygon2D
+var _lines: Sprite2D
+var _lines_atlas: AtlasTexture
 var _light: GlowLight
 var _static: CPUParticles2D
 var _time: float = 0.0
@@ -70,23 +80,27 @@ func _ready() -> void:
 	_screen.texture = _atlas
 	add_child(_screen)
 
-	# El virus asomado a la pantalla: un velo oscuro y su único ojo
+	# El virus asomado a la pantalla: su ojo, dibujado con los colores de la
+	# propia pantalla, y encima las líneas de barrido para que quede dentro
 	_face = Node2D.new()
-	_face.position = Vector2(-1.0, -1.0)
-	_face.skew = -0.12 # la pantalla está dibujada algo ladeada
+	_face.position = SCREEN_CENTER
 	add_child(_face)
-	var veil := Polygon2D.new()
-	veil.polygon = _rect_points(Vector2(16, 9))
-	veil.color = Color(0.02, 0.05, 0.1, 0.8)
-	_face.add_child(veil)
-	_eye = Polygon2D.new()
-	_eye.polygon = _rect_points(Vector2(6, 6))
-	_eye.color = EYE_COLOR
+	_eye_atlas = AtlasTexture.new()
+	_eye_atlas.atlas = SHEET
+	_eye_atlas.region = Rect2(EYE_ORIGIN, FRAME_SIZE)
+	_eye = Sprite2D.new()
+	_eye.texture = _eye_atlas
 	_face.add_child(_eye)
 	_pupil = Polygon2D.new()
 	_pupil.polygon = _rect_points(Vector2(2, 2))
-	_pupil.color = Color(0.03, 0.08, 0.3)
+	_pupil.color = Color(0.05, 0.07, 0.18)
 	_eye.add_child(_pupil)
+	_lines_atlas = AtlasTexture.new()
+	_lines_atlas.atlas = SHEET
+	_lines_atlas.region = Rect2(LINES_ORIGIN, FRAME_SIZE)
+	_lines = Sprite2D.new()
+	_lines.texture = _lines_atlas
+	add_child(_lines)
 
 	_light = GlowLight.create(EYE_COLOR, 40.0, 0.8)
 	add_child(_light)
@@ -106,15 +120,21 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_time += delta
-	_atlas.region.position.x = FRAMES_ORIGIN.x + (int(_time / FRAME_TIME) % FRAME_COUNT) * FRAME_SIZE.x
+	var frame_x := (int(_time / FRAME_TIME) % FRAME_COUNT) * FRAME_SIZE.x
+	_atlas.region.position.x = FRAMES_ORIGIN.x + frame_x
+	_lines_atlas.region.position.x = LINES_ORIGIN.x + frame_x
 
 	# El ojo sigue un poco al cursor, parpadea y la luz late
 	var look := (get_global_mouse_position() - global_position).limit_length(60.0) / 60.0
-	_eye.position = Vector2(look.x * 2.0, look.y)
-	_pupil.position = Vector2(look.x * 1.5, look.y * 1.5).round()
+	_eye.position = Vector2(look.x * 2.0, look.y).round()
+	_pupil.position = Vector2(look.x * 2.0, look.y * 1.5).round()
 	_blink_in -= delta
-	var blinking := _blink_in < 0.0
-	_eye.scale.y = 0.2 if blinking else 1.0
+	# Parpadeo: entornado, cerrado, entornado
+	var eye_frame := 0
+	if _blink_in < 0.0:
+		eye_frame = 2 if _blink_in < -0.04 and _blink_in > -0.08 else 1
+	_eye_atlas.region.position.x = EYE_ORIGIN.x + eye_frame * FRAME_SIZE.x
+	_pupil.visible = eye_frame == 0
 	if _blink_in < -0.12:
 		_blink_in = randf_range(1.2, 3.5)
 	_light.energy = 0.6 + 0.25 * sin(_time * 3.0)
@@ -125,9 +145,9 @@ func _process(delta: float) -> void:
 		_glitch_in = randf_range(1.8, 3.8)
 		var tween := create_tween()
 		for i in 5:
-			tween.tween_property(_face, "position", Vector2(-1.0 + randf_range(-3.0, 3.0), -1.0), 0.03)
+			tween.tween_property(_face, "position", SCREEN_CENTER + Vector2(randf_range(-2.0, 2.0), 0.0), 0.03)
 			tween.parallel().tween_property(_screen, "modulate", Color(1.6, 1.8, 2.0) if i % 2 == 0 else Color.WHITE, 0.03)
-		tween.tween_property(_face, "position", Vector2(-1.0, -1.0), 0.03)
+		tween.tween_property(_face, "position", SCREEN_CENTER, 0.03)
 		tween.parallel().tween_property(_screen, "modulate", Color.WHITE, 0.03)
 		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, EYE_COLOR)
 
