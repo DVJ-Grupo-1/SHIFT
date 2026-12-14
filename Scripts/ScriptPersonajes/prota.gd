@@ -10,6 +10,8 @@ const MAX_DROP := 2000.0
 func _ready() -> void:
 	if not health_comp:
 		health_comp = get_node_or_null("HealthComponent") as HealthComponent
+	# Las plataformas atravesables necesitan más margen del que traen los tiles
+	OneWayPlatforms.widen_margins(self)
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
 	TileHazards.ensure.call_deferred(self)
 	# Interfaz de partida (vida, objetivo, pausa...)
