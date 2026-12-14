@@ -79,7 +79,6 @@ const LASER_MID := Vector2i(14, 6)
 const LASER_BOTTOM := Vector2i(14, 7)
 const LAMP := Vector2i(12, 1)           # 2x2
 const BACKGROUND := Vector2i(0, 4)      # panel de fondo 2x2
-const DECOR: Array[Vector2i] = [Vector2i(2, 4), Vector2i(2, 5)]
 
 # --- Otros estilos ---------------------------------------------------------------
 const SRC_TECH := 1       # Art/tileset1/1_Industrial_Tileset_1B.png (rojo y azul)
@@ -328,10 +327,9 @@ func _paint_background(background: TileMapLayer, x: int, y: int) -> void:
 			if (x >> 1) % 5 == 2:
 				background.set_cell(cell, 6, Vector2i(6 + (x % 2), 3 + (y % 3)))
 		_:
-			var back := BACKGROUND + Vector2i(x % 2, y % 2)
-			if (x * 7 + y * 13) % 47 == 0:
-				back = DECOR[(x + y) % DECOR.size()]
-			background.set_cell(cell, SRC, back)
+			# Siempre el panel: las piezas sueltas del tileset son casi todo
+			# transparencia y, puestas en su lugar, dejaban un hueco negro en la pared
+			background.set_cell(cell, SRC, BACKGROUND + Vector2i(x % 2, y % 2))
 
 
 ## Siluetas del fondo al aire libre: bloques de edificio de 6 de ancho y
