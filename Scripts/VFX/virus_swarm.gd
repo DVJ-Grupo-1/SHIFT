@@ -61,6 +61,12 @@ var _facing: float = 1.0
 var _blink_in: float = 2.0
 var _eye_alpha: float = 1.0
 var _eye_at: Vector2 = Vector2.ZERO
+## Al morir el ojo cae suelto, en coordenadas globales (el cuerpo puede seguir
+## moviéndose): posición, velocidad y altura del suelo que tiene debajo.
+var _eye_global: Vector2 = Vector2.ZERO
+var _eye_vel: Vector2 = Vector2.ZERO
+var _eye_floor: float = INF
+var _eye_resting: bool = false
 ## Rastro: bits que se sueltan al ir deprisa. Posiciones globales.
 var _trail_pos := PackedVector2Array()
 var _trail_life := PackedFloat32Array()
@@ -137,6 +143,19 @@ func die() -> void:
 	if _pose == Pose.DEAD:
 		return
 	_pose = Pose.DEAD
+	# El ojo se queda sin cuerpo: salta un poco y cae hasta el suelo que tenga debajo
+	_eye_vel = Vector2(_facing * 18.0, -80.0)
+	_eye_resting = false
+	_eye_floor = INF
+	if is_inside_tree():
+		_eye_global = to_global(_eye_at)
+		var from := _eye_global
+		var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 600.0), wall_mask)
+		if is_instance_valid(body):
+			query.exclude = [body.get_rid()]
+		var hit := get_world_2d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			_eye_floor = (hit["position"] as Vector2).y
 	for i in _pos.size():
 		var out := _pos[i].normalized() if _pos[i].length_squared() > 0.01 else Vector2.UP
 		_vel[i] = out * (8.0 + 38.0 * absf(sin(_phase[i] * 5.0))) + Vector2(0.0, -35.0)
@@ -306,8 +325,22 @@ func _fall_apart(delta: float) -> void:
 		_vel[i] += Vector2(0.0, 170.0) * delta
 		_pos[i] += _vel[i] * delta
 		_alpha[i] = maxf(_alpha[i] - delta * (0.45 + 0.6 * absf(sin(_phase[i]))), 0.0)
-	# El ojo es lo último en apagarse
-	_eye_alpha = maxf(_eye_alpha - delta * 0.6, 0.0)
+	# El ojo no se apaga: cae, rebota un poco y se queda en el suelo, cerrado
+	_eye_alpha = 1.0
+	_eye_at = to_local(_eye_global)
+	if _eye_resting:
+		return
+	_eye_vel.y += 420.0 * delta
+	_eye_global += _eye_vel * delta
+	_look = _look.lerp(Vector2.DOWN, 1.0 - exp(-6.0 * delta))
+	if _eye_global.y > _eye_floor - 4.0:
+		_eye_global.y = _eye_floor - 4.0
+		if _eye_vel.y > 60.0:
+			_eye_vel = Vector2(_eye_vel.x * 0.6, -_eye_vel.y * 0.35)
+		else:
+			_eye_vel = Vector2.ZERO
+			_eye_resting = true
+			_blink_in = -1.0 # se queda cerrado
 
 
 func _fade_trail(delta: float) -> void:
