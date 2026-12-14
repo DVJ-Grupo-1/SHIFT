@@ -36,6 +36,10 @@ var _frame: int = 0
 var _sprite: Sprite2D
 var _atlas: AtlasTexture
 var _sparks: CPUParticles2D
+## Cuerpo macizo del pistón: no se puede atravesar. Crece y encoge con la cabeza.
+var _solid: StaticBody2D
+var _shape: RectangleShape2D
+var _collider: CollisionShape2D
 ## Cuerpos ya golpeados en esta caída.
 var _hit: Dictionary = {}
 
@@ -53,6 +57,15 @@ func _ready() -> void:
 	_sparks.position = Vector2(0.0, HEAD_BOTTOM[0])
 	_sparks.emitting = false
 	add_child(_sparks)
+	_solid = StaticBody2D.new()
+	_solid.name = "Macizo"
+	_solid.collision_layer = 1 # mundo: para el jugador, los robots y las balas
+	_solid.collision_mask = 0
+	_shape = RectangleShape2D.new()
+	_collider = CollisionShape2D.new()
+	_collider.shape = _shape
+	_solid.add_child(_collider)
+	add_child(_solid)
 	_set_frame(0)
 	_timer = rest_time + start_delay
 
@@ -102,6 +115,10 @@ func _enter(next: Phase, time: float) -> void:
 func _set_frame(frame: int) -> void:
 	_frame = frame
 	_atlas.region = Rect2(FRAMES_ORIGIN + Vector2(frame * FRAME_SIZE.x, 0.0), FRAME_SIZE)
+	# El macizo va del techo a la base de la cabeza
+	if _shape:
+		_shape.size = Vector2(HALF_WIDTH * 2.0, HEAD_BOTTOM[frame])
+		_collider.position = Vector2(0.0, HEAD_BOTTOM[frame] * 0.5)
 
 
 func _land() -> void:
@@ -120,7 +137,11 @@ func _land() -> void:
 func _crush() -> void:
 	var head := Rect2(global_position + Vector2(-HALF_WIDTH, HEAD_BOTTOM[_frame] - HEAD_HEIGHT), Vector2(HALF_WIDTH * 2.0, HEAD_HEIGHT))
 	for body in _victims():
-		if _hit.has(body.get_instance_id()) or not head.intersects(TileHazards.body_rect(body)):
+		if not head.intersects(TileHazards.body_rect(body)):
+			continue
+		# El pistón es macizo: a quien pille lo saca a un lado, no lo deja dentro
+		_push_out(body)
+		if _hit.has(body.get_instance_id()):
 			continue
 		_hit[body.get_instance_id()] = true
 		_squash(body)
@@ -131,6 +152,20 @@ func _crush() -> void:
 		ParticleFX.burst(self, ParticleFX.Kind.HIT, body.global_position, Vector2.UP, COLOR)
 		if damage > 0.0:
 			(body.get_node("HealthComponent") as HealthComponent).take_damage(damage)
+
+
+## Saca a [param body] de la columna del pistón por el lado más cercano que esté libre.
+func _push_out(body: CharacterBody2D) -> void:
+	var rect := TileHazards.body_rect(body)
+	var side := signf(rect.get_center().x - global_position.x)
+	if side == 0.0:
+		side = 1.0
+	for try_side: float in [side, -side]:
+		var center_x := global_position.x + try_side * (HALF_WIDTH + rect.size.x * 0.5 + 1.0)
+		var to := Vector2(body.global_position.x + center_x - rect.get_center().x, body.global_position.y)
+		if not body.test_move(Transform2D(body.global_rotation, to), Vector2.ZERO):
+			body.global_position = to
+			return
 
 
 func _victims() -> Array[CharacterBody2D]:
