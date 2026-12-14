@@ -35,7 +35,13 @@ void fragment() {
 	float around = 0.0;
 	for (int x = -1; x <= 1; x++) {
 		for (int y = -1; y <= 1; y++) {
-			around = max(around, texture(TEXTURE, UV + vec2(float(x), float(y)) * TEXTURE_PIXEL_SIZE * width).a);
+			vec2 at = UV + vec2(float(x), float(y)) * TEXTURE_PIXEL_SIZE * width;
+			// Solo cuentan los vecinos de este fotograma: fuera está el dibujo de
+			// al lado en el atlas, que pintaba una barra en el borde
+			if (at.x < REGION_RECT.x || at.y < REGION_RECT.y || at.x >= REGION_RECT.x + REGION_RECT.z || at.y >= REGION_RECT.y + REGION_RECT.w) {
+				continue;
+			}
+			around = max(around, texture(TEXTURE, at).a);
 		}
 	}
 	float pulse = 0.65 + 0.35 * sin(TIME * pulse_speed);
