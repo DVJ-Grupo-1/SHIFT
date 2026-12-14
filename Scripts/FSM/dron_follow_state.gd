@@ -24,6 +24,15 @@ var recalc_timer: float = 0.0
 @export var swoop_cooldown: float = 1.4
 
 var _lost_time: float = 0.0
+## Ya ha salido a rastrear en la dirección de huida (solo lo hace una vez).
+var _trailed: bool = false
+
+
+func _init() -> void:
+	# Volando barre más terreno: vigila menos rato y rastrea algo más lejos que los de a pie
+	search_time = 3.5
+	pursue_distance = 120.0
+
 var _hover_time: float = 0.0
 ## >0: en picado. <0: remontando tras el picado. 0: vuelo normal.
 var _swoop_time: float = 0.0
@@ -38,6 +47,7 @@ func enter(msg: Dictionary = {}) -> void:
 	recalc_timer = 0.0
 	_lost_time = 0.0
 	_hover_time = 0.0
+	_trailed = false
 	if msg.has("target_pos"):
 		last_known_position = msg["target_pos"]
 	elif player:
@@ -77,10 +87,21 @@ func physics_update(delta: float) -> void:
 		last_known_position = player.global_position
 		_lost_time = 0.0
 		_hover_time = 0.0
+		if _trailed:
+			_trailed = false
+			velocity_comp.speed_multiplier = 1.0
 	else:
 		_lost_time += delta
 		if body.global_position.distance_to(last_known_position) <= arrival_threshold:
-			_hover_time += delta
+			if not _trailed and vision_node and vision_node.escape_direction != Vector2.ZERO and pursue_distance > 0.0:
+				# En el último avistamiento: sigue despacio un tramo hacia donde huía
+				_trailed = true
+				last_known_position = vision_node.escape_point(pursue_distance)
+				velocity_comp.speed_multiplier = pursue_speed
+				current_path.clear()
+				recalc_timer = 0.0
+			else:
+				_hover_time += delta
 		# Vigila el punto un rato (su visión ya barre toda la zona) o se rinde si no consigue llegar
 		if _hover_time >= search_time or _lost_time >= give_up_time:
 			state_machine.transition_to("IdleState")

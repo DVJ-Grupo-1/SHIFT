@@ -40,6 +40,7 @@ No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan
 | Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
 | Picado del dron eléctrico | grupo *Swoop* de su `FollowState` |
 | Habilidad especial con Q (embestida del dron) | nodo `DashAbility` de `Scenes/drongoofy.tscn`: `speed`, `duration`, `cooldown` |
+| Rastreo al perderte (hacia donde huías) | `pursue_distance`, `pursue_speed` y `search_time` del `FollowState` de cada enemigo |
 | Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
 
 ## Dar una habilidad especial a un enemigo

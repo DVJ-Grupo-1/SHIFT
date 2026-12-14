@@ -80,6 +80,16 @@ var is_possessed := false
 var is_stunned := false
 ## Última posición en la que vio al objetivo.
 var last_seen_position := Vector2.ZERO
+## Hacia dónde se movía el objetivo cuando lo perdió de vista (normalizada), o
+## cero si estaba quieto. Los estados de persecución la usan para rastrear un
+## poco en esa dirección antes de rendirse.
+var escape_direction := Vector2.ZERO
+
+## Desplazamiento por fotograma (px) por debajo del cual se da al objetivo por quieto.
+const ESCAPE_MIN_MOTION := 0.4
+var _track_prev := Vector2.ZERO
+var _track_has_prev := false
+var _track_motion := Vector2.ZERO
 
 var debug_rays: Array[Dictionary] = []
 
@@ -143,6 +153,11 @@ func can_see_target(target: Node2D) -> bool:
 func track(target: Node2D) -> bool:
 	var seeing := _sees(target, vision_range * chase_range_multiplier)
 	if seeing:
+		# Desplazamiento suavizado entre fotogramas: vale igual a pie, en dash o dentro de un huésped
+		if _track_has_prev:
+			_track_motion = _track_motion.lerp(target.global_position - _track_prev, 0.3)
+		_track_prev = target.global_position
+		_track_has_prev = true
 		last_seen_position = target.global_position
 		_set_awareness(Awareness.ALERT)
 		LastSeenGhost.clear(self)
@@ -151,10 +166,27 @@ func track(target: Node2D) -> bool:
 			director.report_sighting()
 	elif _was_seeing:
 		# Acaba de perderlo: deja la silueta donde lo vio por última vez y pasa a buscar
+		escape_direction = _track_motion.normalized() if _track_motion.length() >= ESCAPE_MIN_MOTION else Vector2.ZERO
+		_track_motion = Vector2.ZERO
+		_track_has_prev = false
 		_set_awareness(Awareness.SUSPICIOUS)
 		LastSeenGhost.show_at(self, target, last_seen_position, get_instance_id())
 	_was_seeing = seeing
 	return seeing
+
+
+## Punto hasta el que rastrear: [param distance] px desde el último avistamiento
+## en la dirección de huida, acortado si hay un muro por medio.
+func escape_point(distance: float) -> Vector2:
+	var to := last_seen_position + escape_direction * distance
+	if escape_direction == Vector2.ZERO or not is_inside_tree():
+		return last_seen_position
+	var query := PhysicsRayQueryParameters2D.create(last_seen_position, to, 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return to
+	var reach := maxf(last_seen_position.distance_to(hit["position"]) - 14.0, 0.0)
+	return last_seen_position + escape_direction * reach
 
 
 func can_detect() -> bool:

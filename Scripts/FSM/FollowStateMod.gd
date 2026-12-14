@@ -1,8 +1,10 @@
 class_name FollowState
 extends State
 ## Persecución terrestre. Mientras ve al jugador va a por él; al perderlo camina
-## hasta el último punto donde lo vio, registra la zona un rato mirando a ambos
-## lados y, si no lo encuentra, vuelve a vigilar.
+## hasta el último punto donde lo vio y, desde ahí, rastrea despacio un tramo en
+## la dirección en la que huía, mirando atrás de vez en cuando. Si no sabe hacia
+## dónde huyó, registra la zona mirando a ambos lados. Si no lo encuentra,
+## vuelve a vigilar.
 
 @export var velocity_comp: VelocityComponent
 @export var jump_sensor: JumpSensorComponent
@@ -22,13 +24,17 @@ extends State
 
 @export_group("Search")
 ## Segundos que registra la zona del último avistamiento antes de rendirse.
-@export var search_time: float = 3.5
+@export var search_time: float = 5.0
 ## Cada cuánto se da la vuelta mientras registra.
 @export var look_interval: float = 0.7
 ## Distancia que se aleja a cada lado del punto mientras registra.
 @export var search_pace: float = 28.0
 ## Si lleva este tiempo bloqueado sin poder llegar al punto, registra donde esté.
 @export var stuck_time: float = 0.8
+## Distancia que rastrea desde el último avistamiento hacia donde huía el jugador.
+@export var pursue_distance: float = 96.0
+## Fracción de su velocidad a la que rastrea.
+@export_range(0.1, 1.0) var pursue_speed: float = 0.5
 
 var player: Node2D
 var last_known_position: Vector2
@@ -39,6 +45,10 @@ var _look_timer: float = 0.0
 var _stuck_timer: float = 0.0
 var _search_dir: float = 1.0
 var _search_origin_x: float = 0.0
+## Rastreando hacia donde huyó el jugador (si no, registra a ambos lados).
+var _trailing: bool = false
+## Parado un instante mirando atrás durante el rastreo.
+var _glancing: bool = false
 var _strafe_dir: float = 1.0
 var _strafe_timer: float = 0.0
 var _animation: AnimationComponent
@@ -61,6 +71,7 @@ func exit() -> void:
 	_face(0.0)
 	if velocity_comp:
 		velocity_comp.stop()
+		velocity_comp.speed_multiplier = 1.0
 	if attack_comp:
 		attack_comp.cancel_attack()
 
@@ -87,6 +98,8 @@ func physics_update(delta: float) -> void:
 
 	if can_see_player:
 		last_known_position = player.global_position
+		if _searching:
+			velocity_comp.speed_multiplier = 1.0
 		_searching = false
 		_stuck_timer = 0.0
 		_chase(delta, body)
@@ -177,6 +190,13 @@ func _begin_search(body: CharacterBody2D) -> void:
 	_look_timer = look_interval
 	_search_origin_x = body.global_position.x
 	_search_dir = -1.0 if (sprite and sprite.flip_h) else 1.0
+	_glancing = false
+	# Si sabe hacia qué lado huía, rastrea hacia allí en vez de pasearse
+	var escape_x := vision_node.escape_direction.x if vision_node else 0.0
+	_trailing = absf(escape_x) > 0.3 and pursue_distance > 0.0
+	if _trailing:
+		_search_dir = signf(escape_x)
+		_look_timer = look_interval * 2.0
 	velocity_comp.stop()
 
 
@@ -185,6 +205,10 @@ func _search(delta: float, body: CharacterBody2D) -> void:
 	_search_timer -= delta
 	if _search_timer <= 0.0:
 		state_machine.transition_to("IdleState")
+		return
+
+	if _trailing:
+		_trail(delta, body)
 		return
 
 	_look_timer -= delta
@@ -202,6 +226,33 @@ func _search(delta: float, body: CharacterBody2D) -> void:
 	# Parado no hay velocidad que oriente el sprite: se gira a mano
 	if sprite:
 		sprite.flip_h = _search_dir < 0.0
+
+
+## Rastreo: avanza despacio hacia donde huía el jugador, hasta pursue_distance,
+## parándose cada poco a mirar atrás. No se mete en trampas ni se sale de la plataforma.
+func _trail(delta: float, body: CharacterBody2D) -> void:
+	_look_timer -= delta
+	if _look_timer <= 0.0:
+		_glancing = not _glancing
+		_look_timer = 0.45 if _glancing else look_interval * 2.0
+
+	var facing := -_search_dir if _glancing else _search_dir
+	var walked := (body.global_position.x - _search_origin_x) * _search_dir
+	var blocked_by_wall := body.is_on_wall() and body.get_wall_normal().x * _search_dir < 0.0
+	# Una pared no lo frena del todo: si es baja, la salta
+	var can_go := _can_step(body, _search_dir) or (blocked_by_wall and not TileHazards.danger_ahead(body, _search_dir))
+	if _glancing or walked >= pursue_distance or not can_go:
+		velocity_comp.stop()
+	else:
+		velocity_comp.speed_multiplier = pursue_speed
+		velocity_comp.set_direction(Vector2(_search_dir, 0.0))
+		if jump_sensor and body.is_on_floor():
+			jump_sensor.set_facing_direction(_search_dir)
+			if jump_sensor.can_jump_wall():
+				velocity_comp.jump()
+
+	if sprite:
+		sprite.flip_h = facing < 0.0
 
 
 func _move_towards(body: CharacterBody2D, target: Vector2) -> void:
