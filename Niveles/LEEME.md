@@ -103,6 +103,8 @@ caer y aterrizar salen solos de la velocidad del cuerpo.
 | Densidad | `bit_count` (170) |
 | Colores | `palette` (del borde al núcleo) y `spark_color` |
 | Cuánta cola deja al correr | `looseness` (0 = rígida) |
+| Cuánto se desparrama quieto en el suelo | `slump` (0 = bola perfecta) |
+| Peso de los bits | `bit_gravity` |
 | Altura respecto a los pies | `SWARM_OFFSET` en `prota.gd` |
 
 El `AnimatedSprite2D2` con las animaciones originales sigue en `Scenes/Prota.tscn`,

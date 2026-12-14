@@ -24,6 +24,11 @@ enum Pose { AUTO, ARROW, DEAD }
 ## Cuánto se quedan atrás los bits del borde al moverse (0 = bola rígida).
 @export_range(0.0, 1.0) var looseness: float = 0.35
 
+## Cuánto se desparrama sobre el suelo al estar quieto (0 = bola perfecta).
+@export_range(0.0, 1.0) var slump: float = 0.8
+## Peso de los bits: cuánto cuelgan y se posan por la gravedad.
+@export var bit_gravity: float = 260.0
+
 ## Cuerpo del que lee velocidad y suelo.
 var body: CharacterBody2D
 
@@ -42,6 +47,8 @@ var _roll: float = 0.0
 var _time: float = 0.0
 var _squash: Vector2 = Vector2.ONE
 var _was_airborne: bool = false
+## 0 = bola rodando o en el aire, 1 = posada del todo en el suelo.
+var _settle: float = 0.0
 var _last_global: Vector2
 var _look: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
@@ -159,11 +166,13 @@ func _process(delta: float) -> void:
 			if _was_airborne:
 				_land()
 			_roll += vel.x / radius * delta
-			if absf(vel.x) > 8.0:
-				stretch = Vector2(1.08, 0.92)
-			else:
-				_roll += _facing * 0.5 * delta # en reposo sigue girando despacio
+			# Quieta se posa como un slime; al rodar se recoge en bola
+			var moving := clampf(absf(vel.x) / 90.0, 0.0, 1.0)
+			_settle = lerpf(_settle, (1.0 - 0.75 * moving) * slump, 1.0 - exp(-5.0 * delta))
+			var wobble := 0.035 * sin(_time * 2.2)
+			stretch = Vector2(1.0 + 0.32 * _settle - wobble, 1.0 - 0.3 * _settle + wobble)
 		else:
+			_settle = lerpf(_settle, 0.0, 1.0 - exp(-10.0 * delta))
 			_roll += (vel.x / radius * 0.6 + _facing * 1.5) * delta
 			var pull := clampf(absf(vel.y) / 300.0, 0.0, 1.0)
 			stretch = Vector2(1.0 - 0.2 * pull, 1.0 + 0.3 * pull)
@@ -174,6 +183,9 @@ func _process(delta: float) -> void:
 	var breathe := 1.0 + 0.04 * sin(_time * 2.6)
 	# Aplastada, sigue apoyada en el suelo
 	var offset := Vector2(0.0, (1.0 - _squash.y) * radius)
+	# Suelo, en coordenadas locales: solo cuenta mientras el cuerpo lo pisa
+	var grounded := _pose == Pose.AUTO and on_floor
+	var floor_y := radius
 	var arrow_rot := _aim.angle()
 	var flip := -1.0 if _aim.x < 0.0 else 1.0
 
@@ -195,12 +207,24 @@ func _process(delta: float) -> void:
 			var angle := _a[i] + _roll
 			var reach := r * radius * breathe * (1.0 + 0.07 * sin(_time * 3.1 + _phase[i]))
 			target = Vector2.from_angle(angle) * reach * _squash + offset
+			if grounded:
+				# Cuanto más abajo, más se abre: base ancha y plana
+				var low := clampf((target.y - (floor_y - radius)) / radius, 0.0, 1.0)
+				target.x *= 1.0 + 0.45 * _settle * low * low
+				target.y = minf(target.y, floor_y - 1.0)
 			stiffness = lerpf(320.0, 80.0, r)
 			lag = r * r * r * looseness
 		var p := _pos[i] - moved * lag
 		var v2 := _vel[i] + (target - p) * stiffness * delta
+		# Los bits pesan: los sueltos del borde cuelgan y se posan
+		v2.y += bit_gravity * r * delta
 		v2 *= exp(-lerpf(20.0, 9.0, r) * delta)
-		_pos[i] = p + v2 * delta
+		p += v2 * delta
+		if grounded and p.y > floor_y - 1.0:
+			p.y = floor_y - 1.0
+			v2.y = minf(v2.y, 0.0) * 0.3
+			v2.x *= 0.9
+		_pos[i] = p
 		_vel[i] = v2
 
 	# Ojo: mira hacia donde va o, quieto, hacia el cursor
@@ -254,7 +278,7 @@ func _draw() -> void:
 	# Masa oscura de fondo: da cuerpo a la bola sin dejar de verse los bits
 	if _pose == Pose.AUTO:
 		draw_set_transform(Vector2(0.0, (1.0 - _squash.y) * radius), 0.0, _squash)
-		_draw_disc(radius * 0.8, Color(palette[0], 0.6))
+		_draw_disc(radius * (0.8 + 0.1 * _settle), Color(palette[0], 0.6))
 		draw_set_transform(Vector2.ZERO)
 	for i in _trail_pos.size():
 		var at := to_local(_trail_pos[i]).floor()
