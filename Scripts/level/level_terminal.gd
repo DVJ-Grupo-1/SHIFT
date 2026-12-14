@@ -62,5 +62,6 @@ func _return_player() -> void:
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player:
-		player.global_position = Vector2(global_position.x - 22.0, player.global_position.y)
+		# Junto a su terminal y a su altura (el lobby tiene varios pisos)
+		player.global_position = Vector2(global_position.x - 22.0, global_position.y - 12.0)
 		GameProgress.last_played = ""

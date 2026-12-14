@@ -34,6 +34,7 @@ func _drop_to_floor() -> void:
 	if move_and_collide(Vector2.DOWN * MAX_DROP) == null:
 		# No hay suelo debajo: se queda donde lo pusieron
 		global_position = start
+		SpawnVent.ensure(self)
 		return
 	# Un movimiento tan largo solo se resuelve con unos píxeles de precisión:
 	# se remata con pasos cortos hasta quedar apoyado
@@ -41,3 +42,5 @@ func _drop_to_floor() -> void:
 		move_and_collide(Vector2.DOWN * step)
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
+	# Ya en su sitio: empieza escondido en una rejilla hasta la primera acción
+	SpawnVent.ensure(self)

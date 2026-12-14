@@ -166,6 +166,17 @@ func _victims() -> Array[CharacterBody2D]:
 	return result
 
 
+## ¿Puede recibir daño de una trampa ahora mismo? (para otras trampas del nivel)
+static func can_hurt(node: Node) -> bool:
+	var health := node.get_node_or_null("HealthComponent") as HealthComponent
+	if not (node is CharacterBody2D) or health == null or health.is_dead:
+		return false
+	for child in node.get_children():
+		if child is HurtboxComponent:
+			return child.monitoring
+	return true
+
+
 func _is_vulnerable(node: Node) -> bool:
 	var health := node.get_node_or_null("HealthComponent") as HealthComponent
 	if not (node is CharacterBody2D) or health == null or health.is_dead:

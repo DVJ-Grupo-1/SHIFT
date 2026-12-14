@@ -3,6 +3,9 @@ extends SceneTree
 ##
 ## Uso (con el editor cerrado o sin esas escenas abiertas):
 ##   godot --headless --path . --script tools/build_levels.gd
+##   godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05
+## Sin nombres regenera todos los mapas; con nombres, solo esos (así no se pisa
+## un nivel generado que luego se haya retocado a mano en el editor).
 ##
 ## Cada mapa es una rejilla de caracteres; ver LEYENDA más abajo. Las líneas que
 ## empiezan por "# clave: valor" son datos del nivel (name y las cabeceras de más abajo).
@@ -13,7 +16,8 @@ extends SceneTree
 ##   =  plataforma atravesable        ^  pinchos        |  rayo láser vertical
 ##   L  lámpara de techo (decorado, ocupa 2x2)
 ##   P  jugador    X  terminal de salida    1 2  pareja de portales
-##   N  terminal de nivel (lobby): la 1.ª que aparece lleva al 1.er nivel de la secuencia, etc.
+##   N  terminal de nivel (lobby): se numeran de abajo arriba y de izquierda a derecha;
+##      la 1.ª lleva al 1.er nivel de la secuencia, etc.
 ##   n  nodo de la red    s  punto de guardado
 ##   z  sello: compuerta que se abre al activar todos los nodos
 ##   a e f g h  compuertas (las celdas contiguas forman una sola)
@@ -26,6 +30,21 @@ extends SceneTree
 ##                                    "role" sin papel = vale cualquier cuerpo poseído
 ##   # antivirus: Robocop1, Torreta1  enemigos que no se pueden poseer mientras quede vivo
 ##                                    alguno sin antivirus (nombres que les da el generador)
+##   # theme: exterior                nivel al aire libre: cielo de fondo, siluetas de
+##                                    edificios y bloques del tileset industrial
+##   # zones: 20:base, 40:fabrica, 99:tech
+##                                    mezcla de tilesets por columnas: hasta la columna 20
+##                                    estilo base, hasta la 40 fabrica, etc.
+##                                    Estilos: base | tech | fabrica | exterior
+##   # sign 12,5: TEXTO               cartel flotante centrado en la celda (columna, fila)
+##   # piston_damage: 0               daño de los pistones del mapa (0 = solo chafan)
+##
+## MÁS PIEZAS
+##   v  pistón aplastador: la celda marca su esquina superior izquierda; ocupa 2x4
+##      y cuelga del techo que tenga encima. Varias v seguidas caen escalonadas.
+##   d  puerta automática: la celda marca su esquina superior izquierda; ocupa 2x4
+##   >  <  cinta transportadora hacia la derecha / izquierda (es suelo macizo)
+##
 ##   R  robot láser (mira a la derecha)     r  robot láser (mira a la izquierda)
 ##   C  robocop    T  torreta (mira a la derecha)
 ##   D  dron eléctrico    B  dron grande
@@ -62,6 +81,15 @@ const LAMP := Vector2i(12, 1)           # 2x2
 const BACKGROUND := Vector2i(0, 4)      # panel de fondo 2x2
 const DECOR: Array[Vector2i] = [Vector2i(2, 4), Vector2i(2, 5)]
 
+# --- Otros estilos ---------------------------------------------------------------
+const SRC_TECH := 1       # Art/tileset1/1_Industrial_Tileset_1B.png (rojo y azul)
+const SRC_SILHOUETTE := 4 # Art/tileset1/2_Industrial_Tileset_1B_Background.png (siluetas azules)
+const SRC_FACTORY := 9    # Art/tileset3/spritesheet (1).png (paneles y franjas de aviso)
+const SKY_TEXTURE := "res://Art/tileset1/3_Far_Background_Tile.png"
+const CONVEYOR_LEFT_END := Vector2i(0, 2)
+const CONVEYOR_RIGHT_END := Vector2i(1, 2)
+const STYLES := ["base", "tech", "fabrica", "exterior"]
+
 const SCENES := {
 	"P": "res://Scenes/Prota.tscn",
 	"R": "res://Scenes/goofyahrobot.tscn",
@@ -85,6 +113,8 @@ const NAMES := {"P": "Prota", "R": "RobotLaser", "r": "RobotLaser", "C": "Roboco
 var _rows: PackedStringArray
 var _width: int
 var _height: int
+## [[última columna, estilo], ...] ordenado; ver la cabecera "zones".
+var _zones: Array = []
 
 
 func _init() -> void:
@@ -93,8 +123,10 @@ func _init() -> void:
 	var files := Array(dir.get_files()).filter(func(f: String) -> bool: return f.ends_with(".txt"))
 	files.sort()
 	var built: Array[String] = []
+	var only := OS.get_cmdline_user_args()
 	for file: String in files:
-		_build(LEVELS_DIR.path_join(file), tile_set)
+		if only.is_empty() or file.get_basename() in only:
+			_build(LEVELS_DIR.path_join(file), tile_set)
 		built.append(OUTPUT_DIR.path_join(file.get_basename() + ".tscn"))
 	_create_sequence_if_missing(built)
 	quit()
@@ -144,12 +176,26 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	var level_root := Node2D.new()
 	level_root.name = String(meta.get("name", level_name)).to_pascal_case()
 
+	_read_zones(meta)
+	var has_sky := false
+	for zone: Array in _zones:
+		has_sky = has_sky or zone[1] == "exterior"
+	if has_sky:
+		_add_sky(level_root)
 	var background := _add_layer(level_root, "Fondo", tile_set, -3)
+	# El fondo es solo decorado: así puede usar tiles que en el TileSet tienen colisión
+	background.collision_enabled = false
 	var ground := _add_layer(level_root, "Suelo", tile_set, -2)
 	_paint(background, ground)
+	_add_conveyors(level_root, tile_set)
 
 	_add_scripted(level_root, "Node", "FlyingGraph", "res://Scripts/flyingGraph.gd").set("tilemap", ground)
-	_add_scripted(level_root, "Node", "LevelLighting", "res://Scripts/VFX/level_lighting.gd")
+	var lighting := _add_scripted(level_root, "Node", "LevelLighting", "res://Scripts/VFX/level_lighting.gd")
+	if String(meta.get("theme", "")) == "exterior":
+		# Al aire libre es de día: casi sin oscuridad
+		lighting.set("darkness", Color(0.62, 0.68, 0.86))
+		# Las siluetas, algo apagadas para que no compitan con las plataformas
+		background.modulate = Color(0.8, 0.85, 0.95)
 	var motes := _add_scripted(level_root, "CPUParticles2D", "AmbientParticles", "res://Scripts/VFX/environment_particles.gd")
 	motes.set("follow_camera", true)
 	var camera := _add_scripted(level_root, "Camera2D", "Camera", "res://Scripts/level_camera.gd") as Camera2D
@@ -157,6 +203,8 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	camera.set("level_bounds", Rect2(0, 0, _width * TILE, _height * TILE))
 
 	_spawn_entities(level_root, meta)
+	_spawn_machines(level_root, meta)
+	_spawn_signs(level_root, meta)
 	if String(meta.get("lobby", "")) == "true":
 		level_root.add_to_group("lobby", true)
 
@@ -199,20 +247,218 @@ func _solid(x: int, y: int) -> bool:
 	return _at(x, y) == "#"
 
 
+# --- Estilos -------------------------------------------------------------------
+
+func _read_zones(meta: Dictionary) -> void:
+	_zones = []
+	var default_style := "exterior" if String(meta.get("theme", "")) == "exterior" else "base"
+	for entry in String(meta.get("zones", "")).split(",", false):
+		var parts := entry.strip_edges().split(":")
+		if parts.size() == 2 and parts[1].strip_edges() in STYLES:
+			_zones.append([int(parts[0]), parts[1].strip_edges()])
+		else:
+			push_error("zona mal escrita: '%s' (formato columna:estilo)" % entry)
+	_zones.append([1 << 30, default_style if _zones.is_empty() else _zones[-1][1]])
+
+
+func _style_at(x: int) -> String:
+	for zone: Array in _zones:
+		if x <= zone[0]:
+			return zone[1]
+	return "base"
+
+
+## Celdas macizas seguidas que tiene encima (0 = es la superficie).
+func _depth(x: int, y: int) -> int:
+	var depth := 0
+	while depth < 64 and y - depth - 1 >= 0 and _solid(x, y - depth - 1):
+		depth += 1
+	return depth
+
+
+## Bloques del tileset industrial rojo y azul: borde superior rojo, maquinaria
+## a los lados e interior oscuro. Las piezas de 2 de grosor son plataformas huecas.
+func _tech_tile(x: int, y: int) -> Vector2i:
+	var depth := _depth(x, y)
+	var air_below := not _solid(x, y + 1)
+	var column := 1 + (x % 4)
+	if not _solid(x - 1, y):
+		column = 0
+	elif not _solid(x + 1, y):
+		column = 5
+	if depth == 0 and not air_below and not _solid(x, y + 2):
+		return Vector2i(column, 0)
+	if depth == 1 and air_below:
+		return Vector2i(column, 1)
+	if depth == 0:
+		return Vector2i(column, 2)
+	if depth == 1:
+		return Vector2i(column, 3)
+	if air_below:
+		return Vector2i(column, 7)
+	return Vector2i(column, 4 + (depth % 2))
+
+
+## Paneles remachados, con franjas de aviso en las dos filas de arriba.
+func _factory_tile(x: int, y: int) -> Vector2i:
+	var depth := _depth(x, y)
+	if depth < 2:
+		return Vector2i(10 + (x % 2), 2 + depth)
+	return Vector2i(x % 2, depth % 2)
+
+
+## Fondo de una celda de aire según el estilo de su zona.
+func _paint_background(background: TileMapLayer, x: int, y: int) -> void:
+	var cell := Vector2i(x, y)
+	match _style_at(x):
+		"exterior":
+			var tile := _silhouette_tile(x, y)
+			if tile.x >= 0:
+				background.set_cell(cell, SRC_SILHOUETTE, tile)
+		"fabrica":
+			# Chapa azul marino lisa, con algún panel con aspa
+			var tile := Vector2i(8 + (x % 2), y % 2)
+			if ((x >> 1) * 5 + (y >> 1) * 11) % 23 == 0:
+				tile = Vector2i(16 + (x % 2), 4 + (y % 2))
+			background.set_cell(cell, SRC_FACTORY, tile)
+		"tech":
+			# Negro, con columnas de maquinaria cada pocos tiles
+			if (x >> 1) % 5 == 2:
+				background.set_cell(cell, 6, Vector2i(6 + (x % 2), 3 + (y % 3)))
+		_:
+			var back := BACKGROUND + Vector2i(x % 2, y % 2)
+			if (x * 7 + y * 13) % 47 == 0:
+				back = DECOR[(x + y) % DECOR.size()]
+			background.set_cell(cell, SRC, back)
+
+
+## Siluetas del fondo al aire libre: bloques de edificio de 6 de ancho y
+## torres de 2, de alturas distintas, que nacen del borde inferior del mapa.
+## Devuelve (-1, -1) donde solo se ve cielo.
+func _silhouette_tile(x: int, y: int) -> Vector2i:
+	var slot := x >> 3
+	var inside := x % 8
+	var seed_value := (slot * 2654435761) % 97
+	if seed_value % 3 == 0:
+		# Edificio de 6 columnas
+		var top := _height - 5 - (seed_value % 7)
+		if inside >= 6 or y < top:
+			return Vector2i(-1, -1)
+		var row := 2 + (y - top) if y - top < 2 else 4 + ((y - top) % 2)
+		return Vector2i(inside, row)
+	if seed_value % 3 == 1:
+		# Torre de 2 columnas
+		var top := _height - 8 - (seed_value % 9)
+		if inside < 3 or inside > 4 or y < top:
+			return Vector2i(-1, -1)
+		var row := 2 if y == top else 3 + ((y - top - 1) % 3)
+		return Vector2i(6 + (inside - 3), row)
+	return Vector2i(-1, -1)
+
+
+## Cielo: la baldosa de fondo lejano repetida por todo el nivel (y un margen).
+func _add_sky(level_root: Node) -> void:
+	var sky := Sprite2D.new()
+	sky.name = "Cielo"
+	sky.texture = load(SKY_TEXTURE)
+	sky.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	sky.region_enabled = true
+	var margin := 320.0
+	sky.region_rect = Rect2(0, 0, _width * TILE + margin * 2.0, _height * TILE + margin * 2.0)
+	sky.centered = false
+	sky.position = Vector2(-margin, -margin)
+	sky.z_index = -5
+	# Atenuado: con el cielo a pleno brillo los conos de visión se quemaban en blanco
+	sky.modulate = Color(0.5, 0.58, 0.78)
+	level_root.add_child(sky)
+	sky.owner = level_root
+
+
+## Cintas transportadoras: van en sus propias capas porque el empuje se decide
+## por el nombre de la capa que pisa el cuerpo (ver Scripts/conveyor.gd).
+func _add_conveyors(level_root: Node, tile_set: TileSet) -> void:
+	for ch: String in [">", "<"]:
+		var layer: TileMapLayer = null
+		for y in _height:
+			for x in _width:
+				if _at(x, y) != ch:
+					continue
+				if layer == null:
+					layer = _add_layer(level_root, "CorredoraDerecha" if ch == ">" else "CorredoraIzquierda", tile_set, -2)
+				var is_end := _at(x + 1, y) != ch
+				layer.set_cell(Vector2i(x, y), SRC_FACTORY, CONVEYOR_RIGHT_END if is_end else CONVEYOR_LEFT_END)
+
+
+## Pistones y puertas automáticas.
+func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
+	var pistons := 0
+	var doors := 0
+	for y in _height:
+		for x in _width:
+			var ch := _at(x, y)
+			if ch == "v":
+				pistons += 1
+				var piston := _add_scripted(level_root, "Node2D", "Piston%d" % pistons, "res://Scripts/level/piston_trap.gd") as Node2D
+				piston.position = Vector2((x + 1) * TILE, y * TILE)
+				piston.set("start_delay", 0.35 * ((pistons - 1) % 4))
+				if meta.has("piston_damage"):
+					piston.set("damage", float(meta["piston_damage"]))
+			elif ch == "d":
+				doors += 1
+				var door := _add_scripted(level_root, "StaticBody2D", "Puerta%d" % doors, "res://Scripts/level/auto_door.gd") as Node2D
+				door.position = Vector2((x + 1) * TILE, (y + 2) * TILE)
+
+
+## Carteles: cabeceras "sign columna,fila: TEXTO".
+func _spawn_signs(level_root: Node, meta: Dictionary) -> void:
+	var count := 0
+	for key: String in meta:
+		if not key.begins_with("sign "):
+			continue
+		var coords := key.substr(5).split(",")
+		if coords.size() != 2:
+			push_error("cartel mal escrito: '%s' (formato sign columna,fila: TEXTO)" % key)
+			continue
+		count += 1
+		var sign_label := Label.new()
+		sign_label.name = "Cartel%d" % count
+		sign_label.text = String(meta[key]).replace("\\n", "\n")
+		sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sign_label.set("theme_override_font_sizes/font_size", 16)
+		sign_label.set("theme_override_colors/font_color", Color(0.55, 0.95, 1.0))
+		sign_label.set("theme_override_colors/font_outline_color", Color(0.02, 0.03, 0.08))
+		sign_label.set("theme_override_constants/outline_size", 6)
+		sign_label.scale = Vector2(0.35, 0.35)
+		sign_label.size = Vector2(400, 40)
+		sign_label.position = Vector2((int(coords[0]) + 0.5) * TILE - 70.0, (int(coords[1]) + 0.5) * TILE - 7.0)
+		sign_label.z_index = -1
+		# Sin sombrear: se leen aunque el nivel esté a oscuras
+		var unshaded := CanvasItemMaterial.new()
+		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		sign_label.material = unshaded
+		sign_label.modulate = Color(1, 1, 1, 0.85)
+		level_root.add_child(sign_label)
+		sign_label.owner = level_root
+
+
 func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 	for y in _height:
 		for x in _width:
 			var cell := Vector2i(x, y)
 			var ch := _at(x, y)
 			if ch == "#":
-				ground.set_cell(cell, SRC, _wall_tile(x, y))
+				match _style_at(x):
+					"tech", "exterior":
+						ground.set_cell(cell, SRC_TECH, _tech_tile(x, y))
+					"fabrica":
+						ground.set_cell(cell, SRC_FACTORY, _factory_tile(x, y))
+					_:
+						ground.set_cell(cell, SRC, _wall_tile(x, y))
+				continue
+			if ch == ">" or ch == "<":
 				continue
 
-			# Fondo en todo el interior, con algún detalle suelto (determinista)
-			var back := BACKGROUND + Vector2i(x % 2, y % 2)
-			if (x * 7 + y * 13) % 47 == 0:
-				back = DECOR[(x + y) % DECOR.size()]
-			background.set_cell(cell, SRC, back)
+			_paint_background(background, x, y)
 
 			match ch:
 				"=":
@@ -313,8 +559,7 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 				elif ch == "1" or ch == "2":
 					portals[ch] = _make_portal(level_root, "Portal" + ("A" if ch == "1" else "B"), center)
 				elif ch == "N":
-					var index: int = counters.get("N", 0)
-					counters["N"] = index + 1
+					var index: int = _terminal_order().find(Vector2i(x, y))
 					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
 					level_terminal.set_script(load("res://Scripts/level/level_terminal.gd"))
 					level_terminal.set("level_index", index)
@@ -336,6 +581,17 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 		portals["2"].set("destination", portals["1"])
 
 	_spawn_doors_and_switches(level_root, meta)
+
+
+## Celdas con terminal de nivel, en el orden en que se numeran: primero el piso
+## de abajo y, dentro de cada piso, de izquierda a derecha.
+func _terminal_order() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y in range(_height - 1, -1, -1):
+		for x in _width:
+			if _at(x, y) == "N":
+				cells.append(Vector2i(x, y))
+	return cells
 
 
 ## Compuertas (cada grupo de celdas contiguas con la misma letra es una) y sus interruptores.

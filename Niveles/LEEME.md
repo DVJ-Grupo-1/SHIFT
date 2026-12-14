@@ -55,6 +55,17 @@ Pinchos y láseres dañan a todos, enemigos incluidos (`hurts_enemies` en `Scrip
 Los enemigos las esquivan al patrullar, al buscar y al moverse de lado, pero no cuando te
 persiguen: se les puede llevar hasta ellas.
 
+## Niveles abiertos, pistones, puertas y cintas
+En los mapas de `tools/levels/` (leyenda completa en `tools/build_levels.gd`):
+- `# theme: exterior` hace el nivel al aire libre: cielo, siluetas de edificios y bloques del tileset industrial.
+- `# zones: 25:base, 51:fabrica, 99:tech` mezcla tilesets por columnas (así está hecho el lobby).
+- `v` pistón aplastador (2x4, cuelga del techo), `d` puerta automática (2x4), `>` `<` cintas.
+- `# sign columna,fila: TEXTO` pone un cartel; `# piston_damage: 0` deja los pistones inofensivos.
+- Para regenerar solo algunos mapas: `godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05`.
+  Así no se pisa un nivel generado que hayas retocado a mano en el editor.
+
+El virus empieza siempre escondido en una rejilla (`Scripts/level/spawn_vent.gd`) y sale con la primera acción.
+
 ## Piezas para zonas interconectadas
 Scripts en `Scripts/level/`. Se añaden como nodos sueltos con su script; no necesitan escena propia.
 
