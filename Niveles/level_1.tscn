@@ -7,6 +7,11 @@
 [ext_resource type="Script" uid="uid://dchvji681hrwy" path="res://Scripts/ScriptsComponents/portal.gd" id="5_evi0p"]
 [ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://Scripts/VFX/environment_particles.gd" id="6_b812v"]
 [ext_resource type="PackedScene" path="res://Scenes/exit_terminal.tscn" id="8_eh2fs"]
+[ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://Scenes/goofyahrobot.tscn" id="9_3fqcr"]
+[ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://Scenes/TurretEnemy.tscn" id="10_gcdt6"]
+[ext_resource type="PackedScene" uid="uid://b7jkawofhaytk" path="res://robocop.tscn" id="11_j7ker"]
+[ext_resource type="PackedScene" uid="uid://cdh1rn10bqht8" path="res://Scenes/drongoofy.tscn" id="12_ev4q0"]
+[ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://Scripts/flyingGraph.gd" id="13_fi1k3"]
 [ext_resource type="Script" uid="uid://tw2nous2ao5b" path="res://Scripts/VFX/level_lighting.gd" id="lvl_lighting"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_7p6j4"]
@@ -738,3 +743,19 @@ script = ExtResource("lvl_lighting")
 
 [node name="TerminalSalida" parent="." unique_id=599782146 instance=ExtResource("8_eh2fs")]
 position = Vector2(176, 112)
+
+[node name="RobotLaser1" parent="." unique_id=165857680 instance=ExtResource("9_3fqcr")]
+position = Vector2(-184, -24)
+
+[node name="Torreta1" parent="." unique_id=2002317687 instance=ExtResource("10_gcdt6")]
+position = Vector2(-120, 104)
+
+[node name="Robocop1" parent="." unique_id=95811837 instance=ExtResource("11_j7ker")]
+position = Vector2(232, -24)
+
+[node name="DronElectrico1" parent="." unique_id=561695089 instance=ExtResource("12_ev4q0")]
+position = Vector2(230, 40)
+
+[node name="FlyingGraph" type="Node" parent="." unique_id=1342995042 node_paths=PackedStringArray("tilemap")]
+script = ExtResource("13_fi1k3")
+tilemap = NodePath("../Ground")
