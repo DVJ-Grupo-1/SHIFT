@@ -6,11 +6,18 @@ extends State
 @export var team_comp: TeamComponent
 @export var vision_node: VisionNode
 @export var escena_bala: PackedScene
+## Pausa entre ráfagas.
 @export var fire_cooldown: float = 1.0
 @export var rotation_speed: float = 6.0
+## Disparos por ráfaga y segundos entre ellos.
+@export var burst_size: int = 3
+@export var burst_interval: float = 0.16
+## Velocidad de las bolas que dispara la IA.
+@export var bullet_speed: float = 170.0
 
 var target: Node2D = null
 var _timer: float = 0.0
+var _burst_left: int = 0
 
 func enter(msg: Dictionary = {}) -> void:
 	_timer = fire_cooldown * 0.5
@@ -38,8 +45,11 @@ func physics_update(delta: float) -> void:
 
 	_timer -= delta
 	if _timer <= 0.0:
+		if _burst_left <= 0:
+			_burst_left = maxi(burst_size, 1)
 		_shoot(target.global_position)
-		_timer = fire_cooldown
+		_burst_left -= 1
+		_timer = burst_interval if _burst_left > 0 else fire_cooldown
 
 func _shoot(target_pos: Vector2) -> void:
 	if not escena_bala or not is_instance_valid(muzzle):
@@ -52,4 +62,6 @@ func _shoot(target_pos: Vector2) -> void:
 	get_tree().current_scene.add_child(bala)
 	if bala.has_method("setup"):
 		bala.setup(dir, team_comp)
+	if "speed" in bala:
+		bala.speed = bullet_speed
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, muzzle.global_position, dir, ParticleFX.team_color(team_comp))

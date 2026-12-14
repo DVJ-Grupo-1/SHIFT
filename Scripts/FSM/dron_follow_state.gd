@@ -14,10 +14,25 @@ var recalc_timer: float = 0.0
 ## (El tiempo vigilando el punto es search_time, heredado de FollowState.)
 @export var give_up_time: float = 7.0
 
+@export_group("Swoop")
+## Distancia a la que se lanza en picado contra el jugador. 0 = no lo hace.
+@export var swoop_trigger: float = 130.0
+## Cuánto más rápido va durante el picado.
+@export var swoop_speed: float = 2.4
+@export var swoop_duration: float = 0.45
+## Segundos entre picados.
+@export var swoop_cooldown: float = 1.4
+
 var _lost_time: float = 0.0
 var _hover_time: float = 0.0
+## >0: en picado. <0: remontando tras el picado. 0: vuelo normal.
+var _swoop_time: float = 0.0
+var _swoop_ready_in: float = 0.0
+var _swoop_dir: Vector2 = Vector2.ZERO
 
 func enter(msg: Dictionary = {}) -> void:
+	_swoop_time = 0.0
+	_swoop_ready_in = swoop_cooldown * 0.5
 	player = get_tree().get_first_node_in_group("player")
 	current_path.clear()
 	recalc_timer = 0.0
@@ -31,6 +46,7 @@ func enter(msg: Dictionary = {}) -> void:
 func exit() -> void:
 	if velocity_comp:
 		velocity_comp.stop()
+		velocity_comp.speed_multiplier = 1.0
 	if attack_comp:
 		attack_comp.cancel_attack()
 
@@ -43,7 +59,17 @@ func physics_update(delta: float) -> void:
 		return
 
 	var body := velocity_comp.body
-	
+
+	# Picado en curso: va recto hacia donde estaba el jugador y luego remonta
+	if _swoop_time != 0.0:
+		_update_swoop(delta)
+		if is_instance_valid(player) and vision_node:
+			vision_node.track(player)
+		if attack_comp and is_instance_valid(player) and attack_comp.is_in_range(body.global_position, player.global_position):
+			attack_comp.try_attack(player.global_position - body.global_position)
+		return
+	_swoop_ready_in -= delta
+
 	var can_see_player: bool = is_instance_valid(player)
 	if can_see_player and vision_node:
 		can_see_player = vision_node.track(player)
@@ -68,6 +94,12 @@ func physics_update(delta: float) -> void:
 
 	var dist := body.global_position.distance_to(last_known_position)
 
+	if can_see_player and swoop_trigger > 0.0 and dist <= swoop_trigger and _swoop_ready_in <= 0.0:
+		_swoop_time = swoop_duration
+		_swoop_dir = (player.global_position - body.global_position).normalized()
+		velocity_comp.speed_multiplier = swoop_speed
+		return
+
 	# Si no lo ve, siempre se mueve hasta last_known_position ignorando el rango de disparo
 	if not can_see_player or dist > max_range:
 		recalc_timer -= delta
@@ -79,6 +111,26 @@ func physics_update(delta: float) -> void:
 		velocity_comp.set_direction(body.global_position - last_known_position)
 	else:
 		velocity_comp.stop()
+
+
+func _update_swoop(delta: float) -> void:
+	if _swoop_time > 0.0:
+		velocity_comp.set_direction(_swoop_dir)
+		_swoop_time -= delta
+		if _swoop_time <= 0.0:
+			# Remonta: se aleja hacia arriba y en el mismo sentido en que venía
+			_swoop_time = -swoop_duration
+			_swoop_dir = Vector2(signf(_swoop_dir.x) * 0.6, -1.0).normalized()
+			velocity_comp.speed_multiplier = swoop_speed * 0.6
+	else:
+		velocity_comp.set_direction(_swoop_dir)
+		_swoop_time += delta
+		if _swoop_time >= 0.0:
+			_swoop_time = 0.0
+			_swoop_ready_in = swoop_cooldown
+			velocity_comp.speed_multiplier = 1.0
+			current_path.clear()
+			recalc_timer = 0.0
 
 func _follow_path(body: CharacterBody2D) -> void:
 	if current_path.is_empty():

@@ -23,8 +23,10 @@ var recalc_timer: float = 0.0
 
 var _lost_time: float = 0.0
 var _hover_time: float = 0.0
+var _strafe_time: float = 0.0
 
 func enter(msg: Dictionary = {}) -> void:
+	_strafe_time = randf() * TAU
 	player = get_tree().get_first_node_in_group("player")
 	if vision_node == null and velocity_comp and velocity_comp.body:
 		vision_node = velocity_comp.body.get_node_or_null("VisionNode") as VisionNode
@@ -91,7 +93,9 @@ func physics_update(delta: float) -> void:
 	elif dist < min_range:
 		velocity_comp.set_direction(body.global_position - last_known_position)
 	else:
-		velocity_comp.stop()
+		# A distancia de tiro no se queda clavado: se mece de lado a lado mientras dispara
+		_strafe_time += delta
+		velocity_comp.set_direction(Vector2(sin(_strafe_time * 1.7), 0.35 * cos(_strafe_time * 2.3)))
 
 func _follow_path(body: CharacterBody2D) -> void:
 	if current_path.is_empty():

@@ -2,17 +2,27 @@ class_name LaserAttackComponent
 extends MeleeAttackComponent
 ## Ataque de rayo: carga (el enemigo se queda quieto), dispara y solo entonces
 ## activa el hitbox. Usa un ArcbitBeam2D como visual.
+##
+## El rayo se detiene en la primera pared: ni se dibuja, ni ilumina, ni hace
+## daño más allá. Las plataformas atravesables no lo cortan.
 
 ## Propiedades con las que distintas versiones del rayo exponen su tiempo de carga.
 const _CHARGE_PROPERTIES: Array[StringName] = [&"charge_duration", &"charge_time", &"warmup_time"]
 
 @export var laser: Node2D
 @export var horizontal_only: bool = true
+## Capas de física que cortan el rayo (paredes y compuertas).
+@export_flags_2d_physics var wall_mask: int = 1
+
+## Longitud mínima del rayo, aunque dispare pegado a una pared.
+const MIN_REACH := 4.0
 
 var _charge_property: StringName = &""
 var _base_charge_time: float = -1.0
 ## Luces y partículas vivas mientras el rayo está disparado.
 var _beam_fx: Array[Node2D] = []
+## Longitud real del disparo en curso: attack_range, o menos si hay una pared.
+var _reach: float = 0.0
 
 
 func _ready() -> void:
@@ -56,7 +66,8 @@ func try_attack(direction: Vector2) -> void:
 	if _base_charge_time > 0.0:
 		laser.set(_charge_property, _base_charge_time / _speed_scale())
 
-	laser.length = attack_range
+	_reach = _measure_reach(aim_dir)
+	laser.length = _reach
 	_fit_hitbox()
 	laser.fire()
 	_spawn_charge_fx()
@@ -97,7 +108,7 @@ func try_attack(direction: Vector2) -> void:
 func _spawn_attack_fx(direction: Vector2) -> void:
 	var color := _fx_color()
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, global_position, direction, color)
-	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, global_position + direction * attack_range, direction, color)
+	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, laser.global_position + direction * _reach, direction, color)
 
 
 ## Energía concentrándose en la boca del arma mientras carga.
@@ -114,22 +125,26 @@ func _start_beam_fx() -> void:
 	_stop_beam_fx()
 	var color := _fx_color()
 
-	# Posiciones locales sobre +X: el componente ya está girado o volteado hacia el objetivo.
+	# Posiciones locales sobre +X desde el arranque del rayo: el componente ya está
+	# girado o volteado hacia el objetivo.
+	var origin := laser.position
 	# Una única luz alargada que cubre el rayo entero.
-	var light := GlowLight.create_beam(color, attack_range + 30.0, 76.0, 1.2)
+	# Cortado por una pared, el resplandor no sobresale por el otro lado.
+	var glow_length := _reach + (30.0 if _reach >= attack_range else 6.0)
+	var light := GlowLight.create_beam(color, glow_length, 76.0, 1.2)
 	light.flicker = 0.25
-	light.position = Vector2(attack_range * 0.5, 0.0)
+	light.position = origin + Vector2(_reach * 0.5, 0.0)
 	_beam_fx.append(light)
 
 	var shimmer := ParticleFX.emitter(ParticleFX.Kind.BEAM, color)
 	shimmer.amount = 28
-	shimmer.emission_rect_extents = Vector2(attack_range * 0.5, 2.0)
-	shimmer.position = Vector2(attack_range * 0.5, 0.0)
+	shimmer.emission_rect_extents = Vector2(_reach * 0.5, 2.0)
+	shimmer.position = origin + Vector2(_reach * 0.5, 0.0)
 	_beam_fx.append(shimmer)
 
 	var sparks := ParticleFX.emitter(ParticleFX.Kind.SPARKS, color)
 	sparks.amount = 14
-	sparks.position = Vector2(attack_range, 0.0)
+	sparks.position = origin + Vector2(_reach, 0.0)
 	_beam_fx.append(sparks)
 
 	for node in _beam_fx:
@@ -147,13 +162,48 @@ func _stop_beam_fx() -> void:
 	_beam_fx.clear()
 
 
-## Ajusta el hitbox al alcance actual del rayo (cambia al poseer al robot).
+## Distancia que recorre el rayo en [param direction] antes de chocar con una
+## pared, hasta un máximo de attack_range.
+func _measure_reach(direction: Vector2) -> float:
+	# Se mide desde donde arranca el dibujo del rayo, no desde el componente
+	var muzzle := laser.global_position
+	# El rayo físico sale del centro del robot: si la boca del arma ya está
+	# metida en la pared, uno lanzado desde ella no la detectaría
+	var start := muzzle
+	var shooter := get_parent() as Node2D
+	if shooter:
+		start -= direction * maxf((muzzle - shooter.global_position).dot(direction), 0.0)
+	var end := muzzle + direction * attack_range
+	var space := get_world_2d().direct_space_state
+	var ignored: Array[RID] = []
+	for i in 8:
+		var query := PhysicsRayQueryParameters2D.create(start, end, wall_mask)
+		query.exclude = ignored
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		if hit["collider"] is CharacterBody2D:
+			# Los personajes no cortan el rayo: los atraviesa y los daña
+			ignored.append(hit["rid"])
+			continue
+		if OneWayPlatforms.is_one_way_at(hit["collider"] as TileMapLayer, hit["position"], hit["normal"]):
+			# Sigue desde el otro lado de la plataforma
+			start = hit["position"] + direction * 12.0
+			if (end - start).dot(direction) <= 0.0:
+				break
+			continue
+		return clampf((hit["position"] - muzzle).dot(direction), MIN_REACH, attack_range)
+	return attack_range
+
+
+## Ajusta el hitbox a la longitud del disparo (cambia al poseer al robot o si hay una pared).
 func _fit_hitbox() -> void:
 	var rect := hitbox_shape.shape as RectangleShape2D
-	if rect == null or is_equal_approx(rect.size.x, attack_range):
+	if rect == null:
 		return
-	# Copia propia: la forma es un recurso compartido entre todas las instancias
-	rect = rect.duplicate()
-	rect.size.x = attack_range
-	hitbox_shape.shape = rect
-	hitbox_shape.position.x = attack_range * 0.5
+	if not is_equal_approx(rect.size.x, _reach):
+		# Copia propia: la forma es un recurso compartido entre todas las instancias
+		rect = rect.duplicate()
+		rect.size.x = _reach
+		hitbox_shape.shape = rect
+	hitbox_shape.position.x = _reach * 0.5

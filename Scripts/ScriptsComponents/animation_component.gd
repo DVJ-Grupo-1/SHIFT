@@ -8,6 +8,9 @@ extends Node
 @export var look_at_player: bool = false
 
 var is_locked: bool = false
+## Fuerza hacia dónde mira el sprite (-1 izquierda, 1 derecha, 0 = según se mueva).
+## Lo usan los enemigos que retroceden o se mueven de lado sin dejar de encarar al jugador.
+var facing_lock: float = 0.0
 var is_attack_locked: bool = false
 var _one_shot_token: int = 0
 
@@ -28,7 +31,9 @@ func _process(_delta: float) -> void:
 	var body := velocity_comp.body
 	var vel := body.velocity
 
-	if absf(vel.x) > 5.0:
+	if facing_lock != 0.0:
+		sprite.flip_h = facing_lock < 0.0
+	elif absf(vel.x) > 5.0:
 		sprite.flip_h = vel.x < 0.0
 
 	if velocity_comp.use_gravity and not body.is_on_floor():

@@ -22,7 +22,7 @@ extends State
 ## Distancia que se aleja de su puesto a cada lado. 0 = se queda quieto en el puesto.
 @export var patrol_distance: float = 60.0
 ## Velocidad de patrulla respecto a la de persecución.
-@export_range(0.1, 1.0) var patrol_speed: float = 0.5
+@export_range(0.1, 1.0) var patrol_speed: float = 0.45
 ## Segundos que se detiene en cada extremo antes de dar la vuelta.
 @export var patrol_pause: float = 1.0
 

@@ -15,6 +15,7 @@ const DONE_COLOR := Color(0.35, 1.0, 0.6)
 
 @export var mode: Mode = Mode.TOUCH
 ## Papel que debe tener el huésped en modo ROLE (el `role` de su PossessedState: "ASALTO", "INFILTRADOR"...).
+## Vacío = vale cualquier cuerpo que controle el jugador (pero no el jugador a pie).
 @export var required_role: String = ""
 ## Compuertas que abre.
 @export var doors: Array[NodePath] = []
@@ -38,7 +39,7 @@ func _ready() -> void:
 	add_child(shape)
 
 	area_entered.connect(_on_area_entered)
-	if mode == Mode.ROLE and not required_role.is_empty():
+	if mode == Mode.ROLE:
 		_build_role_label()
 	add_child(GlowLight.create(IDLE_COLOR, 26.0, 0.6))
 
@@ -81,7 +82,9 @@ func _accepts(body: Node) -> bool:
 	var state := _possessed_state(body)
 	if mode == Mode.TOUCH:
 		return state != null or (body.is_in_group("player") and (body as Node2D).visible)
-	return state != null and String(state.get("role")) == required_role
+	if state == null:
+		return false
+	return required_role.is_empty() or String(state.get("role")) == required_role
 
 
 ## El estado de poseído del cuerpo si ahora mismo lo controla el jugador, o null.
@@ -103,7 +106,7 @@ func _on_area_entered(area: Area2D) -> void:
 
 func _build_role_label() -> void:
 	_label = Label.new()
-	_label.text = required_role
+	_label.text = required_role if not required_role.is_empty() else "CUERPO"
 	_label.add_theme_font_size_override("font_size", 16)
 	_label.add_theme_color_override("font_color", IDLE_COLOR)
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
