@@ -59,7 +59,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			body.velocity.y = lerpf(body.velocity.y, 0.0, clampf(3.0 * delta, 0.0, 1.0))
 		Conveyor.push(body, conveyor_speed)
-		body.move_and_slide()
+		StepClimb.move(body)
 		return
 
 	if use_gravity:
@@ -75,4 +75,4 @@ func _physics_process(delta: float) -> void:
 
 	# Las cintas transportadoras empujan también a los robots que las pisan
 	Conveyor.push(body, conveyor_speed)
-	body.move_and_slide()
+	StepClimb.move(body)

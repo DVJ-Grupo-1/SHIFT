@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		var t := clampf(weight * delta, 0.0, 1.0)
 		body.velocity = body.velocity.lerp(desired_direction * max_speed * combat_multiplier, t)
 	Conveyor.push(body, conveyor_speed)
-	body.move_and_slide()
+	StepClimb.move(body)
 
 	# Polvo al aterrizar
 	var on_floor := body.is_on_floor()
