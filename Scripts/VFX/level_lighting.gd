@@ -69,6 +69,10 @@ func _build_tile_occluders(root: Node) -> void:
 	var done: Array[TileSet] = []
 	for layer in root.find_children("*", "TileMapLayer", true, false):
 		var tile_set := (layer as TileMapLayer).tile_set
+		# Los oclusores van en el TileSet, que comparten suelo y fondo: una capa
+		# sin colisión (decorado) no debe tapar la luz aunque use tiles macizos
+		if not (layer as TileMapLayer).collision_enabled:
+			(layer as TileMapLayer).occlusion_enabled = false
 		if tile_set == null or tile_set in done:
 			continue
 		done.append(tile_set)

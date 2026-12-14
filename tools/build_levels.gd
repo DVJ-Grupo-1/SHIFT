@@ -182,9 +182,11 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 		has_sky = has_sky or zone[1] == "exterior"
 	if has_sky:
 		_add_sky(level_root)
+	_add_dark_walls(level_root)
 	var background := _add_layer(level_root, "Fondo", tile_set, -3)
 	# El fondo es solo decorado: así puede usar tiles que en el TileSet tienen colisión
 	background.collision_enabled = false
+	background.occlusion_enabled = false
 	var ground := _add_layer(level_root, "Suelo", tile_set, -2)
 	_paint(background, ground)
 	_add_conveyors(level_root, tile_set)
@@ -354,6 +356,26 @@ func _silhouette_tile(x: int, y: int) -> Vector2i:
 		var row := 2 if y == top else 3 + ((y - top - 1) % 3)
 		return Vector2i(6 + (inside - 3), row)
 	return Vector2i(-1, -1)
+
+
+## Pared de fondo de las zonas "tech": su decorado es negro con columnas
+## sueltas, y sin nada detrás las luces solo se veían recortadas sobre las
+## columnas (un rectángulo). Un paño casi negro les da dónde dibujarse.
+func _add_dark_walls(level_root: Node) -> void:
+	var start := 0
+	for zone: Array in _zones:
+		var end: int = mini(zone[0], _width - 1)
+		if zone[1] == "tech" and end >= start:
+			var wall := Polygon2D.new()
+			wall.name = "ParedTech"
+			wall.color = Color(0.1, 0.11, 0.2)
+			wall.z_index = -4
+			var left := float(start * TILE)
+			var right := float((end + 1) * TILE)
+			wall.polygon = PackedVector2Array([Vector2(left, 0), Vector2(right, 0), Vector2(right, _height * TILE), Vector2(left, _height * TILE)])
+			level_root.add_child(wall)
+			wall.owner = level_root
+		start = end + 1
 
 
 ## Cielo: la baldosa de fondo lejano repetida por todo el nivel (y un margen).
