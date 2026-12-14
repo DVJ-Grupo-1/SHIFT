@@ -35,6 +35,7 @@ func _ready() -> void:
 	OneWayPlatforms.widen_margins(self)
 	# Algún tile de cinta transportadora no trae colisión: se tapan los huecos
 	Conveyor.fill_gaps(self)
+	Conveyor.animate(self)
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
 	TileHazards.ensure.call_deferred(self)
 	# Interfaz de partida (vida, objetivo, pausa...)
