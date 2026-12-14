@@ -14,6 +14,8 @@ const FRAMES_ORIGIN := Vector2(0, 96)
 const HEAD_BOTTOM: Array[float] = [31.0, 53.0, 63.0, 63.0, 63.0, 53.0, 43.0, 33.0]
 const HEAD_HEIGHT := 24.0
 const HALF_WIDTH := 13.0
+## Medio ancho del brazo, más fino que la cabeza (en el dibujo mide 18 px).
+const ARM_HALF_WIDTH := 8.0
 const COLOR := Color(1.0, 0.5, 0.2)
 
 enum Phase { REST, WARN, SLAM, DOWN, RISE }
@@ -40,6 +42,8 @@ var _sparks: CPUParticles2D
 var _solid: StaticBody2D
 var _shape: RectangleShape2D
 var _collider: CollisionShape2D
+var _arm_shape: RectangleShape2D
+var _arm_collider: CollisionShape2D
 ## Cuerpos ya golpeados en esta caída.
 var _hit: Dictionary = {}
 
@@ -65,6 +69,10 @@ func _ready() -> void:
 	_collider = CollisionShape2D.new()
 	_collider.shape = _shape
 	_solid.add_child(_collider)
+	_arm_shape = RectangleShape2D.new()
+	_arm_collider = CollisionShape2D.new()
+	_arm_collider.shape = _arm_shape
+	_solid.add_child(_arm_collider)
 	add_child(_solid)
 	_set_frame(0)
 	_timer = rest_time + start_delay
@@ -115,10 +123,14 @@ func _enter(next: Phase, time: float) -> void:
 func _set_frame(frame: int) -> void:
 	_frame = frame
 	_atlas.region = Rect2(FRAMES_ORIGIN + Vector2(frame * FRAME_SIZE.x, 0.0), FRAME_SIZE)
-	# El macizo va del techo a la base de la cabeza
+	# El macizo son dos piezas: la cabeza, ancha, y encima el brazo, más fino
 	if _shape:
-		_shape.size = Vector2(HALF_WIDTH * 2.0, HEAD_BOTTOM[frame])
-		_collider.position = Vector2(0.0, HEAD_BOTTOM[frame] * 0.5)
+		var head_top := maxf(HEAD_BOTTOM[frame] - HEAD_HEIGHT, 0.0)
+		_shape.size = Vector2(HALF_WIDTH * 2.0, HEAD_BOTTOM[frame] - head_top)
+		_collider.position = Vector2(0.0, (HEAD_BOTTOM[frame] + head_top) * 0.5)
+		_arm_collider.disabled = head_top < 1.0
+		_arm_shape.size = Vector2(ARM_HALF_WIDTH * 2.0, maxf(head_top, 1.0))
+		_arm_collider.position = Vector2(0.0, head_top * 0.5)
 
 
 func _land() -> void:

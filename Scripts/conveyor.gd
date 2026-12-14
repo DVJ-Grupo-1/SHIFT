@@ -34,3 +34,27 @@ static func push(body: CharacterBody2D, speed: float = DEFAULT_SPEED) -> void:
 	var direction := direction_under(body)
 	if direction != 0.0:
 		body.velocity.x += direction * speed
+
+
+## Tapa los huecos de las cintas de la escena de [param context]: algún tile de
+## cinta no trae colisión en el TileSet y quien lo pisaba se hundía por él. Se
+## hace al vuelo al cargar el nivel, sin tocar el TileSet guardado.
+static func fill_gaps(context: Node) -> void:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return
+	var scene := context.get_tree().current_scene
+	if scene == null:
+		scene = context.get_parent()
+	for node in scene.find_children("*", "TileMapLayer", true, false):
+		var layer := node as TileMapLayer
+		if layer.tile_set == null or layer.tile_set.get_physics_layers_count() == 0:
+			continue
+		if not (layer.name == RIGHT or layer.name == LEFT or layer.is_in_group(RIGHT) or layer.is_in_group(LEFT)):
+			continue
+		var half := Vector2(layer.tile_set.tile_size) * 0.5
+		var square := PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)])
+		for cell in layer.get_used_cells():
+			var data := layer.get_cell_tile_data(cell)
+			if data and data.get_collision_polygons_count(0) == 0:
+				data.add_collision_polygon(0)
+				data.set_collision_polygon_points(0, 0, square)
