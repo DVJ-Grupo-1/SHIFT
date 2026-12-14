@@ -71,6 +71,13 @@ func physics_update(delta: float) -> void:
 	if not velocity_comp:
 		return
 
+	# Habilidad especial del cuerpo (si la tiene), hacia el cursor
+	if InputMap.has_action("habilidad") and Input.is_action_just_pressed("habilidad") and velocity_comp.body:
+		var ability := HostAbility.of(velocity_comp.body)
+		var body := velocity_comp.body
+		if ability and ability.use(body.get_global_mouse_position() - body.global_position):
+			_expose()
+
 	if attack_comp and attack_comp.should_lock_movement():
 		velocity_comp.stop()
 		return

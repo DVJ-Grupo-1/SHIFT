@@ -2,12 +2,17 @@ class_name TileHazards
 extends Node
 ## Trampas hechas con tiles: pinchos y rayos láser verticales del tileset
 ## industrial. Reconoce esos tiles en cualquier TileMapLayer del nivel (da igual
-## en qué capa los hayan pintado) y daña a quien los toque.
+## en qué capa los hayan pintado) y daña a quien los toque, enemigos incluidos.
+##
+## También sabe decir si hay una trampa delante de un personaje
+## ([method danger_ahead]): la IA lo usa para no meterse en ellas al patrullar.
 ##
 ## Hay uno por escena y se crea solo cuando aparece el jugador
 ## ([method ensure]); no hace falta añadirlo a mano a cada nivel.
 
 const GROUP := &"tile_hazards"
+## Grupo de las barreras láser hechas con escena (Scenes/laser_barrier.tscn).
+const BARRIER_GROUP := &"laser_barriers"
 
 ## Textura del atlas cuyos tiles se consideran trampas.
 const HAZARD_TEXTURE := "tileset.png"
@@ -26,7 +31,7 @@ const LASER_AREA := Rect2(-2.0, -5.0, 4.0, 10.0)
 ## Impulso con el que la trampa aparta a quien la toca.
 @export var knockback: float = 240.0
 ## Si es false solo dañan al bando del jugador (a pie o dentro de un huésped).
-@export var hurts_enemies: bool = false
+@export var hurts_enemies: bool = true
 
 const LASER_COLOR := Color(1.0, 0.3, 0.25)
 
@@ -49,6 +54,25 @@ static func ensure(context: Node) -> void:
 	hazards.name = "TileHazards"
 	var host: Node = tree.current_scene if tree.current_scene else tree.root
 	host.add_child(hazards)
+
+
+## ¿Hay una trampa (pinchos o láser, esté encendido o no) justo delante de
+## [param body] si avanza hacia [param direction_x]? Para los que andan se mira
+## también por debajo, por si lo que tienen delante es un foso con pinchos.
+static func danger_ahead(body: CharacterBody2D, direction_x: float, walks: bool = true) -> bool:
+	if direction_x == 0.0 or not is_instance_valid(body) or not body.is_inside_tree():
+		return false
+	var area := body_rect(body)
+	area.position.x += signf(direction_x) * (area.size.x * 0.5 + 8.0)
+	area = area.grow_individual(0.0, 2.0, 0.0, 48.0 if walks else 4.0)
+	var tree := body.get_tree()
+	var hazards := tree.get_first_node_in_group(GROUP) as TileHazards
+	if hazards and hazards._has_hazard_in(area):
+		return true
+	for barrier in tree.get_nodes_in_group(BARRIER_GROUP):
+		if barrier.has_method("danger_rect") and area.intersects(barrier.danger_rect()):
+			return true
+	return false
 
 
 func _ready() -> void:
@@ -158,10 +182,10 @@ func _is_vulnerable(node: Node) -> bool:
 ## Busca una trampa que toque a [param body]. Devuelve {kind, position} o {}.
 func _find_hazard(body: CharacterBody2D) -> Dictionary:
 	# 2 px de holgura: los pinchos tienen colisión y el cuerpo se queda apoyado encima sin solaparse
-	var body_rect := _body_rect(body).grow(2.0)
+	var body_area := body_rect(body).grow(2.0)
 	for layer in _layers:
-		var from := layer.local_to_map(layer.to_local(body_rect.position))
-		var to := layer.local_to_map(layer.to_local(body_rect.end))
+		var from := layer.local_to_map(layer.to_local(body_area.position))
+		var to := layer.local_to_map(layer.to_local(body_area.end))
 		for x in range(from.x, to.x + 1):
 			for y in range(from.y, to.y + 1):
 				var cell := Vector2i(x, y)
@@ -170,12 +194,25 @@ func _find_hazard(body: CharacterBody2D) -> Dictionary:
 					continue
 				var center := layer.to_global(layer.map_to_local(cell))
 				var area: Rect2 = SPIKES_AREA if kind == Kind.SPIKES else LASER_AREA
-				if body_rect.intersects(Rect2(center + area.position, area.size)):
+				if body_area.intersects(Rect2(center + area.position, area.size)):
 					return {"kind": kind, "position": center}
 	return {}
 
 
-func _body_rect(body: CharacterBody2D) -> Rect2:
+## ¿Hay algún tile de trampa dentro de [param area]? Cuenta la celda entera y
+## los láseres aunque estén apagados: es para esquivarlos, no para dañar.
+func _has_hazard_in(area: Rect2) -> bool:
+	for layer in _layers:
+		var from := layer.local_to_map(layer.to_local(area.position))
+		var to := layer.local_to_map(layer.to_local(area.end))
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				if _static_kind(layer, Vector2i(x, y)) != Kind.NONE:
+					return true
+	return false
+
+
+static func body_rect(body: CharacterBody2D) -> Rect2:
 	for child in body.get_children():
 		var collision := child as CollisionShape2D
 		if collision and collision.shape is RectangleShape2D:

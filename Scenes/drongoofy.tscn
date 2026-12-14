@@ -18,6 +18,7 @@
 [ext_resource type="Script" uid="uid://c24b425vfaq5o" path="res://Scripts/ScriptsComponents/flying_animation_component.gd" id="16_su25c"]
 [ext_resource type="Script" uid="uid://b1eofs3gfdfry" path="res://Scripts/ScriptPersonajes/electrical_area.gd" id="17_5tfyb"]
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://Scenes/vision_node.tscn" id="18_qlld1"]
+[ext_resource type="Script" uid="uid://dwg7tucn3u2bg" path="res://Scripts/ScriptsComponents/dash_ability.gd" id="19_of0is"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1a7ug"]
 atlas = ExtResource("1_su25c")
@@ -291,3 +292,6 @@ vision_angle = 360.0
 robot_body = NodePath("..")
 detection_time = 0.4
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
+
+[node name="DashAbility" type="Node" parent="." unique_id=276200761]
+script = ExtResource("19_of0is")

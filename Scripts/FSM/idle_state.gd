@@ -162,13 +162,16 @@ func _patrol(delta: float) -> void:
 		velocity_component.set_direction(Vector2(_patrol_dir, lift * 0.6))
 
 
-## Da la vuelta al llegar al extremo de su zona, ante una pared o al borde de un hueco.
+## Da la vuelta al llegar al extremo de su zona, ante una pared, al borde de un
+## hueco o si lo siguiente que pisaría es una trampa (pinchos o láser).
 func _should_turn(body: CharacterBody2D) -> bool:
 	if (body.global_position.x - _home.x) * _patrol_dir >= patrol_distance:
 		return true
 	if body.is_on_wall() and body.get_wall_normal().x * _patrol_dir < 0.0:
 		return true
 	if velocity_component.use_gravity and body.is_on_floor() and not _has_floor_ahead(body):
+		return true
+	if TileHazards.danger_ahead(body, _patrol_dir, velocity_component.use_gravity):
 		return true
 	return false
 
@@ -200,6 +203,12 @@ func _return_home(delta: float, body: CharacterBody2D) -> void:
 
 	if velocity_component.use_gravity:
 		var dir_x := signf(_home.x - body.global_position.x)
+		# Si entre él y su puesto hay una trampa, no la cruza: se queda a patrullar aquí
+		if body.is_on_floor() and TileHazards.danger_ahead(body, dir_x):
+			_home = body.global_position
+			_returning = false
+			velocity_component.stop()
+			return
 		velocity_component.set_direction(Vector2(dir_x, 0.0))
 		var jump_sensor := _find_jump_sensor(body)
 		if jump_sensor:

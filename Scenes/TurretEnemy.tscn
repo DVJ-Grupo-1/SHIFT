@@ -19,6 +19,7 @@ size = Vector2(42, 37)
 size = Vector2(42, 37)
 
 [node name="TurretEnemy" type="CharacterBody2D" unique_id=1996198322 groups=["TurretEnemy"]]
+collision_layer = 4
 
 [node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_34gg1")

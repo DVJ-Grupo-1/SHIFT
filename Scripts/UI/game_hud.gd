@@ -22,6 +22,11 @@ var _disguise: Label
 var _link_title: Label
 var _link_bar: ProgressBar
 var _dash_icon: AbilityIcon
+var _host_ability_box: Control
+var _host_ability_icon: AbilityIcon
+var _host_ability_label: Label
+## Huésped del que se sacó la silueta del icono de habilidad.
+var _host_icon_id: int = 0
 var _alert: Label
 var _objective: Label
 var _aim_bar: ProgressBar
@@ -68,6 +73,7 @@ func _process(delta: float) -> void:
 	_update_objective()
 	_update_aim()
 	_update_dash_icon()
+	_update_host_ability()
 
 
 # --- Datos del juego -----------------------------------------------------------
@@ -190,11 +196,34 @@ func _update_dash_icon() -> void:
 		_dash_icon.set_state(AbilityIcon.Mode.COOLDOWN, _possession.dash_ready_ratio())
 
 
+## Habilidad especial del cuerpo que llevas (tecla Q): solo se ve si ese cuerpo tiene una.
+func _update_host_ability() -> void:
+	var host: Node = _possession.current_host if _possession else null
+	var ability := HostAbility.of(host)
+	_host_ability_box.visible = ability != null
+	if ability == null:
+		return
+	if host.get_instance_id() != _host_icon_id:
+		_host_icon_id = host.get_instance_id()
+		_host_ability_icon.set_source(_frame_of(host))
+		_host_ability_label.text = "Q · %s" % ability.ability_name
+	if ability.is_active():
+		_host_ability_icon.set_state(AbilityIcon.Mode.ACTIVE, 1.0)
+	elif ability.can_use():
+		_host_ability_icon.set_state(AbilityIcon.Mode.READY, 1.0)
+	else:
+		_host_ability_icon.set_state(AbilityIcon.Mode.COOLDOWN, ability.ready_ratio())
+
+
 ## Un fotograma del sprite del jugador, para sacar de él la silueta del icono.
 func _player_frame() -> Texture2D:
-	if not is_instance_valid(_player):
+	return _frame_of(_player)
+
+
+func _frame_of(character: Node) -> Texture2D:
+	if not is_instance_valid(character):
 		return null
-	for child in _player.get_children():
+	for child in character.get_children():
 		var sprite := child as AnimatedSprite2D
 		if sprite and sprite.sprite_frames and sprite.sprite_frames.has_animation(sprite.animation):
 			return sprite.sprite_frames.get_frame_texture(sprite.animation, 0)
@@ -261,13 +290,28 @@ func _build() -> void:
 	for item: Control in [_disguise, _link_title, _link_bar]:
 		item.visible = false
 
-	# Abajo a la izquierda: el salto de posesión y su recarga
+	# Abajo a la izquierda: el salto de posesión y, al lado, la habilidad del cuerpo que lleves
+	var abilities := HBoxContainer.new()
+	abilities.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	abilities.size_flags_vertical = Control.SIZE_SHRINK_END
+	abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	abilities.add_theme_constant_override("separation", 14)
+	margin.add_child(abilities)
 	var ability := VBoxContainer.new()
-	ability.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	ability.size_flags_vertical = Control.SIZE_SHRINK_END
 	ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ability.add_theme_constant_override("separation", 2)
-	margin.add_child(ability)
+	abilities.add_child(ability)
+
+	_host_ability_box = VBoxContainer.new()
+	_host_ability_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_host_ability_box.add_theme_constant_override("separation", 2)
+	_host_ability_box.visible = false
+	abilities.add_child(_host_ability_box)
+	_host_ability_icon = AbilityIcon.new()
+	_host_ability_icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_host_ability_box.add_child(_host_ability_icon)
+	_host_ability_label = UITheme.label("Q", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
+	_host_ability_box.add_child(_host_ability_label)
 	_dash_icon = AbilityIcon.new()
 	ability.add_child(_dash_icon)
 	var key := UITheme.label("SHIFT", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)

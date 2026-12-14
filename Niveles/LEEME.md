@@ -39,7 +39,19 @@ No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan
 | Velocidad de persecución de cada enemigo | `max_speed` de su `VelocityComponent` |
 | Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
 | Picado del dron eléctrico | grupo *Swoop* de su `FollowState` |
+| Habilidad especial con Q (embestida del dron) | nodo `DashAbility` de `Scenes/drongoofy.tscn`: `speed`, `duration`, `cooldown` |
 | Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
+
+## Dar una habilidad especial a un enemigo
+Añade a su escena un nodo hijo con un script que herede de `HostAbility`
+(`Scripts/ScriptsComponents/host_ability.gd`) y sobrescriba `_activate(direction)`; sirve de
+ejemplo `dash_ability.gd`. Al poseer a ese enemigo, el HUD muestra su icono junto al del salto
+y se usa con Q hacia el cursor. Los enemigos sin ese nodo no muestran nada.
+
+## Trampas
+Pinchos y láseres dañan a todos, enemigos incluidos (`hurts_enemies` en `Scripts/tile_hazards.gd`).
+Los enemigos las esquivan al patrullar, al buscar y al moverse de lado, pero no cuando te
+persiguen: se les puede llevar hasta ellas.
 
 ## Piezas para zonas interconectadas
 Scripts en `Scripts/level/`. Se añaden como nodos sueltos con su script; no necesitan escena propia.

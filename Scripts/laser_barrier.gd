@@ -11,6 +11,7 @@ var _shimmer: CPUParticles2D
 
 
 func _ready() -> void:
+	add_to_group(TileHazards.BARRIER_GROUP)
 	# Chisporroteo a lo largo del rayo, del tamaño de su hitbox
 	_shimmer = ParticleFX.emitter(ParticleFX.Kind.BEAM, Color(1.0, 0.3, 0.25))
 	var rect := _hitbox_shape.shape as RectangleShape2D
@@ -42,6 +43,13 @@ func _process(_delta: float) -> void:
 		# Chasquido al encenderse
 		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, Color(1.0, 0.3, 0.25))
 		GlowLight.flash(self, global_position, Color(1.0, 0.4, 0.3), 90.0, 0.2)
+
+
+## Zona que ocupa el rayo (encendido o no), para que la IA lo esquive.
+func danger_rect() -> Rect2:
+	var rect := _hitbox_shape.shape as RectangleShape2D
+	var size := rect.size if rect else Vector2(8.0, 48.0)
+	return Rect2(_hitbox_shape.global_position - size * 0.5, size)
 
 
 func _apply(active: bool) -> void:

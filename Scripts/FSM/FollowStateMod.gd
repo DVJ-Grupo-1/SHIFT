@@ -133,11 +133,14 @@ func _strafe(delta: float, body: CharacterBody2D) -> float:
 	return _strafe_dir
 
 
-## ¿Puede dar un paso hacia ese lado sin chocar con una pared ni caerse de la plataforma?
+## ¿Puede dar un paso hacia ese lado sin chocar con una pared, caerse de la
+## plataforma ni meterse en una trampa?
 func _can_step(body: CharacterBody2D, dir_x: float) -> bool:
 	if dir_x == 0.0:
 		return true
 	if body.is_on_wall() and body.get_wall_normal().x * dir_x < 0.0:
+		return false
+	if TileHazards.danger_ahead(body, dir_x):
 		return false
 	if not body.is_on_floor():
 		return true
@@ -189,8 +192,9 @@ func _search(delta: float, body: CharacterBody2D) -> void:
 		_look_timer = look_interval
 		_search_dir = -_search_dir
 
+	# Al buscar tampoco se mete en una trampa: se queda mirando desde el borde
 	var offset := body.global_position.x - _search_origin_x
-	if offset * _search_dir < search_pace:
+	if offset * _search_dir < search_pace and not TileHazards.danger_ahead(body, _search_dir):
 		velocity_comp.set_direction(Vector2(_search_dir, 0.0))
 	else:
 		velocity_comp.stop()
