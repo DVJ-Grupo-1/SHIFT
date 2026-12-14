@@ -110,3 +110,18 @@ caer y aterrizar salen solos de la velocidad del cuerpo.
 El `AnimatedSprite2D2` con las animaciones originales sigue en `Scenes/Prota.tscn`,
 oculto: el HUD saca de él la silueta del icono. Para volver al sprite basta con
 no crear el enjambre en `prota.gd`.
+
+## Nitidez y tamaño de los píxeles
+Todo el juego se dibuja con filtro nítido (`rendering/textures/canvas_textures/default_texture_filter = Nearest` en los ajustes del proyecto) y con las posiciones ajustadas al píxel de pantalla (`rendering/2d/snap/snap_2d_transforms_to_pixel`).
+
+Para que todos los píxeles del arte midan lo mismo, la escala real (zoom de la cámara × lo que la ventana estira el juego) tiene que ser un número entero. Con el zoom 2,4 de los niveles eso pasa en cualquier ventana múltiplo de 480x270:
+
+| Ventana | Escala |
+|---|---|
+| 960x540 | x2 |
+| 1440x810 (la de arranque) | x3 |
+| 1920x1080 | x4 |
+
+En otros tamaños el juego sigue nítido, pero con píxeles de ancho desigual. La rueda del ratón salta entre escalas enteras (`max_zoom_in` en `Scripts/level_camera.gd` fija el tope).
+
+Al añadir sprites nuevos, déjalos a escala 1 (o entera): a 0,75, como el robot láser, sus píxeles no casan con los del resto.

@@ -12,8 +12,6 @@ extends Camera2D
 @export var look_ahead: float = 24.0
 ## Cuánto se puede acercar con la rueda del ratón, respecto al zoom normal (1 = sin zoom).
 @export var max_zoom_in: float = 3.0
-## Lo que acerca o aleja cada paso de rueda (multiplica el zoom).
-@export var zoom_step: float = 1.15
 ## Rapidez con la que el zoom alcanza el valor pedido.
 @export var zoom_speed: float = 10.0
 
@@ -36,15 +34,30 @@ func _ready() -> void:
 
 
 ## Rueda arriba acerca (primer plano del personaje); rueda abajo vuelve a
-## alejar, nunca más allá de la vista normal del nivel.
+## alejar, nunca más allá de la vista normal del nivel. Cada paso salta a la
+## siguiente escala entera (x3, x4, x5…) para que todos los píxeles del arte
+## midan lo mismo en pantalla.
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed:
 		return
+	var base := _pixel_scale()
+	var wanted := base * _zoom_factor
 	if button.button_index == MOUSE_BUTTON_WHEEL_UP:
-		_zoom_factor = minf(_zoom_factor * zoom_step, max_zoom_in)
+		wanted = floorf(wanted + 0.001) + 1.0
 	elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		_zoom_factor = maxf(_zoom_factor / zoom_step, 1.0)
+		wanted = ceilf(wanted - 0.001) - 1.0
+	else:
+		return
+	# El tope también cae en escala entera
+	var top := maxf(floorf(base * max_zoom_in + 0.001), base)
+	_zoom_factor = clampf(wanted, base, top) / base
+
+
+## Píxeles de pantalla que ocupa cada píxel del arte en la vista normal: el
+## zoom de la cámara por lo que la ventana estira el juego.
+func _pixel_scale() -> float:
+	return _base_zoom.x * get_viewport().get_stretch_transform().get_scale().x
 
 
 func _process(delta: float) -> void:
