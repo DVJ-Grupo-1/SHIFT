@@ -105,6 +105,7 @@ caer y aterrizar salen solos de la velocidad del cuerpo.
 | Cuánta cola deja al correr | `looseness` (0 = rígida) |
 | Cuánto se desparrama quieto en el suelo | `slump` (0 = bola perfecta) |
 | Peso de los bits | `bit_gravity` |
+| Cuánto se agrisa sin el salto de posesión listo | `drained_gray` (0 = sigue azul) |
 | Altura respecto a los pies | `SWARM_OFFSET` en `prota.gd` |
 
 El `AnimatedSprite2D2` con las animaciones originales sigue en `Scenes/Prota.tscn`,

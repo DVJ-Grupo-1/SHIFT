@@ -19,6 +19,8 @@ const MOVING_SPEED := 8.0
 ## Separación que guardan los bits con paredes y suelo, en píxeles.
 const WALL_GAP := 1.0
 const BLINK_TIME := 0.12
+## Rapidez con la que el color se apaga y vuelve (1 / segundos).
+const DRAIN_SPEED := 5.0
 const TRAIL_LIFE := 0.4
 
 ## Radio de la bola en píxeles.
@@ -45,6 +47,9 @@ const TRAIL_LIFE := 0.4
 
 ## Fracción de bits que conserva con la vida a punto de agotarse.
 @export_range(0.0, 1.0) var min_bits: float = 0.2
+## Cuánto color pierden los bits mientras el salto de posesión (inyectar) no
+## está disponible (0 = siguen azules, 1 = gris del todo).
+@export_range(0.0, 1.0) var drained_gray: float = 0.9
 
 ## Cuerpo del que lee velocidad y suelo.
 var body: CharacterBody2D
@@ -63,6 +68,9 @@ var _rank := PackedFloat32Array()
 var _live := PackedByteArray()
 ## Fracción de bits que quedan: la masa de fondo encoge con ella.
 var _mass: float = 1.0
+## Salto de posesión del cuerpo, y cuánto se ha apagado el color (0-1) por no tenerlo listo.
+var _possession: PossessionComponent
+var _drain: float = 0.0
 
 var _pose: Pose = Pose.AUTO
 var _aim: Vector2 = Vector2.RIGHT
@@ -233,6 +241,7 @@ func is_dead() -> bool:
 func _process(delta: float) -> void:
 	delta = minf(delta, MAX_STEP)
 	_time += delta
+	_drain = move_toward(_drain, 0.0 if _can_inject() else 1.0, delta * DRAIN_SPEED)
 	var moved := _frame_motion()
 	_fade_trail(delta)
 	if _pose == Pose.DEAD:
@@ -482,20 +491,38 @@ func _fade_trail(delta: float) -> void:
 			i += 1
 
 
+## ¿Está listo el salto de posesión? Mientras se apunta o se va en pleno
+## salto cuenta como listo: el enfriamiento ya corre, pero se está usando.
+func _can_inject() -> bool:
+	if not is_instance_valid(_possession):
+		_possession = PossessionComponent.of(body)
+		if _possession == null:
+			return true
+	return _possession.can_dash() or _possession.is_aiming or _possession.is_dashing
+
+
+## Color de un bit según lo cargado que esté el salto: sin él, tira a gris.
+func _tinted(color: Color) -> Color:
+	if _drain <= 0.0:
+		return color
+	var gray := color.get_luminance()
+	return color.lerp(Color(gray, gray, gray, color.a), _drain * drained_gray)
+
+
 func _draw() -> void:
 	# Masa oscura de fondo: da cuerpo a la bola sin dejar de verse los bits
 	if _pose == Pose.AUTO:
 		draw_set_transform(Vector2(0.0, (1.0 - _squash.y) * radius), 0.0, _squash)
-		_draw_disc(radius * (0.8 + 0.1 * _settle) * lerpf(0.55, 1.0, _mass), Color(palette[0], 0.6 * lerpf(0.5, 1.0, _mass)), _wall_left / _squash.x, _wall_right / _squash.x)
+		_draw_disc(radius * (0.8 + 0.1 * _settle) * lerpf(0.55, 1.0, _mass), Color(_tinted(palette[0]), 0.6 * lerpf(0.5, 1.0, _mass)), _wall_left / _squash.x, _wall_right / _squash.x)
 		draw_set_transform(Vector2.ZERO)
 	for i in _trail_pos.size():
 		var at := to_local(_trail_pos[i]).floor()
-		draw_rect(Rect2(at, Vector2(2, 2)), Color(palette[3], _trail_life[i] / TRAIL_LIFE * 0.8))
+		draw_rect(Rect2(at, Vector2(2, 2)), Color(_tinted(palette[3]), _trail_life[i] / TRAIL_LIFE * 0.8))
 	for i in _pos.size():
 		if _alpha[i] <= 0.0:
 			continue
 		var size := float(_size[i])
-		var color := palette[_tone[i]]
+		var color := _tinted(palette[_tone[i]])
 		# Destellos: de vez en cuando un bit se enciende
 		if sin(_time * 5.0 + _phase[i] * 9.0) > 0.93:
 			color = spark_color
