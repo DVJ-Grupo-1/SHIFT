@@ -19,6 +19,8 @@ var _target: Node2D
 ## Zoom normal de la cámara (el de la escena) y factor pedido con la rueda.
 var _base_zoom: Vector2 = Vector2.ONE
 var _zoom_factor: float = 1.0
+## Posición de seguimiento sin ajustar; la cámara se coloca en el píxel de pantalla más cercano.
+var _follow: Vector2
 
 
 func _ready() -> void:
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_target = get_tree().get_first_node_in_group("player") as Node2D
 	if _target:
 		global_position = _target.global_position
+	_follow = global_position
 	reset_smoothing()
 	make_current()
 
@@ -78,7 +81,11 @@ func _process(delta: float) -> void:
 		var to_mouse := get_global_mouse_position() - goal
 		# En primer plano la vista apenas se adelanta: el personaje queda centrado
 		goal += to_mouse.limit_length(look_ahead / (_zoom_factor * _zoom_factor))
-	global_position = global_position.lerp(goal, clampf(follow_speed * delta, 0.0, 1.0))
+	_follow = _follow.lerp(goal, clampf(follow_speed * delta, 0.0, 1.0))
+	# La cámara solo se para en píxeles enteros de pantalla: si no, al desplazarse
+	# los tiles caen entre dos píxeles y salen con anchos desiguales
+	var pixels := zoom.x * get_viewport().get_stretch_transform().get_scale().x
+	global_position = (_follow * pixels).round() / pixels
 
 
 func _measure_level() -> Rect2:
