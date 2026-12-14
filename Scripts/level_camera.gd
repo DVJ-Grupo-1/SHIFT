@@ -10,14 +10,24 @@ extends Camera2D
 @export var follow_speed: float = 6.0
 ## Adelanta la vista hacia donde apunta el ratón, en píxeles (0 = desactivado).
 @export var look_ahead: float = 24.0
+## Cuánto se puede acercar con la rueda del ratón, respecto al zoom normal (1 = sin zoom).
+@export var max_zoom_in: float = 3.0
+## Lo que acerca o aleja cada paso de rueda (multiplica el zoom).
+@export var zoom_step: float = 1.15
+## Rapidez con la que el zoom alcanza el valor pedido.
+@export var zoom_speed: float = 10.0
 
 var _target: Node2D
+## Zoom normal de la cámara (el de la escena) y factor pedido con la rueda.
+var _base_zoom: Vector2 = Vector2.ONE
+var _zoom_factor: float = 1.0
 
 
 func _ready() -> void:
 	if level_bounds.size == Vector2.ZERO:
 		level_bounds = _measure_level()
 	_apply_limits()
+	_base_zoom = zoom
 	_target = get_tree().get_first_node_in_group("player") as Node2D
 	if _target:
 		global_position = _target.global_position
@@ -25,7 +35,26 @@ func _ready() -> void:
 	make_current()
 
 
+## Rueda arriba acerca (primer plano del personaje); rueda abajo vuelve a
+## alejar, nunca más allá de la vista normal del nivel.
+func _unhandled_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_zoom_factor = minf(_zoom_factor * zoom_step, max_zoom_in)
+	elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_zoom_factor = maxf(_zoom_factor / zoom_step, 1.0)
+
+
 func _process(delta: float) -> void:
+	var wanted := _base_zoom * _zoom_factor
+	if not zoom.is_equal_approx(wanted):
+		zoom = zoom.lerp(wanted, clampf(zoom_speed * delta, 0.0, 1.0))
+		if zoom.distance_to(wanted) < 0.005:
+			zoom = wanted
+		# De cerca se ve menos nivel: los límites dependen de lo que cabe en pantalla
+		_apply_limits()
 	if not is_instance_valid(_target):
 		_target = get_tree().get_first_node_in_group("player") as Node2D
 		if _target == null:
@@ -34,7 +63,8 @@ func _process(delta: float) -> void:
 	var goal := _target.global_position
 	if look_ahead > 0.0:
 		var to_mouse := get_global_mouse_position() - goal
-		goal += to_mouse.limit_length(look_ahead)
+		# En primer plano la vista apenas se adelanta: el personaje queda centrado
+		goal += to_mouse.limit_length(look_ahead / (_zoom_factor * _zoom_factor))
 	global_position = global_position.lerp(goal, clampf(follow_speed * delta, 0.0, 1.0))
 
 
