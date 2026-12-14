@@ -5,6 +5,8 @@ extends Node
 @export var max_speed: float = 40.0
 @export var acceleration: float = 15.0
 @export var friction: float = 20.0
+## Empuje de las cintas transportadoras sobre este cuerpo.
+@export var conveyor_speed: float = Conveyor.DEFAULT_SPEED
 
 @export_group("Gravity & Jump")
 @export var use_gravity: bool = true # True = Terrestre | False = Volador
@@ -56,6 +58,7 @@ func _physics_process(delta: float) -> void:
 				body.velocity.y += gravity * delta
 		else:
 			body.velocity.y = lerpf(body.velocity.y, 0.0, clampf(3.0 * delta, 0.0, 1.0))
+		Conveyor.push(body, conveyor_speed)
 		body.move_and_slide()
 		return
 
@@ -69,5 +72,7 @@ func _physics_process(delta: float) -> void:
 		# Volador: movimiento libre en 2D
 		var target_velocity := desired_direction * effective_speed
 		body.velocity = body.velocity.lerp(target_velocity, t)
-		
+
+	# Las cintas transportadoras empujan también a los robots que las pisan
+	Conveyor.push(body, conveyor_speed)
 	body.move_and_slide()

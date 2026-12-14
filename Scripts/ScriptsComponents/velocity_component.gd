@@ -77,21 +77,7 @@ func _physics_process(delta: float) -> void:
 		var weight := acceleration if desired_direction != Vector2.ZERO else friction
 		var t := clampf(weight * delta, 0.0, 1.0)
 		body.velocity = body.velocity.lerp(desired_direction * max_speed * combat_multiplier, t)
-	# --- EMPUJE DE CINTAS TRANSPORTADORAS ---
-	if body.is_on_floor():
-		for i in body.get_slide_collision_count():
-			var collision := body.get_slide_collision(i)
-			# Comprueba que la colisión sea por debajo (suelo) y no contra una pared lateral
-			if collision.get_normal().y < -0.7:
-				var collider := collision.get_collider()
-				if collider is TileMapLayer:
-					if collider.name == "CorredoraDerecha":
-						body.velocity.x += conveyor_speed
-						break
-					elif collider.name == "CorredoraIzquierda":
-						body.velocity.x -= conveyor_speed
-						break
-	# ----------------------------------------
+	Conveyor.push(body, conveyor_speed)
 	body.move_and_slide()
 
 	# Polvo al aterrizar
