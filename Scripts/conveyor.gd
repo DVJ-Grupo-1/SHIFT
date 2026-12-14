@@ -37,8 +37,9 @@ static func push(body: CharacterBody2D, speed: float = DEFAULT_SPEED) -> void:
 
 
 ## Tapa los huecos de las cintas de la escena de [param context]: algún tile de
-## cinta no trae colisión en el TileSet y quien lo pisaba se hundía por él. Se
-## hace al vuelo al cargar el nivel, sin tocar el TileSet guardado.
+## cinta no trae colisión en el TileSet y quien lo pisaba se hundía por él (y,
+## al no tener tampoco oclusor, la luz lo pintaba distinto). Se hace al vuelo al
+## cargar el nivel, sin tocar el TileSet guardado.
 static func fill_gaps(context: Node) -> void:
 	if not is_instance_valid(context) or not context.is_inside_tree():
 		return
@@ -55,6 +56,15 @@ static func fill_gaps(context: Node) -> void:
 		var square := PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)])
 		for cell in layer.get_used_cells():
 			var data := layer.get_cell_tile_data(cell)
-			if data and data.get_collision_polygons_count(0) == 0:
+			if data == null:
+				continue
+			if data.get_collision_polygons_count(0) == 0:
 				data.add_collision_polygon(0)
 				data.set_collision_polygon_points(0, 0, square)
+			# La luz saca sus sombras de la colisión del TileSet (LevelLighting):
+			# sin su oclusor, ese tile quedaba iluminado distinto que el resto de la cinta
+			if layer.tile_set.get_occlusion_layers_count() > 0 and data.get_occluder_polygons_count(0) == 0:
+				var occluder := OccluderPolygon2D.new()
+				occluder.polygon = square
+				data.set_occluder_polygons_count(0, 1)
+				data.set_occluder_polygon(0, 0, occluder)

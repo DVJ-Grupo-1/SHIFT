@@ -85,8 +85,8 @@ const SRC_TECH := 1       # Art/tileset1/1_Industrial_Tileset_1B.png (rojo y azu
 const SRC_SILHOUETTE := 4 # Art/tileset1/2_Industrial_Tileset_1B_Background.png (siluetas azules)
 const SRC_FACTORY := 9    # Art/tileset3/spritesheet (1).png (paneles y franjas de aviso)
 const SKY_TEXTURE := "res://Art/tileset1/3_Far_Background_Tile.png"
-const CONVEYOR_LEFT_END := Vector2i(0, 2)
-const CONVEYOR_RIGHT_END := Vector2i(1, 2)
+const CONVEYOR_BELT := Vector2i(0, 2)     # tramo de cinta
+const CONVEYOR_END := Vector2i(1, 2)      # remate derecho (el izquierdo, volteado)
 const STYLES := ["base", "tech", "fabrica", "exterior"]
 
 const SCENES := {
@@ -405,8 +405,14 @@ func _add_conveyors(level_root: Node, tile_set: TileSet) -> void:
 					continue
 				if layer == null:
 					layer = _add_layer(level_root, "CorredoraDerecha" if ch == ">" else "CorredoraIzquierda", tile_set, -2)
-				var is_end := _at(x + 1, y) != ch
-				layer.set_cell(Vector2i(x, y), SRC_FACTORY, CONVEYOR_RIGHT_END if is_end else CONVEYOR_LEFT_END)
+				# El tileset solo trae el remate derecho: el izquierdo es el mismo volteado
+				var cell := Vector2i(x, y)
+				if _at(x + 1, y) != ch:
+					layer.set_cell(cell, SRC_FACTORY, CONVEYOR_END)
+				elif _at(x - 1, y) != ch:
+					layer.set_cell(cell, SRC_FACTORY, CONVEYOR_END, TileSetAtlasSource.TRANSFORM_FLIP_H)
+				else:
+					layer.set_cell(cell, SRC_FACTORY, CONVEYOR_BELT)
 
 
 ## Pistones y puertas automáticas.
