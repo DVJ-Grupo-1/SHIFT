@@ -36,6 +36,16 @@ extends State
 ## Fracción de su velocidad a la que rastrea.
 @export_range(0.1, 1.0) var pursue_speed: float = 0.5
 
+@export_group("Climb")
+## Altura máxima de una plataforma atravesable a la que sube de un salto para
+## seguir al jugador. 0 = no sube.
+@export var climb_height: float = 100.0
+
+## El objetivo tiene que estar al menos esto por encima de sus pies para que intente subir.
+const CLIMB_MIN_HEIGHT := 30.0
+## Tiles que mira a cada lado buscando una plataforma por la que subir.
+const CLIMB_SCAN_STEPS := 10
+
 var player: Node2D
 var last_known_position: Vector2
 
@@ -49,6 +59,12 @@ var _search_origin_x: float = 0.0
 var _trailing: bool = false
 ## Parado un instante mirando atrás durante el rastreo.
 var _glancing: bool = false
+## Saltando para subirse a una plataforma.
+var _climbing: bool = false
+## x bajo la plataforma por la que ha decidido subir (NAN si no va a ninguna).
+var _detour_x: float = NAN
+## Ya ha decidido adónde ir tras perder al jugador.
+var _retargeted: bool = false
 var _strafe_dir: float = 1.0
 var _strafe_timer: float = 0.0
 var _animation: AnimationComponent
@@ -61,6 +77,9 @@ func enter(_msg: Dictionary = {}) -> void:
 	_searching = false
 	_stuck_timer = 0.0
 	_strafe_timer = 0.0
+	_climbing = false
+	_detour_x = NAN
+	_retargeted = false
 	if velocity_comp and velocity_comp.body:
 		for child in velocity_comp.body.get_children():
 			if child is AnimationComponent:
@@ -101,6 +120,7 @@ func physics_update(delta: float) -> void:
 		if _searching:
 			velocity_comp.speed_multiplier = 1.0
 		_searching = false
+		_retargeted = false
 		_stuck_timer = 0.0
 		_chase(delta, body)
 	elif _searching:
@@ -170,7 +190,14 @@ func _face(direction: float) -> void:
 
 ## Lo ha perdido: va al último punto donde lo vio, no a donde esté ahora.
 func _go_to_last_known(delta: float, body: CharacterBody2D) -> void:
+	if not _retargeted:
+		_retargeted = true
+		_aim_for_platform(body)
 	var arrived := absf(body.global_position.x - last_known_position.x) <= arrival_threshold
+	# Debajo del punto, pero el jugador se fue por una plataforma de arriba: sube antes de buscar
+	if arrived and _climb_towards(body, last_known_position):
+		_stuck_timer = 0.0
+		return
 
 	# Bloqueado por una pared o un desnivel que no puede salvar
 	if absf(body.velocity.x) < 5.0:
@@ -182,6 +209,23 @@ func _go_to_last_known(delta: float, body: CharacterBody2D) -> void:
 		_begin_search(body)
 	else:
 		_move_towards(body, last_known_position)
+
+
+## Si el jugador desapareció saltando hacia arriba, lo más probable es que se
+## subiera a una plataforma: el punto al que ir pasa a ser la más cercana en esa
+## dirección, en vez del punto en el aire donde lo vio por última vez.
+func _aim_for_platform(body: CharacterBody2D) -> void:
+	if vision_node == null or jump_sensor == null or climb_height <= 0.0:
+		return
+	var escape := vision_node.escape_direction
+	var feet_y := TileHazards.body_rect(body).end.y
+	# Iba hacia arriba, o lo perdió en el aire sin que estuviera cayendo
+	var airborne := last_known_position.y < feet_y - CLIMB_MIN_HEIGHT
+	if escape.y > 0.3 or (escape.y > -0.3 and not airborne):
+		return
+	var spot := _find_platform(body, last_known_position.x, feet_y, -INF, signf(escape.x))
+	if spot != Vector2.INF:
+		last_known_position = Vector2(spot.x, spot.y - 10.0)
 
 
 func _begin_search(body: CharacterBody2D) -> void:
@@ -266,3 +310,113 @@ func _move_towards(body: CharacterBody2D, target: Vector2) -> void:
 		if body.is_on_floor():
 			if jump_sensor.can_jump_wall() or jump_sensor.can_jump_one_way(target.y):
 				velocity_comp.jump()
+
+	if jump_sensor and _climb_towards(body, target, dir_x):
+		return
+
+
+# --- Subir a por un objetivo que está más alto -------------------------------
+
+## Si el objetivo está por encima, intenta alcanzarlo saltando: a la plataforma
+## atravesable que tenga encima, hacia la más cercana si justo aquí no hay
+## ninguna, o de un salto desde el borde en el que se acaba su suelo.
+## Devuelve true si ha decidido el movimiento de este fotograma.
+func _climb_towards(body: CharacterBody2D, target: Vector2, dir_x: float = 0.0) -> bool:
+	if jump_sensor == null or climb_height <= 0.0:
+		return false
+	if not body.is_on_floor():
+		# Subiendo a una plataforma: sube recto para no salirse de debajo de ella
+		if _climbing and body.velocity.y < 0.0:
+			velocity_comp.stop()
+			return true
+		return false
+	_climbing = false
+
+	var feet_y := TileHazards.body_rect(body).end.y
+	if target.y > feet_y - CLIMB_MIN_HEIGHT:
+		_detour_x = NAN
+		return false
+
+	# Tiene encima una plataforma a la que llega y que no queda más alta que el objetivo
+	var top := _platform_top(body, body.global_position.x, feet_y, target.y)
+	if not is_nan(top) and (is_nan(_detour_x) or absf(_detour_x - body.global_position.x) < 4.0):
+		_detour_x = NAN
+		_climbing = true
+		velocity_comp.stop()
+		_jump_onto(body, top, feet_y)
+		return true
+
+	# Va de camino a la plataforma que eligió para subir
+	if not is_nan(_detour_x):
+		var side := signf(_detour_x - body.global_position.x)
+		if absf(_detour_x - body.global_position.x) < 3.0 or not _can_step(body, side):
+			_detour_x = NAN
+			return false
+		velocity_comp.set_direction(Vector2(side, 0.0))
+		return true
+
+	# Su suelo se acaba hacia el objetivo y este está más arriba: salta desde el borde
+	if dir_x != 0.0 and not _floor_ahead(body, dir_x) and not TileHazards.danger_ahead(body, dir_x):
+		velocity_comp.jump()
+		return true
+
+	# Está debajo del objetivo sin nada encima: va a la plataforma más cercana por la que subir
+	if dir_x == 0.0:
+		var spot := _find_platform(body, body.global_position.x, feet_y, target.y, signf(target.x - body.global_position.x))
+		if spot != Vector2.INF and _can_step(body, signf(spot.x - body.global_position.x)):
+			_detour_x = spot.x
+			velocity_comp.set_direction(Vector2(signf(spot.x - body.global_position.x), 0.0))
+			return true
+	return false
+
+
+## Busca, alrededor de [param from_x], la plataforma atravesable más cercana a
+## la que pueda subir. Devuelve un punto bajo ella (x) con su altura (y), o
+## Vector2.INF. [param prefer] es el lado por el que empieza a mirar.
+func _find_platform(body: CharacterBody2D, from_x: float, feet_y: float, target_y: float, prefer: float) -> Vector2:
+	var first := prefer if prefer != 0.0 else 1.0
+	for step in range(0, CLIMB_SCAN_STEPS + 1):
+		for side: float in [first, -first]:
+			var x := from_x + side * step * 16.0
+			var top := _platform_top(body, x, feet_y, target_y)
+			if is_nan(top):
+				continue
+			# Un tile más adentro si la plataforma sigue, para no saltar justo en su borde
+			if not is_nan(_platform_top(body, x + side * 12.0, feet_y, target_y)):
+				x += side * 12.0
+			return Vector2(x, top)
+	return Vector2.INF
+
+
+## Altura (y global) de la plataforma atravesable que hay sobre el punto
+## [param x], si llega a ella de un salto y no queda por encima de
+## [param target_y]. NAN si no hay ninguna.
+func _platform_top(body: CharacterBody2D, x: float, feet_y: float, target_y: float) -> float:
+	var query := PhysicsRayQueryParameters2D.create(Vector2(x, feet_y - 6.0), Vector2(x, feet_y - climb_height), 1)
+	query.exclude = [body.get_rid()]
+	var hit := body.get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return NAN
+	var layer := hit["collider"] as TileMapLayer
+	var hit_position: Vector2 = hit["position"]
+	var normal: Vector2 = hit["normal"]
+	if not OneWayPlatforms.is_one_way_at(layer, hit_position, normal):
+		return NAN
+	var cell := layer.local_to_map(layer.to_local(hit_position - normal * 2.0))
+	var top := layer.to_global(layer.map_to_local(cell)).y - layer.tile_set.tile_size.y * 0.5
+	if top < target_y - 4.0 or feet_y - top > climb_height:
+		return NAN
+	return top
+
+
+## Salta con la fuerza justa para quedar por encima de [param top].
+func _jump_onto(body: CharacterBody2D, top: float, feet_y: float) -> void:
+	var needed := sqrt(2.0 * velocity_comp.gravity * (feet_y - top + 12.0))
+	body.velocity.y = -maxf(needed, absf(velocity_comp.jump_velocity))
+
+
+func _floor_ahead(body: CharacterBody2D, dir_x: float) -> bool:
+	var from := body.global_position + Vector2(dir_x * 14.0, 0.0)
+	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 48.0), body.collision_mask)
+	query.exclude = [body.get_rid()]
+	return not body.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
