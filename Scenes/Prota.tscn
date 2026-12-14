@@ -364,8 +364,10 @@ health_comp = NodePath("HealthComponent")
 script = ExtResource("1_2dqvy")
 initial_state = NodePath("PlayerControlState")
 
-[node name="PlayerControlState" type="Node" parent="StateMachine" unique_id=852128894]
+[node name="PlayerControlState" type="Node" parent="StateMachine" unique_id=852128894 node_paths=PackedStringArray("velocity_component", "animated_sprite")]
 script = ExtResource("2_tvdoe")
+velocity_component = NodePath("../../VelocityComponentProta")
+animated_sprite = NodePath("../../AnimatedSprite2D2")
 
 [node name="DormantState" type="Node" parent="StateMachine" unique_id=695198942 node_paths=PackedStringArray("body", "velocity_component", "body_collision", "hurtbox", "possession_comp", "health_comp")]
 script = ExtResource("3_ch3fa")
@@ -421,7 +423,7 @@ script = ExtResource("9_ch3fa")
 texture_filter = 1
 scale = Vector2(0.20555554, 0.22647057)
 sprite_frames = SubResource("SpriteFrames_g38gq")
-animation = &"Muerte"
+animation = &"Idle"
 
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=100755803]
 position = Vector2(0, -1)

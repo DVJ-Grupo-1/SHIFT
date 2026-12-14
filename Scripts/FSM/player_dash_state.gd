@@ -24,6 +24,9 @@ var dash_timer: float = 0.0
 var floor_grace_timer: float = 0.08 # Evita cancelar el salto en el primer frame al despegar del suelo
 var _invincible_left: float = 0.0
 var _trail: CPUParticles2D
+var _prota: Prota
+## Un antivirus lo ha rechazado: ya no es una flecha, rebota deshecho.
+var _bounced: bool = false
 
 func enter(_msg: Dictionary = {}) -> void:
 	if not body or not velocity_component or not possession_comp or not hurtbox:
@@ -44,6 +47,12 @@ func enter(_msg: Dictionary = {}) -> void:
 	velocity_component.gravity_paused = true
 	velocity_component.set_direction(dir_to_cursor)
 	velocity_component.launch(dir_to_cursor * dash_speed)
+	# Se transforma en flecha y apunta hacia donde sale disparado
+	_prota = body as Prota
+	_bounced = false
+	if _prota:
+		_prota.play_animation(&"Poseer")
+		_prota.aim_sprite(dir_to_cursor)
 
 	# Estallido de arranque y estela mientras dura la búsqueda de huésped
 	ParticleFX.burst(self, ParticleFX.Kind.DASH, body.global_position, dir_to_cursor, ParticleFX.PLAYER_COLOR)
@@ -62,6 +71,9 @@ func physics_update(delta: float) -> void:
 		return
 
 	floor_grace_timer -= delta
+	# La flecha sigue la trayectoria, también cuando la gravedad la curva
+	if _prota and not _bounced:
+		_prota.aim_sprite(body.velocity)
 
 	if _invincible_left > 0.0:
 		_invincible_left -= delta
@@ -87,6 +99,8 @@ func physics_update(delta: float) -> void:
 func exit() -> void:
 	ParticleFX.fade_out(_trail)
 	_trail = null
+	if _prota:
+		_prota.level_sprite()
 	if velocity_component:
 		velocity_component.gravity_paused = false
 		velocity_component.control_scale = 1.0
@@ -110,6 +124,10 @@ func _set_vulnerable(vulnerable: bool) -> void:
 ## Un antivirus ha rechazado el salto: rebota hacia atrás y cae.
 func _on_rejected(_enemy: CharacterBody2D) -> void:
 	dash_timer = 0.0
+	_bounced = true
+	if _prota:
+		_prota.level_sprite()
+		_prota.play_animation(&"DashColision")
 	velocity_component.gravity_paused = false
 	velocity_component.control_scale = air_control
 	velocity_component.apply_knockback(Vector2(-signf(body.velocity.x) * 140.0, -160.0), 0.2)

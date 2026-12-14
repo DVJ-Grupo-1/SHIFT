@@ -51,6 +51,36 @@ func _drop_to_floor() -> void:
 	SpawnTerminal.ensure(self)
 
 
+## Reproduce una animación del protagonista si existe. Con [param facing]
+## distinto de 0 orienta además el sprite (negativo = izquierda).
+func play_animation(animation: StringName, facing: float = 0.0) -> void:
+	if animated_sprite == null or animated_sprite.sprite_frames == null:
+		return
+	if facing != 0.0:
+		animated_sprite.flip_h = facing < 0.0
+	if animated_sprite.sprite_frames.has_animation(animation) and animated_sprite.animation != animation:
+		animated_sprite.play(animation)
+
+
+## Apunta el sprite hacia [param direction]: la flecha del salto de posesión
+## sigue la trayectoria. [method level_sprite] lo deja otra vez derecho.
+func aim_sprite(direction: Vector2) -> void:
+	if animated_sprite == null or direction.length_squared() < 1.0:
+		return
+	animated_sprite.flip_h = false
+	animated_sprite.flip_v = direction.x < 0.0
+	animated_sprite.rotation = direction.angle()
+
+
+func level_sprite() -> void:
+	if animated_sprite == null:
+		return
+	if animated_sprite.flip_v:
+		animated_sprite.flip_h = true
+	animated_sprite.flip_v = false
+	animated_sprite.rotation = 0.0
+
+
 func _on_died() -> void:
 	if animated_sprite and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation("Muerte"):
 		animated_sprite.play("Muerte")
