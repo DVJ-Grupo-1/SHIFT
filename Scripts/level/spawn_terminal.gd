@@ -93,7 +93,7 @@ func _ready() -> void:
 	_face.add_child(_eye)
 	_pupil = Polygon2D.new()
 	_pupil.polygon = _rect_points(Vector2(2, 2))
-	_pupil.color = Color(0.05, 0.07, 0.18)
+	_pupil.color = Color(0.18, 0.59, 0.69) # el cian apagado del borde inferior del ojo
 	_eye.add_child(_pupil)
 	_lines_atlas = AtlasTexture.new()
 	_lines_atlas.atlas = SHEET
