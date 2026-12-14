@@ -2,7 +2,7 @@
 # lobby: true
 # zones: 25:base, 51:fabrica, 99:tech
 # piston_damage: 0
-# sign 4,19: REJILLA DE SERVICIO\nno alimentar al virus
+# sign 4,19: TERMINAL DE SERVICIO\nno alimentar al virus
 # sign 28,17: PRENSA DE ABRAZOS\nno duele... mucho
 # sign 45,21: CINTA PARA VAGOS
 # sign 46,9: CINTA PARA VALIENTES

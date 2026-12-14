@@ -64,7 +64,7 @@ En los mapas de `tools/levels/` (leyenda completa en `tools/build_levels.gd`):
 - Para regenerar solo algunos mapas: `godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05`.
   Así no se pisa un nivel generado que hayas retocado a mano en el editor.
 
-El virus empieza siempre escondido en una rejilla (`Scripts/level/spawn_vent.gd`) y sale con la primera acción.
+El virus empieza siempre escondido en una terminal de pared (`Scripts/level/spawn_terminal.gd`) y sale con la primera acción.
 
 ## Piezas para zonas interconectadas
 Scripts en `Scripts/level/`. Se añaden como nodos sueltos con su script; no necesitan escena propia.
