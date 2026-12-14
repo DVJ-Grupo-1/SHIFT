@@ -173,7 +173,11 @@ func _open() -> void:
 	GlowLight.flash(self, global_position, EYE_COLOR, 90.0, 0.35)
 	AlertDirector.shake_camera(self, 4.0)
 
-	# El virus sale estirándose, como si se descargara de la pantalla
+	# El virus se descarga de la pantalla bit a bit...
+	if _player is Prota and (_player as Prota).swarm:
+		(_player as Prota).emerge_from(global_position)
+		return
+	# ...o, si no es un enjambre, sale estirándose
 	_player.scale = Vector2(0.35, 1.5)
 	var pop := _player.create_tween()
 	pop.tween_property(_player, "scale", Vector2(1.2, 0.85), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

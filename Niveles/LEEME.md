@@ -89,3 +89,22 @@ edita el mapa (la leyenda está al principio de `tools/build_levels.gd`) y regen
     godot --headless --path . --script tools/build_levels.gd
 
 Regenerar sobrescribe esas escenas, así que no las retoques a mano en el editor.
+
+## El virus: una bola de bits
+
+El cuerpo del virus ya no es un sprite: lo dibuja `Scripts/VFX/virus_swarm.gd`
+(`VirusSwarm`), que `prota.gd` crea al arrancar. Son cuadraditos sueltos que
+persiguen con un muelle su sitio dentro de una bola que rueda; andar, saltar,
+caer y aterrizar salen solos de la velocidad del cuerpo.
+
+| Qué | Dónde |
+|---|---|
+| Tamaño de la bola | `radius` (15 px) |
+| Densidad | `bit_count` (170) |
+| Colores | `palette` (del borde al núcleo) y `spark_color` |
+| Cuánta cola deja al correr | `looseness` (0 = rígida) |
+| Altura respecto a los pies | `SWARM_OFFSET` en `prota.gd` |
+
+El `AnimatedSprite2D2` con las animaciones originales sigue en `Scenes/Prota.tscn`,
+oculto: el HUD saca de él la silueta del icono. Para volver al sprite basta con
+no crear el enjambre en `prota.gd`.

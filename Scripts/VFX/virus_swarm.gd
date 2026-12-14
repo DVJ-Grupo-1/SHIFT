@@ -1,0 +1,297 @@
+class_name VirusSwarm
+extends Node2D
+## El cuerpo del virus: una bola de "bits" sueltos que rueda. No usa texturas;
+## cada bit es un cuadradito que persigue con un muelle su sitio dentro de la
+## bola, así el conjunto se deforma, deja cola al correr y se recompone.
+##
+## Las formas de andar, saltar, caer y aterrizar las deduce sola del cuerpo.
+## [method aim], [method burst], [method gather_from] y [method die] son para
+## el salto de posesión, los golpes, la salida de la terminal y la muerte.
+
+enum Pose { AUTO, ARROW, DEAD }
+
+## Radio de la bola en píxeles.
+@export var radius: float = 15.0
+## Número de bits. Más bits = bola más densa.
+@export var bit_count: int = 170
+## Colores de los bits, del borde (oscuro) al núcleo (claro).
+@export var palette: PackedColorArray = PackedColorArray([
+	Color(0.07, 0.19, 0.57), Color(0.11, 0.27, 0.62), Color(0.18, 0.4, 0.71),
+	Color(0.26, 0.61, 0.84), Color(0.61, 0.88, 0.95),
+])
+## Color de los destellos y del blanco del ojo.
+@export var spark_color: Color = Color(0.84, 0.89, 0.95)
+## Cuánto se quedan atrás los bits del borde al moverse (0 = bola rígida).
+@export_range(0.0, 1.0) var looseness: float = 0.35
+
+## Cuerpo del que lee velocidad y suelo.
+var body: CharacterBody2D
+
+var _r := PackedFloat32Array()
+var _a := PackedFloat32Array()
+var _size := PackedInt32Array()
+var _tone := PackedInt32Array()
+var _phase := PackedFloat32Array()
+var _pos := PackedVector2Array()
+var _vel := PackedVector2Array()
+var _alpha := PackedFloat32Array()
+
+var _pose: Pose = Pose.AUTO
+var _aim: Vector2 = Vector2.RIGHT
+var _roll: float = 0.0
+var _time: float = 0.0
+var _squash: Vector2 = Vector2.ONE
+var _was_airborne: bool = false
+var _last_global: Vector2
+var _look: Vector2 = Vector2.ZERO
+var _facing: float = 1.0
+var _blink_in: float = 2.0
+var _eye_alpha: float = 1.0
+var _eye_at: Vector2 = Vector2.ZERO
+## Rastro: bits que se sueltan al ir deprisa. Posiciones globales.
+var _trail_pos := PackedVector2Array()
+var _trail_life := PackedFloat32Array()
+var _trail_in: float = 0.0
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_build()
+	_last_global = global_position
+
+
+func _build() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261214
+	var bits: Array[Vector2] = []
+	for i in bit_count:
+		bits.append(Vector2(sqrt(rng.randf()), rng.randf() * TAU))
+	# Los de fuera se dibujan antes: el núcleo claro queda encima
+	bits.sort_custom(func(x: Vector2, y: Vector2) -> bool: return x.x > y.x)
+	for bit in bits:
+		var r := bit.x
+		_r.append(r)
+		_a.append(bit.y)
+		_size.append(3 if r < 0.5 else (2 if r < 0.9 or rng.randf() < 0.5 else 1))
+		# Tres brazos en espiral más claros: así se ve que la bola gira
+		var arm := sin(bit.y * 3.0 + r * 3.5)
+		var tone := (1.0 - r) * 2.0 + (2.6 if arm > 0.35 else 0.0) + rng.randf_range(-0.7, 0.7)
+		_tone.append(clampi(int(tone), 0, palette.size() - 1))
+		_phase.append(rng.randf() * TAU)
+		_pos.append(Vector2.from_angle(bit.y) * r * radius)
+		_vel.append(Vector2.ZERO)
+		_alpha.append(1.0)
+
+
+## Se afila en flecha apuntando a [param direction] (salto de posesión).
+func aim(direction: Vector2) -> void:
+	if _pose == Pose.DEAD or direction.length_squared() < 1.0:
+		return
+	_pose = Pose.ARROW
+	_aim = direction.normalized()
+
+
+## Vuelve a ser una bola.
+func release() -> void:
+	if _pose == Pose.ARROW:
+		_pose = Pose.AUTO
+
+
+## Los bits salen despedidos y el muelle los vuelve a juntar.
+func burst(strength: float = 160.0) -> void:
+	if _pose == Pose.DEAD:
+		return
+	_pose = Pose.AUTO
+	for i in _pos.size():
+		var out := _pos[i].normalized() if _pos[i].length_squared() > 0.01 else Vector2.from_angle(_a[i])
+		_vel[i] += out * strength * (0.4 + 0.6 * absf(sin(_phase[i] * 7.0)))
+
+
+## Todos los bits salen de [param from] (posición global) y se agrupan.
+func gather_from(from: Vector2) -> void:
+	_pose = Pose.AUTO
+	var local := to_local(from)
+	for i in _pos.size():
+		_pos[i] = local + Vector2.from_angle(_phase[i]) * 3.0 * _r[i]
+		_vel[i] = Vector2.from_angle(_phase[i] * 3.0) * 90.0 * _r[i]
+		_alpha[i] = 1.0
+	_eye_alpha = 0.0
+	_last_global = global_position
+
+
+## Se deshace: los bits se dispersan, caen y se apagan.
+func die() -> void:
+	if _pose == Pose.DEAD:
+		return
+	_pose = Pose.DEAD
+	for i in _pos.size():
+		var out := _pos[i].normalized() if _pos[i].length_squared() > 0.01 else Vector2.UP
+		_vel[i] = out * (8.0 + 38.0 * absf(sin(_phase[i] * 5.0))) + Vector2(0.0, -35.0)
+
+
+func is_dead() -> bool:
+	return _pose == Pose.DEAD
+
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	_time += delta
+	var moved := global_position - _last_global
+	_last_global = global_position
+	if moved.length() > 40.0:
+		moved = Vector2.ZERO # lo han recolocado: no es movimiento
+	_fade_trail(delta)
+	if _pose == Pose.DEAD:
+		_fall_apart(delta)
+		queue_redraw()
+		return
+
+	var vel := body.velocity if is_instance_valid(body) else Vector2.ZERO
+	var on_floor := body.is_on_floor() if is_instance_valid(body) else true
+	var speed := vel.length()
+	if absf(vel.x) > 8.0:
+		_facing = signf(vel.x)
+
+	# Forma objetivo de la bola
+	var stretch := Vector2.ONE
+	if _pose == Pose.AUTO:
+		if on_floor:
+			if _was_airborne:
+				_land()
+			_roll += vel.x / radius * delta
+			if absf(vel.x) > 8.0:
+				stretch = Vector2(1.08, 0.92)
+			else:
+				_roll += _facing * 0.5 * delta # en reposo sigue girando despacio
+		else:
+			_roll += (vel.x / radius * 0.6 + _facing * 1.5) * delta
+			var pull := clampf(absf(vel.y) / 300.0, 0.0, 1.0)
+			stretch = Vector2(1.0 - 0.2 * pull, 1.0 + 0.3 * pull)
+		_was_airborne = not on_floor
+	else:
+		_was_airborne = false
+	_squash = _squash.lerp(stretch, 1.0 - exp(-12.0 * delta))
+	var breathe := 1.0 + 0.04 * sin(_time * 2.6)
+	# Aplastada, sigue apoyada en el suelo
+	var offset := Vector2(0.0, (1.0 - _squash.y) * radius)
+	var arrow_rot := _aim.angle()
+	var flip := -1.0 if _aim.x < 0.0 else 1.0
+
+	for i in _pos.size():
+		var r := _r[i]
+		var target: Vector2
+		var stiffness: float
+		var lag: float
+		if _pose == Pose.ARROW:
+			var u := cos(_a[i]) * r
+			var v := sin(_a[i]) * r / sqrt(maxf(1.0 - u * u, 0.02))
+			# Punta delante, astil estrecho y cola deshilachada
+			var width := lerpf(1.0, 0.0, (u - 0.15) / 0.85) if u > 0.15 else lerpf(0.42, 0.7, clampf(-u, 0.0, 1.0))
+			width *= 1.0 + 0.25 * sin(_time * 14.0 + _phase[i]) * clampf(-u, 0.0, 1.0)
+			target = Vector2(u * radius * 1.45, v * width * radius * 0.85 * flip).rotated(arrow_rot)
+			stiffness = 300.0
+			lag = 0.6 * clampf(-u, 0.0, 1.0) * looseness
+		else:
+			var angle := _a[i] + _roll
+			var reach := r * radius * breathe * (1.0 + 0.07 * sin(_time * 3.1 + _phase[i]))
+			target = Vector2.from_angle(angle) * reach * _squash + offset
+			stiffness = lerpf(320.0, 80.0, r)
+			lag = r * r * r * looseness
+		var p := _pos[i] - moved * lag
+		var v2 := _vel[i] + (target - p) * stiffness * delta
+		v2 *= exp(-lerpf(20.0, 9.0, r) * delta)
+		_pos[i] = p + v2 * delta
+		_vel[i] = v2
+
+	# Ojo: mira hacia donde va o, quieto, hacia el cursor
+	var want := vel / maxf(speed, 1.0) if speed > 20.0 else (get_global_mouse_position() - global_position).limit_length(80.0) / 80.0
+	_look = _look.lerp(want, 1.0 - exp(-8.0 * delta))
+	var eye_target := _aim * radius * 0.35 if _pose == Pose.ARROW else offset + _look * 3.0
+	_eye_at = _eye_at.lerp(eye_target, 1.0 - exp(-18.0 * delta))
+	_eye_alpha = minf(_eye_alpha + delta * 3.0, 1.0)
+	_blink_in -= delta
+	if _blink_in < -0.12:
+		_blink_in = randf_range(1.5, 4.0)
+
+	# Rastro al ir deprisa
+	_trail_in -= delta
+	if speed > 70.0 and _trail_in <= 0.0:
+		_trail_in = 0.03
+		var pick := randi_range(0, _pos.size() >> 2) # de los de fuera
+		_trail_pos.append(to_global(_pos[pick]))
+		_trail_life.append(0.4)
+	queue_redraw()
+
+
+func _land() -> void:
+	_squash = Vector2(1.45, 0.55)
+	for i in _pos.size():
+		if _pos[i].y > 0.0:
+			_vel[i] += Vector2(signf(_pos[i].x) * 110.0 * _r[i], -70.0 * _r[i])
+
+
+func _fall_apart(delta: float) -> void:
+	for i in _pos.size():
+		_vel[i] += Vector2(0.0, 170.0) * delta
+		_pos[i] += _vel[i] * delta
+		_alpha[i] = maxf(_alpha[i] - delta * (0.45 + 0.6 * absf(sin(_phase[i]))), 0.0)
+	# El ojo es lo último en apagarse
+	_eye_alpha = maxf(_eye_alpha - delta * 0.6, 0.0)
+
+
+func _fade_trail(delta: float) -> void:
+	var i := 0
+	while i < _trail_life.size():
+		_trail_life[i] -= delta
+		if _trail_life[i] <= 0.0:
+			_trail_life.remove_at(i)
+			_trail_pos.remove_at(i)
+		else:
+			i += 1
+
+
+func _draw() -> void:
+	# Masa oscura de fondo: da cuerpo a la bola sin dejar de verse los bits
+	if _pose == Pose.AUTO:
+		draw_set_transform(Vector2(0.0, (1.0 - _squash.y) * radius), 0.0, _squash)
+		_draw_disc(radius * 0.8, Color(palette[0], 0.6))
+		draw_set_transform(Vector2.ZERO)
+	for i in _trail_pos.size():
+		var at := to_local(_trail_pos[i]).floor()
+		draw_rect(Rect2(at, Vector2(2, 2)), Color(palette[3], _trail_life[i] / 0.4 * 0.8))
+	for i in _pos.size():
+		if _alpha[i] <= 0.0:
+			continue
+		var size := float(_size[i])
+		var color := palette[_tone[i]]
+		# Destellos: de vez en cuando un bit se enciende
+		if sin(_time * 5.0 + _phase[i] * 9.0) > 0.93:
+			color = spark_color
+		color.a = _alpha[i]
+		draw_rect(Rect2((_pos[i] - Vector2(size, size) * 0.5).floor(), Vector2(size, size)), color)
+	_draw_eye()
+
+
+## Disco de píxeles enteros (sin suavizar), centrado en el origen.
+func _draw_disc(disc_radius: float, color: Color) -> void:
+	var rows := int(disc_radius)
+	for y in range(-rows, rows + 1):
+		var half := floorf(sqrt(disc_radius * disc_radius - y * y))
+		draw_rect(Rect2(-half, y, half * 2.0, 1.0), color)
+
+
+func _draw_eye() -> void:
+	if _eye_alpha <= 0.0:
+		return
+	var at := _eye_at.floor()
+	var dark := Color(0.03, 0.08, 0.3, _eye_alpha)
+	var white := Color(spark_color, _eye_alpha)
+	draw_rect(Rect2(at + Vector2(-4, -3), Vector2(8, 6)), dark)
+	draw_rect(Rect2(at + Vector2(-3, -4), Vector2(6, 8)), dark)
+	if _blink_in < 0.0:
+		draw_rect(Rect2(at + Vector2(-3, 0), Vector2(6, 1)), white)
+		return
+	draw_rect(Rect2(at + Vector2(-3, -2), Vector2(6, 4)), white)
+	draw_rect(Rect2(at + Vector2(-2, -3), Vector2(4, 6)), white)
+	var pupil := at + (_look * 1.5).round()
+	draw_rect(Rect2(pupil + Vector2(-1, -1), Vector2(2, 2)), dark)

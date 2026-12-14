@@ -15,11 +15,11 @@
 [ext_resource type="Script" uid="uid://vh3ywt6u6y24" path="res://Scripts/ScriptsComponents/posession_component.gd" id="12_spiio"]
 [ext_resource type="Script" uid="uid://wb6kn6prjs1n" path="res://Scripts/ScriptPersonajes/prota.gd" id="13_prota"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_1wptx"]
-size = Vector2(11, 11)
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_b8w6t"]
+size = Vector2(15, 16)
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
-size = Vector2(11, 10)
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bqc0a"]
+size = Vector2(14, 15)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bqc0a"]
 atlas = ExtResource("12_b8w6t")
@@ -349,8 +349,8 @@ animations = [{
 "speed": 6.0
 }]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_badhc"]
-size = Vector2(11, 10)
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fhbyy"]
+size = Vector2(14, 15)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_8ug7u"]
 radius = 23.021729
@@ -404,8 +404,8 @@ script = ExtResource("7_b8w6t")
 team = NodePath("../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=2016770372]
-position = Vector2(0, -1.5)
-shape = SubResource("RectangleShape2D_1wptx")
+position = Vector2(0, -3.5)
+shape = SubResource("RectangleShape2D_b8w6t")
 
 [node name="HurtBoxComponent" type="Area2D" parent="." unique_id=1682065275 node_paths=PackedStringArray("health", "team")]
 script = ExtResource("8_bqc0a")
@@ -413,8 +413,8 @@ health = NodePath("../HealthComponent")
 team = NodePath("../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]
-position = Vector2(0, -1)
-shape = SubResource("RectangleShape2D_8ug7u")
+position = Vector2(0, -3.5)
+shape = SubResource("RectangleShape2D_bqc0a")
 
 [node name="AnimationComponent" type="Node" parent="." unique_id=1481269682]
 script = ExtResource("9_ch3fa")
@@ -426,8 +426,8 @@ sprite_frames = SubResource("SpriteFrames_g38gq")
 animation = &"Idle"
 
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=100755803]
-position = Vector2(0, -1)
-shape = SubResource("RectangleShape2D_badhc")
+position = Vector2(0, -3.5)
+shape = SubResource("RectangleShape2D_fhbyy")
 
 [node name="PosessionComponent" type="Area2D" parent="." unique_id=1494935829 node_paths=PackedStringArray("team_comp")]
 monitorable = false

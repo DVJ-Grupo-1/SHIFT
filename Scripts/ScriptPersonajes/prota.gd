@@ -7,12 +7,27 @@ const MAX_DROP := 2000.0
 @export var health_comp: HealthComponent
 @onready var animated_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D2") as AnimatedSprite2D
 
+## Centro de la bola respecto al cuerpo: apoyada en los pies.
+const SWARM_OFFSET := Vector2(0.0, -10.0)
+
+## El cuerpo visible del virus: una bola de bits que rueda.
+var swarm: VirusSwarm
+
 
 func _ready() -> void:
 	if not health_comp:
 		health_comp = get_node_or_null("HealthComponent") as HealthComponent
 	if health_comp and not health_comp.died.is_connected(_on_died):
 		health_comp.died.connect(_on_died)
+	# El virus se ve como un enjambre de bits; el sprite queda oculto (el HUD
+	# sigue sacando de él la silueta del icono)
+	if animated_sprite:
+		animated_sprite.visible = false
+	swarm = VirusSwarm.new()
+	swarm.name = "Enjambre"
+	swarm.body = self
+	swarm.position = SWARM_OFFSET
+	add_child(swarm)
 	# Las plataformas atravesables necesitan más margen del que traen los tiles
 	OneWayPlatforms.widen_margins(self)
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
@@ -51,36 +66,39 @@ func _drop_to_floor() -> void:
 	SpawnTerminal.ensure(self)
 
 
-## Reproduce una animación del protagonista si existe. Con [param facing]
-## distinto de 0 orienta además el sprite (negativo = izquierda).
-func play_animation(animation: StringName, facing: float = 0.0) -> void:
-	if animated_sprite == null or animated_sprite.sprite_frames == null:
+## Cambia la forma del virus. Los nombres son los de las animaciones del sprite
+## original; andar, saltar y aterrizar los resuelve solo el enjambre.
+func play_animation(animation: StringName, _facing: float = 0.0) -> void:
+	if swarm == null:
 		return
-	if facing != 0.0:
-		animated_sprite.flip_h = facing < 0.0
-	if animated_sprite.sprite_frames.has_animation(animation) and animated_sprite.animation != animation:
-		animated_sprite.play(animation)
+	match animation:
+		&"DashColision":
+			swarm.burst(220.0)
+		&"SaltoAbajo":
+			swarm.burst(120.0)
+		&"Muerte":
+			swarm.die()
+		_:
+			swarm.release()
 
 
-## Apunta el sprite hacia [param direction]: la flecha del salto de posesión
-## sigue la trayectoria. [method level_sprite] lo deja otra vez derecho.
+## Afila el enjambre en flecha hacia [param direction]: en el salto de posesión
+## sigue la trayectoria. [method level_sprite] lo devuelve a bola.
 func aim_sprite(direction: Vector2) -> void:
-	if animated_sprite == null or direction.length_squared() < 1.0:
-		return
-	animated_sprite.flip_h = false
-	animated_sprite.flip_v = direction.x < 0.0
-	animated_sprite.rotation = direction.angle()
+	if swarm:
+		swarm.aim(direction)
 
 
 func level_sprite() -> void:
-	if animated_sprite == null:
-		return
-	if animated_sprite.flip_v:
-		animated_sprite.flip_h = true
-	animated_sprite.flip_v = false
-	animated_sprite.rotation = 0.0
+	if swarm:
+		swarm.release()
+
+
+## Sale de [param from] (posición global) bit a bit y se agrupa.
+func emerge_from(from: Vector2) -> void:
+	if swarm:
+		swarm.gather_from(from)
 
 
 func _on_died() -> void:
-	if animated_sprite and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation("Muerte"):
-		animated_sprite.play("Muerte")
+	play_animation(&"Muerte")
