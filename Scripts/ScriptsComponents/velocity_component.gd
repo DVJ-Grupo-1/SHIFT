@@ -32,9 +32,15 @@ func stop() -> void:
 
 func jump() -> void:
 	if body and use_gravity and jumps_remaining > 0:
+		# En el aire (doble salto) el virus se impulsa con sus propios bits
+		var prota := body as Prota
+		var airborne := not body.is_on_floor()
 		body.velocity.y = jump_velocity
 		jumps_remaining -= 1
-		_spawn_dust()
+		if airborne and prota and prota.swarm:
+			prota.swarm.thrust(Vector2.DOWN)
+		else:
+			_spawn_dust()
 
 func launch(velocity_vector: Vector2) -> void:
 	if body:

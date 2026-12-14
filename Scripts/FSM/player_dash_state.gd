@@ -40,7 +40,9 @@ func enter(_msg: Dictionary = {}) -> void:
 	_set_vulnerable(_invincible_left <= 0.0)
 
 	# Calcular vector hacia el cursor e impulsar
-	var dir_to_cursor := (body.get_global_mouse_position() - body.global_position).normalized()
+	# Misma referencia que la línea de apuntado: el ojo
+	var aim_from := (body as Prota).aim_origin() if body is Prota else body.global_position
+	var dir_to_cursor := (body.get_global_mouse_position() - aim_from).normalized()
 	if dir_to_cursor == Vector2.ZERO:
 		dir_to_cursor = Vector2.UP
 

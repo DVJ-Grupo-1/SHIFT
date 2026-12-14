@@ -196,7 +196,9 @@ func _create_aim_line() -> Line2D:
 
 
 func _update_aim_line() -> void:
-	var origin := global_position
+	# La línea nace en el centro del ojo del virus
+	var prota := get_parent() as Prota
+	var origin := prota.aim_origin() if prota else global_position
 	var direction := (get_global_mouse_position() - origin).normalized()
 	if direction == Vector2.ZERO:
 		direction = Vector2.UP

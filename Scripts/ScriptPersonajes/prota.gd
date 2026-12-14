@@ -28,8 +28,13 @@ func _ready() -> void:
 	swarm.body = self
 	swarm.position = SWARM_OFFSET
 	add_child(swarm)
+	# La bola pierde bits con la vida
+	if health_comp:
+		health_comp.health_changed.connect(_on_health_changed)
 	# Las plataformas atravesables necesitan más margen del que traen los tiles
 	OneWayPlatforms.widen_margins(self)
+	# Algún tile de cinta transportadora no trae colisión: se tapan los huecos
+	Conveyor.fill_gaps(self)
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
 	TileHazards.ensure.call_deferred(self)
 	# Interfaz de partida (vida, objetivo, pausa...)
@@ -94,6 +99,11 @@ func level_sprite() -> void:
 		swarm.release()
 
 
+## Punto del que sale el salto de posesión y su línea de apuntado: el ojo.
+func aim_origin() -> Vector2:
+	return swarm.eye_global() if swarm else global_position
+
+
 ## Sale de [param from] (posición global) bit a bit y se agrupa.
 func emerge_from(from: Vector2) -> void:
 	if swarm:
@@ -102,3 +112,8 @@ func emerge_from(from: Vector2) -> void:
 
 func _on_died() -> void:
 	play_animation(&"Muerte")
+
+
+func _on_health_changed(current: float, maximum: float) -> void:
+	if swarm:
+		swarm.set_health(current / maxf(maximum, 1.0))

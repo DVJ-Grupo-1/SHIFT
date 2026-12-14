@@ -32,6 +32,9 @@ enum Pose { AUTO, ARROW, DEAD }
 ## Capas de física que los bits tratan como pared (1 = el mundo).
 @export_flags_2d_physics var wall_mask: int = 1
 
+## Fracción de bits que conserva con la vida a punto de agotarse.
+@export_range(0.0, 1.0) var min_bits: float = 0.2
+
 ## Cuerpo del que lee velocidad y suelo.
 var body: CharacterBody2D
 
@@ -43,6 +46,12 @@ var _phase := PackedFloat32Array()
 var _pos := PackedVector2Array()
 var _vel := PackedVector2Array()
 var _alpha := PackedFloat32Array()
+## Orden en que se pierden los bits con el daño (0 = el primero en caerse).
+var _rank := PackedFloat32Array()
+## 1 = forma parte de la bola, 0 = se ha desprendido.
+var _live := PackedByteArray()
+## Fracción de bits que quedan: la masa de fondo encoge con ella.
+var _mass: float = 1.0
 
 var _pose: Pose = Pose.AUTO
 var _aim: Vector2 = Vector2.RIGHT
@@ -100,6 +109,8 @@ func _build() -> void:
 		_pos.append(Vector2.from_angle(bit.y) * r * radius)
 		_vel.append(Vector2.ZERO)
 		_alpha.append(1.0)
+		_rank.append(rng.randf())
+		_live.append(1)
 
 
 ## Se afila en flecha apuntando a [param direction] (salto de posesión).
@@ -126,6 +137,44 @@ func burst(strength: float = 160.0) -> void:
 		_vel[i] += out * strength * (0.4 + 0.6 * absf(sin(_phase[i] * 7.0)))
 
 
+## La bola tiene tantos bits como vida: [param ratio] va de 0 (sin vida) a 1.
+## Los que sobran se desprenden y caen; al curarse vuelven.
+func set_health(ratio: float) -> void:
+	if _pose == Pose.DEAD:
+		return
+	var keep := lerpf(min_bits, 1.0, clampf(ratio, 0.0, 1.0))
+	_mass = keep
+	for i in _pos.size():
+		var live := _rank[i] <= keep
+		if live and _live[i] == 0:
+			_live[i] = 1
+			_alpha[i] = 1.0
+			_pos[i] = Vector2.from_angle(_phase[i]) * radius * 2.0 # vuelve desde fuera
+			_vel[i] = Vector2.ZERO
+		elif not live and _live[i] == 1:
+			_live[i] = 0
+			var out := _pos[i].normalized() if _pos[i].length_squared() > 0.01 else Vector2.UP
+			_vel[i] = out * (40.0 + 70.0 * absf(sin(_phase[i] * 5.0))) + Vector2(0.0, -60.0)
+
+
+## Se impulsa: los bits de ese lado salen disparados hacia [param direction]
+## como un chorro y el muelle los recoge después. Para el doble salto.
+func thrust(direction: Vector2, strength: float = 330.0) -> void:
+	if _pose == Pose.DEAD:
+		return
+	var dir := direction.normalized()
+	var side := dir.orthogonal()
+	for i in _pos.size():
+		# Los que ya están hacia ese lado, y los sueltos del borde, son los que salen
+		var facing := _pos[i].dot(dir) / radius
+		if facing < -0.15:
+			continue
+		var power := (0.35 + 0.65 * _r[i]) * (0.5 + 0.5 * absf(sin(_phase[i] * 11.0)))
+		_vel[i] += dir * strength * power + side * sin(_phase[i] * 5.0) * strength * 0.25
+	# El resto se encoge un instante, como al tomar impulso
+	_squash = Vector2(1.25, 0.75)
+
+
 ## Todos los bits salen de [param from] (posición global) y se agrupan.
 func gather_from(from: Vector2) -> void:
 	_pose = Pose.AUTO
@@ -133,7 +182,7 @@ func gather_from(from: Vector2) -> void:
 	for i in _pos.size():
 		_pos[i] = local + Vector2.from_angle(_phase[i]) * 3.0 * _r[i]
 		_vel[i] = Vector2.from_angle(_phase[i] * 3.0) * 90.0 * _r[i]
-		_alpha[i] = 1.0
+		_alpha[i] = float(_live[i])
 	_eye_alpha = 0.0
 	_last_global = global_position
 
@@ -144,7 +193,7 @@ func die() -> void:
 		return
 	_pose = Pose.DEAD
 	# El ojo se queda sin cuerpo: salta un poco y cae hasta el suelo que tenga debajo
-	_eye_vel = Vector2(_facing * 18.0, -80.0)
+	_eye_vel = Vector2(_facing * 22.0, -170.0)
 	_eye_resting = false
 	_eye_floor = INF
 	if is_inside_tree():
@@ -159,6 +208,11 @@ func die() -> void:
 	for i in _pos.size():
 		var out := _pos[i].normalized() if _pos[i].length_squared() > 0.01 else Vector2.UP
 		_vel[i] = out * (8.0 + 38.0 * absf(sin(_phase[i] * 5.0))) + Vector2(0.0, -35.0)
+
+
+## Centro del ojo, en coordenadas globales.
+func eye_global() -> Vector2:
+	return to_global(_eye_at)
 
 
 func is_dead() -> bool:
@@ -216,6 +270,13 @@ func _process(delta: float) -> void:
 	var flip := -1.0 if _aim.x < 0.0 else 1.0
 
 	for i in _pos.size():
+		if _live[i] == 0:
+			# Desprendido por el daño: cae y se apaga
+			if _alpha[i] > 0.0:
+				_vel[i] += Vector2(0.0, 220.0) * delta
+				_pos[i] += _vel[i] * delta - moved
+				_alpha[i] = maxf(_alpha[i] - delta * 1.4, 0.0)
+			continue
 		var r := _r[i]
 		var target: Vector2
 		var stiffness: float
@@ -358,7 +419,7 @@ func _draw() -> void:
 	# Masa oscura de fondo: da cuerpo a la bola sin dejar de verse los bits
 	if _pose == Pose.AUTO:
 		draw_set_transform(Vector2(0.0, (1.0 - _squash.y) * radius), 0.0, _squash)
-		_draw_disc(radius * (0.8 + 0.1 * _settle), Color(palette[0], 0.6), _wall_left / _squash.x, _wall_right / _squash.x)
+		_draw_disc(radius * (0.8 + 0.1 * _settle) * lerpf(0.55, 1.0, _mass), Color(palette[0], 0.6 * lerpf(0.5, 1.0, _mass)), _wall_left / _squash.x, _wall_right / _squash.x)
 		draw_set_transform(Vector2.ZERO)
 	for i in _trail_pos.size():
 		var at := to_local(_trail_pos[i]).floor()
