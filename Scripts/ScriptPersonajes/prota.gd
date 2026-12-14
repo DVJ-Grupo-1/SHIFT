@@ -1,6 +1,9 @@
 class_name Prota
 extends CharacterBody2D
 
+## Distancia máxima, en píxeles, que baja al empezar para apoyarse en el suelo.
+const MAX_DROP := 2000.0
+
 @export var health_comp: HealthComponent
 
 
@@ -15,3 +18,26 @@ func _ready() -> void:
 	ZoneState.restore.call_deferred(self)
 	# Arranque en quieto y pantallas de derrota y victoria
 	LevelFlow.ensure.call_deferred(self)
+	# Empieza siempre con los pies en el suelo, esté donde esté colocado en la escena
+	_drop_to_floor.call_deferred()
+
+
+## Baja al jugador hasta el suelo que tenga debajo. Hace falta porque el nivel
+## arranca congelado: si no, se quedaría flotando hasta la primera acción.
+func _drop_to_floor() -> void:
+	# Un frame de física: las colisiones del nivel ya están registradas y cualquier
+	# recolocación (punto de guardado, vuelta al lobby) ya se ha aplicado
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var start := global_position
+	if move_and_collide(Vector2.DOWN * MAX_DROP) == null:
+		# No hay suelo debajo: se queda donde lo pusieron
+		global_position = start
+		return
+	# Un movimiento tan largo solo se resuelve con unos píxeles de precisión:
+	# se remata con pasos cortos hasta quedar apoyado
+	for step: float in [16.0, 2.0, 0.25]:
+		move_and_collide(Vector2.DOWN * step)
+	velocity = Vector2.ZERO
+	reset_physics_interpolation()

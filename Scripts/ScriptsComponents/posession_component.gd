@@ -20,7 +20,8 @@ const DEFAULT_POSSESSION_TIME := 6.0
 @export var aim_line_length: float = 110.0
 
 @export_group("Heal")
-## Vida que recupera el jugador cada vez que posee un cuerpo.
+## Vida que recupera el jugador la primera vez que posee cada enemigo. Volver a
+## poseer al mismo ya no cura.
 @export var heal_on_possess: float = 20.0
 ## Extra por encadenar: poseer otro cuerpo antes de [member chain_window] segundos tras salir del anterior.
 @export var chain_bonus: float = 15.0
@@ -55,6 +56,8 @@ var _possession_time: float = 0.0
 var _host_time_limit: float = DEFAULT_POSSESSION_TIME
 ## Segundos desde que salió del último huésped (para la cadena).
 var _time_since_eject: float = 999.0
+## Enemigos (por id de instancia) que ya han curado al jugador en este nivel.
+var _healed_by: Dictionary = {}
 ## Segundos que faltan para poder volver a usar el salto de posesión.
 var _dash_ready_in: float = 0.0
 var _aim_line: Line2D
@@ -385,8 +388,12 @@ func _on_host_died() -> void:
 	host_died.emit()
 
 
-## Poseer cura; encadenar posesiones seguidas cura más.
+## Poseer a un enemigo por primera vez cura; si además se encadena con la
+## posesión anterior, cura más. Repetir con el mismo enemigo no cura.
 func _heal_on_possess(enemy: Node2D) -> void:
+	if _healed_by.has(enemy.get_instance_id()):
+		return
+	_healed_by[enemy.get_instance_id()] = true
 	var health := get_parent().get_node_or_null("HealthComponent") as HealthComponent
 	if health == null or health.is_dead:
 		return

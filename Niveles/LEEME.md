@@ -32,6 +32,7 @@ No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan
 | Qué | Dónde |
 |---|---|
 | Segundos que aguanta cada enemigo poseído (3 a 10) | `possession_time` en el `PossessedState` de su escena |
+| Vida al poseer a un enemigo por primera vez (y extra por encadenar) | `heal_on_possess`, `chain_bonus` en el `PosessionComponent` de `Scenes/Prota.tscn` |
 | Enfriamiento del salto de posesión | `dash_cooldown` en el `PosessionComponent` de `Scenes/Prota.tscn` |
 | Invencibilidad, duración y control en el aire del salto | `invincible_time`, `dash_duration`, `air_control` en `PossessDashState` de `Scenes/Prota.tscn` |
 | Impulso al ser expulsado de un huésped | `launch` en `EjectedState` de `Scenes/Prota.tscn` |
