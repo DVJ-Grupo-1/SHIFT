@@ -29,6 +29,9 @@ enum Pose { AUTO, ARROW, DEAD }
 ## Peso de los bits: cuánto cuelgan y se posan por la gravedad.
 @export var bit_gravity: float = 260.0
 
+## Capas de física que los bits tratan como pared (1 = el mundo).
+@export_flags_2d_physics var wall_mask: int = 1
+
 ## Cuerpo del que lee velocidad y suelo.
 var body: CharacterBody2D
 
@@ -49,6 +52,9 @@ var _squash: Vector2 = Vector2.ONE
 var _was_airborne: bool = false
 ## 0 = bola rodando o en el aire, 1 = posada del todo en el suelo.
 var _settle: float = 0.0
+## Paredes a cada lado, en x local. Los bits no las cruzan: se apilan.
+var _wall_left: float = -INF
+var _wall_right: float = INF
 var _last_global: Vector2
 var _look: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
@@ -153,6 +159,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 
+	_scan_walls()
 	var vel := body.velocity if is_instance_valid(body) else Vector2.ZERO
 	var on_floor := body.is_on_floor() if is_instance_valid(body) else true
 	var speed := vel.length()
@@ -195,14 +202,14 @@ func _process(delta: float) -> void:
 		var stiffness: float
 		var lag: float
 		if _pose == Pose.ARROW:
-			var u := cos(_a[i]) * r
-			var v := sin(_a[i]) * r / sqrt(maxf(1.0 - u * u, 0.02))
-			# Punta delante, astil estrecho y cola deshilachada
-			var width := lerpf(1.0, 0.0, (u - 0.15) / 0.85) if u > 0.15 else lerpf(0.42, 0.7, clampf(-u, 0.0, 1.0))
-			width *= 1.0 + 0.25 * sin(_time * 14.0 + _phase[i]) * clampf(-u, 0.0, 1.0)
-			target = Vector2(u * radius * 1.45, v * width * radius * 0.85 * flip).rotated(arrow_rot)
-			stiffness = 300.0
-			lag = 0.6 * clampf(-u, 0.0, 1.0) * looseness
+			# Estela: el ojo va en cabeza y los bits lo siguen en un cono que se
+			# estrecha hacia atrás. Los del núcleo, pegados al ojo; los del borde, al final.
+			var back := r * r
+			var side := sin(_a[i]) * (1.0 - 0.8 * back)
+			side *= 1.0 + 0.3 * sin(_time * 16.0 + _phase[i]) * back
+			target = Vector2(radius * (1.0 - 2.8 * back), side * radius * 0.75 * flip).rotated(arrow_rot)
+			stiffness = lerpf(320.0, 120.0, back)
+			lag = 0.7 * back * looseness
 		else:
 			var angle := _a[i] + _roll
 			var reach := r * radius * breathe * (1.0 + 0.07 * sin(_time * 3.1 + _phase[i]))
@@ -212,6 +219,13 @@ func _process(delta: float) -> void:
 				var low := clampf((target.y - (floor_y - radius)) / radius, 0.0, 1.0)
 				target.x *= 1.0 + 0.45 * _settle * low * low
 				target.y = minf(target.y, floor_y - 1.0)
+			# Lo que no cabe contra una pared se amontona hacia arriba
+			if target.x > _wall_right - 1.0:
+				var over := target.x - (_wall_right - 1.0)
+				target = Vector2(_wall_right - 1.0 - over * 0.2, target.y - over * 1.5)
+			elif target.x < _wall_left + 1.0:
+				var over := _wall_left + 1.0 - target.x
+				target = Vector2(_wall_left + 1.0 + over * 0.2, target.y - over * 1.5)
 			stiffness = lerpf(320.0, 80.0, r)
 			lag = r * r * r * looseness
 		var p := _pos[i] - moved * lag
@@ -220,6 +234,12 @@ func _process(delta: float) -> void:
 		v2.y += bit_gravity * r * delta
 		v2 *= exp(-lerpf(20.0, 9.0, r) * delta)
 		p += v2 * delta
+		if p.x > _wall_right - 1.0:
+			p.x = _wall_right - 1.0
+			v2 = Vector2(minf(v2.x, 0.0), v2.y - absf(v2.x) * 0.5)
+		elif p.x < _wall_left + 1.0:
+			p.x = _wall_left + 1.0
+			v2 = Vector2(maxf(v2.x, 0.0), v2.y - absf(v2.x) * 0.5)
 		if grounded and p.y > floor_y - 1.0:
 			p.y = floor_y - 1.0
 			v2.y = minf(v2.y, 0.0) * 0.3
@@ -230,8 +250,8 @@ func _process(delta: float) -> void:
 	# Ojo: mira hacia donde va o, quieto, hacia el cursor
 	var want := vel / maxf(speed, 1.0) if speed > 20.0 else (get_global_mouse_position() - global_position).limit_length(80.0) / 80.0
 	_look = _look.lerp(want, 1.0 - exp(-8.0 * delta))
-	var eye_target := _aim * radius * 0.35 if _pose == Pose.ARROW else offset + _look * 3.0
-	_eye_at = _eye_at.lerp(eye_target, 1.0 - exp(-18.0 * delta))
+	var eye_target := _aim * radius * 1.1 if _pose == Pose.ARROW else offset + _look * 3.0
+	_eye_at = _eye_at.lerp(eye_target, 1.0 - exp(-30.0 * delta))
 	_eye_alpha = minf(_eye_alpha + delta * 3.0, 1.0)
 	_blink_in -= delta
 	if _blink_in < -0.12:
@@ -245,6 +265,33 @@ func _process(delta: float) -> void:
 		_trail_pos.append(to_global(_pos[pick]))
 		_trail_life.append(0.4)
 	queue_redraw()
+
+
+## Busca la pared más cercana a cada lado, a dos alturas de la bola.
+func _scan_walls() -> void:
+	_wall_left = -INF
+	_wall_right = INF
+	# En el salto de posesión es una estela: no se apila contra nada
+	if _pose != Pose.AUTO or not is_inside_tree() or not is_instance_valid(body):
+		return
+	var space := get_world_2d().direct_space_state
+	var reach := radius * 2.2
+	for height: float in [-radius * 0.5, radius * 0.5]:
+		var from := global_position + Vector2(0.0, height)
+		for side: float in [-1.0, 1.0]:
+			var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(side * reach, 0.0), wall_mask, [body.get_rid()])
+			var hit := space.intersect_ray(query)
+			if hit.is_empty():
+				continue
+			# Las plataformas atravesables no son pared
+			var layer := hit["collider"] as TileMapLayer
+			if layer and OneWayPlatforms.is_one_way_at(layer, hit["position"], hit["normal"]):
+				continue
+			var x: float = (hit["position"] as Vector2).x - global_position.x
+			if side > 0.0:
+				_wall_right = minf(_wall_right, x)
+			else:
+				_wall_left = maxf(_wall_left, x)
 
 
 func _land() -> void:
@@ -278,7 +325,7 @@ func _draw() -> void:
 	# Masa oscura de fondo: da cuerpo a la bola sin dejar de verse los bits
 	if _pose == Pose.AUTO:
 		draw_set_transform(Vector2(0.0, (1.0 - _squash.y) * radius), 0.0, _squash)
-		_draw_disc(radius * (0.8 + 0.1 * _settle), Color(palette[0], 0.6))
+		_draw_disc(radius * (0.8 + 0.1 * _settle), Color(palette[0], 0.6), _wall_left / _squash.x, _wall_right / _squash.x)
 		draw_set_transform(Vector2.ZERO)
 	for i in _trail_pos.size():
 		var at := to_local(_trail_pos[i]).floor()
@@ -297,11 +344,15 @@ func _draw() -> void:
 
 
 ## Disco de píxeles enteros (sin suavizar), centrado en el origen.
-func _draw_disc(disc_radius: float, color: Color) -> void:
+## No pinta fuera de [param min_x]..[param max_x] (las paredes).
+func _draw_disc(disc_radius: float, color: Color, min_x: float = -INF, max_x: float = INF) -> void:
 	var rows := int(disc_radius)
 	for y in range(-rows, rows + 1):
 		var half := floorf(sqrt(disc_radius * disc_radius - y * y))
-		draw_rect(Rect2(-half, y, half * 2.0, 1.0), color)
+		var left := maxf(-half, min_x)
+		var right := minf(half, max_x)
+		if right > left:
+			draw_rect(Rect2(left, y, right - left, 1.0), color)
 
 
 func _draw_eye() -> void:

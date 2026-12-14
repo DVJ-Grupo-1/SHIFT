@@ -12,7 +12,7 @@ extends State
 ##     sí corregir un poco la trayectoria a los lados, y si toca a un enemigo lo posee.
 ## Termina al poseer a alguien o al tocar el suelo.
 
-@export var dash_speed: float = 520.0
+@export var dash_speed: float = 700.0
 ## Segundos de impulso recto, sin gravedad.
 @export var dash_duration: float = 0.25
 ## Segundos de invencibilidad desde que empieza el salto.
