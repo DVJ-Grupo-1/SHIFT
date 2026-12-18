@@ -42,6 +42,7 @@ func _process(_delta: float) -> void:
 	if active:
 		# Chasquido al encenderse
 		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, Color(1.0, 0.3, 0.25))
+		Sfx.play(self, Sfx.Id.ZAP, global_position, 0.8, -6.0)
 		GlowLight.flash(self, global_position, Color(1.0, 0.4, 0.3), 90.0, 0.2)
 
 
@@ -52,7 +53,15 @@ func danger_rect() -> Rect2:
 	return Rect2(_hitbox_shape.global_position - size * 0.5, size)
 
 
+## Zumbido del rayo mientras está encendido.
+var _hum: Node
+
+
 func _apply(active: bool) -> void:
+	if active and not is_instance_valid(_hum):
+		_hum = Sfx.loop(self, Sfx.Id.LASER_HUM, self)
+	elif not active:
+		Sfx.stop(_hum, 0.2)
 	if _light:
 		_light.visible = active
 	if _sparks:

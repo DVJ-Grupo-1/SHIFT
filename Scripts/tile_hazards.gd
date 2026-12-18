@@ -1,7 +1,8 @@
 class_name TileHazards
 extends Node
-## Trampas hechas con tiles: pinchos y rayos láser verticales del tileset
-## industrial. Reconoce esos tiles en cualquier TileMapLayer del nivel (da igual
+## Trampas hechas con tiles: púas electrificadas (los pinchos del tileset, con
+## corriente: son el cortafuegos del sistema y a un virus lo borra la descarga)
+## y rayos láser verticales del tileset industrial. Reconoce esos tiles en cualquier TileMapLayer del nivel (da igual
 ## en qué capa los hayan pintado) y daña a quien los toque, enemigos incluidos.
 ##
 ## También sabe decir si hay una trampa delante de un personaje
@@ -13,6 +14,9 @@ extends Node
 const GROUP := &"tile_hazards"
 ## Grupo de las barreras láser hechas con escena (Scenes/laser_barrier.tscn).
 const BARRIER_GROUP := &"laser_barriers"
+## Los cuerpos de este grupo no reciben daño de los pinchos (sí de láseres y
+## pistones) y la IA los pisa sin rodearlos. Lo lleva el robot de ruedas.
+const SPIKE_IMMUNE_GROUP := &"spike_immune"
 
 ## Textura del atlas cuyos tiles se consideran trampas.
 const HAZARD_TEXTURE := "tileset.png"
@@ -34,10 +38,19 @@ const LASER_AREA := Rect2(-2.0, -5.0, 4.0, 10.0)
 @export var hurts_enemies: bool = true
 
 const LASER_COLOR := Color(1.0, 0.3, 0.25)
+## Corriente de las púas: ámbar, para no confundirla con el rojo del láser.
+const SPIKE_COLOR := Color(1.0, 0.55, 0.2)
+## Altura de las puntas respecto al centro de la celda.
+const SPIKE_TIPS_Y := 1.0
+## Segundos entre dos trazados del arco eléctrico.
+const ARC_INTERVAL := 0.08
 
 var _layers: Array[TileMapLayer] = []
 ## Efectos de cada celda de láser: [{layer, cell, nodes}] (para apagarlos con el rayo animado)
 var _laser_fx: Array[Dictionary] = []
+## Arco eléctrico de cada tramo de púas: [{line, cells}]
+var _spike_arcs: Array[Dictionary] = []
+var _arc_in: float = 0.0
 ## instance_id del cuerpo -> instante (s) a partir del cual puede volver a recibir daño
 var _next_hit: Dictionary = {}
 var _clock: float = 0.0
@@ -67,7 +80,7 @@ static func danger_ahead(body: CharacterBody2D, direction_x: float, walks: bool 
 	area = area.grow_individual(0.0, 2.0, 0.0, 48.0 if walks else 4.0)
 	var tree := body.get_tree()
 	var hazards := tree.get_first_node_in_group(GROUP) as TileHazards
-	if hazards and hazards._has_hazard_in(area):
+	if hazards and hazards._has_hazard_in(area, body.is_in_group(SPIKE_IMMUNE_GROUP)):
 		return true
 	for barrier in tree.get_nodes_in_group(BARRIER_GROUP):
 		if barrier.has_method("danger_rect") and area.intersects(barrier.danger_rect()):
@@ -81,12 +94,17 @@ func _ready() -> void:
 		if _has_hazards(layer):
 			_layers.append(layer)
 			_decorate_lasers(layer)
+			_decorate_spikes(layer)
 	set_physics_process(not _layers.is_empty())
 
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	_sync_laser_fx()
+	_arc_in -= delta
+	if _arc_in <= 0.0:
+		_arc_in = ARC_INTERVAL
+		_redraw_arcs()
 	for body in _victims():
 		if _clock < _next_hit.get(body.get_instance_id(), 0.0):
 			continue
@@ -137,6 +155,61 @@ func _decorate_lasers(layer: TileMapLayer) -> void:
 			add_child(node)
 			node.global_position = center + node.position
 		_laser_fx.append({"layer": layer, "cell": cell, "nodes": nodes})
+
+
+# --- Efectos visuales de las púas --------------------------------------------
+
+## Electrifica cada tramo horizontal de púas: una luz ámbar, chispas en las
+## puntas y un arco que salta de una a otra.
+func _decorate_spikes(layer: TileMapLayer) -> void:
+	var tile := float(layer.tile_set.tile_size.x)
+	for cell in layer.get_used_cells():
+		if _static_kind(layer, cell) != Kind.SPIKES:
+			continue
+		var tips := layer.to_global(layer.map_to_local(cell)) + Vector2(0.0, SPIKE_TIPS_Y)
+		var sparks := ParticleFX.emitter(ParticleFX.Kind.SPARKS, SPIKE_COLOR)
+		sparks.amount = 3
+		sparks.direction = Vector2.UP
+		add_child(sparks)
+		sparks.global_position = tips
+
+		# Luz y arco: uno por tramo, desde su celda de más a la izquierda
+		if _static_kind(layer, cell + Vector2i.LEFT) == Kind.SPIKES:
+			continue
+		var cells := 1
+		while _static_kind(layer, cell + Vector2i(cells, 0)) == Kind.SPIKES:
+			cells += 1
+		var light := GlowLight.create_beam(SPIKE_COLOR, cells * tile + 20.0, 40.0, 0.7)
+		light.flicker = 0.35
+		add_child(light)
+		light.global_position = tips + Vector2((cells - 1) * tile * 0.5, 0.0)
+
+		var arc := Line2D.new()
+		arc.width = 1.0
+		arc.default_color = Color(1.0, 0.85, 0.55)
+		arc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		arc.z_index = 1
+		add_child(arc)
+		arc.global_position = tips - Vector2(tile * 0.5, 0.0)
+		_spike_arcs.append({"line": arc, "length": cells * tile})
+
+
+## Vuelve a trazar cada arco: un zigzag distinto cada vez, que no siempre
+## recorre el tramo entero.
+func _redraw_arcs() -> void:
+	for entry in _spike_arcs:
+		var line: Line2D = entry["line"]
+		var length: float = entry["length"]
+		var points := PackedVector2Array()
+		# A ratos se apaga: la corriente va a chispazos, no es un tubo de neón
+		if randf() < 0.75:
+			var from := randf_range(0.0, length * 0.4)
+			var to := randf_range(length * 0.6, length)
+			var x := from
+			while x < to:
+				points.append(Vector2(roundf(x), roundf(randf_range(-3.0, 2.0))))
+				x += randf_range(3.0, 6.0)
+		line.points = points
 
 
 ## Apaga los efectos de un láser animado mientras su rayo está apagado.
@@ -194,6 +267,7 @@ func _is_vulnerable(node: Node) -> bool:
 func _find_hazard(body: CharacterBody2D) -> Dictionary:
 	# 2 px de holgura: los pinchos tienen colisión y el cuerpo se queda apoyado encima sin solaparse
 	var body_area := body_rect(body).grow(2.0)
+	var spike_immune := body.is_in_group(SPIKE_IMMUNE_GROUP)
 	for layer in _layers:
 		var from := layer.local_to_map(layer.to_local(body_area.position))
 		var to := layer.local_to_map(layer.to_local(body_area.end))
@@ -201,7 +275,7 @@ func _find_hazard(body: CharacterBody2D) -> Dictionary:
 			for y in range(from.y, to.y + 1):
 				var cell := Vector2i(x, y)
 				var kind := _kind_at(layer, cell)
-				if kind == Kind.NONE:
+				if kind == Kind.NONE or (kind == Kind.SPIKES and spike_immune):
 					continue
 				var center := layer.to_global(layer.map_to_local(cell))
 				var area: Rect2 = SPIKES_AREA if kind == Kind.SPIKES else LASER_AREA
@@ -212,13 +286,14 @@ func _find_hazard(body: CharacterBody2D) -> Dictionary:
 
 ## ¿Hay algún tile de trampa dentro de [param area]? Cuenta la celda entera y
 ## los láseres aunque estén apagados: es para esquivarlos, no para dañar.
-func _has_hazard_in(area: Rect2) -> bool:
+func _has_hazard_in(area: Rect2, ignore_spikes: bool = false) -> bool:
 	for layer in _layers:
 		var from := layer.local_to_map(layer.to_local(area.position))
 		var to := layer.local_to_map(layer.to_local(area.end))
 		for x in range(from.x, to.x + 1):
 			for y in range(from.y, to.y + 1):
-				if _static_kind(layer, Vector2i(x, y)) != Kind.NONE:
+				var kind := _static_kind(layer, Vector2i(x, y))
+				if kind != Kind.NONE and not (ignore_spikes and kind == Kind.SPIKES):
 					return true
 	return false
 
@@ -226,8 +301,20 @@ func _has_hazard_in(area: Rect2) -> bool:
 static func body_rect(body: CharacterBody2D) -> Rect2:
 	for child in body.get_children():
 		var collision := child as CollisionShape2D
-		if collision and collision.shape is RectangleShape2D:
-			var size := (collision.shape as RectangleShape2D).size
+		if collision == null or collision.shape == null:
+			continue
+		var size := Vector2.ZERO
+		if collision.shape is RectangleShape2D:
+			size = (collision.shape as RectangleShape2D).size
+		elif collision.shape is CircleShape2D:
+			# Los drones: sin esto contaban como una caja de 12 px y el grande
+			# podía hundir medio cuerpo en una trampa sin que le hiciera nada
+			size = Vector2.ONE * (collision.shape as CircleShape2D).radius * 2.0
+		elif collision.shape is CapsuleShape2D:
+			var capsule := collision.shape as CapsuleShape2D
+			size = Vector2(capsule.radius * 2.0, capsule.height)
+		if size != Vector2.ZERO:
+			size *= collision.global_scale.abs()
 			return Rect2(collision.global_position - size * 0.5, size)
 	return Rect2(body.global_position - Vector2(6.0, 6.0), Vector2(12.0, 12.0))
 
@@ -300,6 +387,10 @@ func _hurt(body: CharacterBody2D, hit: Dictionary) -> void:
 	else:
 		Knockback.apply(body, Knockback.away_from(body, hazard_position, knockback))
 
-	var color := ParticleFX.NEUTRAL_COLOR if kind == Kind.SPIKES else Color(1.0, 0.3, 0.25)
+	var color := SPIKE_COLOR if kind == Kind.SPIKES else LASER_COLOR
 	ParticleFX.burst(self, ParticleFX.Kind.HIT, body.global_position, Vector2.UP, color)
+	if kind == Kind.SPIKES:
+		# Descarga: destello y chasquido eléctrico
+		GlowLight.flash(self, body.global_position, SPIKE_COLOR, 60.0, 0.2)
+		Sfx.play(self, Sfx.Id.ZAP, body.global_position)
 	AlertDirector.shake_camera(self, 3.0)

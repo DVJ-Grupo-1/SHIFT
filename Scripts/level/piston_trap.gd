@@ -138,6 +138,8 @@ func _land() -> void:
 	ParticleFX.burst(self, ParticleFX.Kind.DUST, bottom + Vector2(-10, 0))
 	ParticleFX.burst(self, ParticleFX.Kind.DUST, bottom + Vector2(10, 0))
 	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, bottom, Vector2.UP, COLOR)
+	Sfx.play(self, Sfx.Id.PISTON_SLAM, bottom)
+	Sfx.play(self, Sfx.Id.STEAM, bottom)
 	GlowLight.flash(self, bottom, COLOR, 50.0, 0.2)
 	# Solo tiembla la pantalla si el golpe cae cerca del jugador
 	var player := get_tree().get_first_node_in_group("player") as Node2D
