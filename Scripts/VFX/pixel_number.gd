@@ -24,8 +24,7 @@ const GLYPH_SIZE := Vector2i(3, 5)
 static func pop(context: Node, pos: Vector2, label: String, tint: Color) -> void:
 	if not is_instance_valid(context) or not context.is_inside_tree():
 		return
-	var tree := context.get_tree()
-	var host: Node = tree.current_scene if tree.current_scene else tree.root
+	var host := ParticleFX.world_host(context)
 	var number := PixelNumber.new()
 	number.text = label
 	number.color = tint

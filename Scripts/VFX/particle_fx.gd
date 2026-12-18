@@ -46,12 +46,24 @@ static var _unshaded: CanvasItemMaterial
 
 ## Color asociado al bando: cian para el jugador, naranja para los enemigos.
 static func team_color(team: TeamComponent) -> Color:
-	if team == null:
+	if not is_instance_valid(team):
 		return NEUTRAL_COLOR
 	return PLAYER_COLOR if team.team == TeamComponent.Team.PLAYER else ENEMY_COLOR
 
 
 ## Lanza una ráfaga en [param pos] (coordenadas globales) y la libera al acabar.
+## Nodo del que cuelgan los efectos sueltos (partículas, luces, líneas) del mundo
+## de [param context]. Normalmente es la escena; si el contexto vive en un
+## lienzo propio (el menú dibuja su «nivel» en un SubViewport), es ese lienzo:
+## colgados de la escena saldrían en otro sistema de coordenadas.
+static func world_host(context: Node) -> Node:
+	var tree := context.get_tree()
+	var viewport := context.get_viewport()
+	if viewport != null and viewport != tree.root:
+		return viewport
+	return tree.current_scene if tree.current_scene else tree.root
+
+
 ## [param context] es cualquier nodo dentro del árbol; solo se usa para localizar la escena.
 static func burst(
 		context: Node,
@@ -62,8 +74,7 @@ static func burst(
 	if not is_instance_valid(context) or not context.is_inside_tree():
 		return null
 
-	var tree := context.get_tree()
-	var host: Node = tree.current_scene if tree.current_scene else tree.root
+	var host := world_host(context)
 
 	var particles := CPUParticles2D.new()
 	configure(particles, kind, dir, tint)

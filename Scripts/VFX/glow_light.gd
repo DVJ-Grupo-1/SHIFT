@@ -38,9 +38,12 @@ static func create_beam(light_color: Color, length: float, thickness: float, lig
 static func flash(context: Node, pos: Vector2, light_color: Color, light_radius: float, duration: float = 0.25) -> void:
 	if not is_instance_valid(context) or not context.is_inside_tree():
 		return
-	var tree := context.get_tree()
-	var host: Node = tree.current_scene if tree.current_scene else tree.root
-	var light := create(light_color, light_radius, 1.6)
+	var host := ParticleFX.world_host(context)
+	# Con «reducir destellos» el fogonazo es más tenue y se apaga más despacio
+	var soft := GameSettings.reduce_flashes()
+	var light := create(light_color, light_radius, 0.5 if soft else 1.6)
+	if soft:
+		duration *= 2.0
 	host.add_child(light)
 	light.global_position = pos
 	var tween := light.create_tween()

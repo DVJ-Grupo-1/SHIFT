@@ -14,5 +14,6 @@ func get_path_astar(start_pos: Vector2, target_pos: Vector2) -> Array[Vector2]:
 	if not is_instance_valid(flying_graph):
 		flying_graph = get_tree().get_first_node_in_group("flying_graph") as FlyingGraph
 	if not flying_graph:
-		return []
+		# Sin grafo de vuelo (el menú no tiene tiles): en línea recta
+		return [target_pos]
 	return flying_graph.get_astar_path(start_pos, target_pos)

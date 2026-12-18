@@ -63,7 +63,12 @@ static func is_standing_on(body: CharacterBody2D) -> bool:
 		var collision := body.get_slide_collision(i)
 		if collision.get_normal().y > -0.7:
 			continue # No es suelo (pared o techo)
-		if not is_one_way_at(collision.get_collider() as TileMapLayer, collision.get_position(), collision.get_normal()):
+		var collider := collision.get_collider()
+		# Plataformas sueltas (las del menú) se marcan con el meta «one_way»
+		if collider is Object and (collider as Object).has_meta(&"one_way"):
+			found = true
+			continue
+		if not is_one_way_at(collider as TileMapLayer, collision.get_position(), collision.get_normal()):
 			return false # También pisa suelo macizo: no puede bajar por ahí
 		found = true
 	return found
