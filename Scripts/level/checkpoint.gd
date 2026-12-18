@@ -57,6 +57,7 @@ func save() -> void:
 	ZoneState.save(self, global_position + Vector2(0.0, -12.0))
 	if first_time:
 		ParticleFX.burst(self, ParticleFX.Kind.EJECT, global_position + Vector2(0.0, -18.0), Vector2.ZERO, ACTIVE_COLOR)
+		Sfx.play(self, Sfx.Id.CHECKPOINT, global_position)
 		GlowLight.flash(self, global_position + Vector2(0.0, -18.0), ACTIVE_COLOR, 90.0, 0.4)
 
 

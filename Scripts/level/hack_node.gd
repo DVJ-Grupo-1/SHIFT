@@ -86,6 +86,7 @@ func activate(silent: bool = false) -> void:
 	if silent:
 		return
 	ParticleFX.burst(self, ParticleFX.Kind.POSSESS, global_position, Vector2.ZERO, ACTIVE_COLOR)
+	Sfx.play(self, Sfx.Id.ACTIVATE, global_position)
 	ParticleFX.burst(self, ParticleFX.Kind.EJECT, global_position, Vector2.ZERO, ACTIVE_COLOR)
 	GlowLight.flash(self, global_position, ACTIVE_COLOR, 120.0, 0.45)
 	PixelNumber.pop(self, global_position + Vector2(0.0, -14.0), "%d" % active_count(self), ACTIVE_COLOR)

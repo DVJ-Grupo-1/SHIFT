@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://du0qodfngltas"
+path="res://.godot/imported/lucadialessandro-arcade-8bit-fx-159064.mp3-8950c8b0314f32b6af8ad4d6ecfd67e9.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/lucadialessandro-arcade-8bit-fx-159064.mp3"
+dest_files=["res://.godot/imported/lucadialessandro-arcade-8bit-fx-159064.mp3-8950c8b0314f32b6af8ad4d6ecfd67e9.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

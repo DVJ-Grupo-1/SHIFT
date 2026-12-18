@@ -107,6 +107,7 @@ func try_enter(player: Node2D) -> bool:
 	if not is_unlocked:
 		# Bloqueada: rechazo visible, el salto sigue de largo
 		ParticleFX.burst(self, ParticleFX.Kind.HIT, _sprite.global_position, Vector2.UP, LOCKED_COLOR)
+		Sfx.play(self, Sfx.Id.BLOCKED, _sprite.global_position)
 		return false
 	_complete(player)
 	return true
@@ -160,6 +161,7 @@ func _set_unlocked(value: bool, silent: bool = false) -> void:
 
 	if value and not silent:
 		ParticleFX.burst(self, ParticleFX.Kind.EJECT, _sprite.global_position, Vector2.ZERO, READY_COLOR)
+		Sfx.play(self, Sfx.Id.UNLOCK, _sprite.global_position)
 		GlowLight.flash(self, _sprite.global_position, READY_COLOR, 160.0, 0.5)
 		unlocked.emit()
 
@@ -179,6 +181,11 @@ func _complete(player: Node2D) -> void:
 	player.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
 
 	ParticleFX.burst(self, ParticleFX.Kind.POSSESS, _sprite.global_position, Vector2.ZERO, READY_COLOR)
+	# Terminar un nivel suena a triunfo; elegir uno en el lobby, solo a entrar
+	if self is LevelTerminal:
+		Sfx.play(self, Sfx.Id.POSSESS)
+	else:
+		Sfx.jingle(self, Sfx.Id.LEVEL_DONE)
 	ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, _sprite.global_position, Vector2.UP, READY_COLOR)
 	GlowLight.flash(self, _sprite.global_position, READY_COLOR, 220.0, 0.6)
 	AlertDirector.shake_camera(self, 4.0)

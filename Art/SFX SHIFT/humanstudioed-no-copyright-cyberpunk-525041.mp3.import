@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://clto7bel7y1lt"
+path="res://.godot/imported/humanstudioed-no-copyright-cyberpunk-525041.mp3-49f3c5dcc4a1bbffe31e1ebe5c8fe8da.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/humanstudioed-no-copyright-cyberpunk-525041.mp3"
+dest_files=["res://.godot/imported/humanstudioed-no-copyright-cyberpunk-525041.mp3-49f3c5dcc4a1bbffe31e1ebe5c8fe8da.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

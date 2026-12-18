@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://d4nacs4k65ex4"
+path="res://.godot/imported/freesound_community-metal-gear-solid-alarm-42627.mp3-2254b02ca6e8f082b5b60dc5c116c356.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/freesound_community-metal-gear-solid-alarm-42627.mp3"
+dest_files=["res://.godot/imported/freesound_community-metal-gear-solid-alarm-42627.mp3-2254b02ca6e8f082b5b60dc5c116c356.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

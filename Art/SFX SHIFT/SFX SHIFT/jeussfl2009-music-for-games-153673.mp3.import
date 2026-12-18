@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://5hie41v0frye"
+path="res://.godot/imported/jeussfl2009-music-for-games-153673.mp3-a1c2e241323c30c2c6c5f0ab1bf28127.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/jeussfl2009-music-for-games-153673.mp3"
+dest_files=["res://.godot/imported/jeussfl2009-music-for-games-153673.mp3-a1c2e241323c30c2c6c5f0ab1bf28127.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -72,6 +72,7 @@ func open(silent: bool = false) -> void:
 	var color := _accent()
 	ParticleFX.burst(self, ParticleFX.Kind.SPARKS, global_position + Vector2(0.0, size.y * 0.5), Vector2.UP, color)
 	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, color)
+	Sfx.play(self, Sfx.Id.GATE, global_position)
 	GlowLight.flash(self, global_position, color, maxf(size.x, size.y) * 1.6, 0.4)
 	AlertDirector.shake_camera(self, 2.5)
 	opened.emit()

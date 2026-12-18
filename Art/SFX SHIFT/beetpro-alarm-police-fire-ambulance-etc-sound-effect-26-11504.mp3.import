@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://c3dnxqkr48stv"
+path="res://.godot/imported/beetpro-alarm-police-fire-ambulance-etc-sound-effect-26-11504.mp3-cda796537a6ed58ee5cc79185a34f27d.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/beetpro-alarm-police-fire-ambulance-etc-sound-effect-26-11504.mp3"
+dest_files=["res://.godot/imported/beetpro-alarm-police-fire-ambulance-etc-sound-effect-26-11504.mp3-cda796537a6ed58ee5cc79185a34f27d.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

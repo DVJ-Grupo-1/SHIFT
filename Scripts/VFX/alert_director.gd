@@ -70,7 +70,7 @@ static func alarm_was_raised(context: Node) -> bool:
 static func shake_camera(context: Node, strength: float) -> void:
 	var director := get_instance(context)
 	if director:
-		director._shake_strength = maxf(director._shake_strength, strength)
+		director._shake_strength = maxf(director._shake_strength, strength * GameSettings.shake_scale())
 
 
 func _ready() -> void:
@@ -92,12 +92,14 @@ func report_alert(source: VisionNode) -> void:
 	if mode == Mode.COMBAT:
 		return
 	mode = Mode.COMBAT
+	# La primera vez salta la alarma entera; al reengancharse, más floja
+	Sfx.play(self, Sfx.Id.ALARM, null, 1.0, 0.0 if first_time else -7.0)
 	_apply_multipliers()
 	# El golpe de efecto (micro-pausa, sacudida, destello) es solo para la primera
 	# detección del nivel; las siguientes entran en combate sin interrumpir.
 	if first_time:
 		_hit_stop()
-		_shake_strength = maxf(_shake_strength, detection_shake)
+		_shake_strength = maxf(_shake_strength, detection_shake * GameSettings.shake_scale())
 		if is_instance_valid(source):
 			GlowLight.flash(self, source.global_position, AlertIndicator.ALERT_COLOR, 140.0, 0.35)
 	mode_changed.emit(mode)
@@ -187,6 +189,8 @@ func _hit_stop() -> void:
 func _update_atmosphere(delta: float) -> void:
 	_pulse_time += delta
 	var pulse := 0.6 + 0.4 * sin(_pulse_time * 9.0)
+	if GameSettings.reduce_flashes():
+		pulse = 0.8 # alarma fija, sin parpadeo
 
 	_vignette.visible = intensity > 0.0
 	_vignette.modulate = Color(vignette_color.r, vignette_color.g, vignette_color.b, vignette_color.a * intensity * pulse)

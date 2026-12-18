@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://drkcd1r7ivwux"
+path="res://.godot/imported/freesound_community-031451_galaktisk-time-signalwav-75201.mp3-26d42f1caf88abb7621fef9fbe3db0a7.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/freesound_community-031451_galaktisk-time-signalwav-75201.mp3"
+dest_files=["res://.godot/imported/freesound_community-031451_galaktisk-time-signalwav-75201.mp3-26d42f1caf88abb7621fef9fbe3db0a7.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

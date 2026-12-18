@@ -52,6 +52,8 @@ func _process(delta: float) -> void:
 	# Latido de alarma: la oscuridad oscila hacia el tono rojizo
 	_pulse_time += delta
 	var pulse := 0.65 + 0.35 * sin(_pulse_time * 9.0)
+	if GameSettings.reduce_flashes():
+		pulse = 0.8 # alarma fija, sin parpadeo
 	_modulate.color = darkness.lerp(alarm_tint, alarm_intensity * pulse)
 
 

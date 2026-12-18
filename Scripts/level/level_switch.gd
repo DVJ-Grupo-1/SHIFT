@@ -72,6 +72,7 @@ func activate(silent: bool = false) -> void:
 	if silent:
 		return
 	ParticleFX.burst(self, ParticleFX.Kind.EJECT, global_position, Vector2.ZERO, DONE_COLOR)
+	Sfx.play(self, Sfx.Id.ACTIVATE, global_position, 0.8)
 	GlowLight.flash(self, global_position, DONE_COLOR, 70.0, 0.35)
 	activated.emit()
 

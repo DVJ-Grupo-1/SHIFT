@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://rmqkrfpjfmd"
+path="res://.godot/imported/LOBBY_dark_ns-darkshadow-cyberpunk-206176.mp3-0b9204a169b13b67e3269ee97653df9e.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/LOBBY_dark_ns-darkshadow-cyberpunk-206176.mp3"
+dest_files=["res://.godot/imported/LOBBY_dark_ns-darkshadow-cyberpunk-206176.mp3-0b9204a169b13b67e3269ee97653df9e.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

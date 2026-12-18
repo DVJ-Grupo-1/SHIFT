@@ -78,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	_apply()
 	if was_closed or _step == 0:
 		ParticleFX.burst(self, ParticleFX.Kind.DUST, global_position + Vector2(0.0, FRAME_SIZE.y * 0.5))
+		Sfx.play(self, Sfx.Id.DOOR, global_position, 1.0 if was_closed else 0.8)
 
 
 func _apply() -> void:

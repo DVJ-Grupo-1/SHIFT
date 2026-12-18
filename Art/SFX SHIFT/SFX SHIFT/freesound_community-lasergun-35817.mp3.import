@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bow1l553v0r3r"
+path="res://.godot/imported/freesound_community-lasergun-35817.mp3-a5fba1326d8d38c1dc6b9ea6d8a4dd36.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/freesound_community-lasergun-35817.mp3"
+dest_files=["res://.godot/imported/freesound_community-lasergun-35817.mp3-a5fba1326d8d38c1dc6b9ea6d8a4dd36.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
