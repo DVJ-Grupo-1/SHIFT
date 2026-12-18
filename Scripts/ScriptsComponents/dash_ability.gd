@@ -7,8 +7,9 @@ extends HostAbility
 ## (DronFollowState), se ignora: velocidad, duración y espera se copian de él,
 ## para que embista igual poseído que por su cuenta.
 @export var speed: float = 288.0
-## Lanza también el ataque del cuerpo al embestir (la descarga del dron).
-@export var attack_on_use: bool = true
+## Lanza también el ataque del cuerpo al embestir. Desactivado: la descarga del
+## dron se carga aparte con el clic izquierdo (y se puede cargar mientras embiste).
+@export var attack_on_use: bool = false
 
 ## Rozamiento por segundo con que VelocityComponent frena a un cuerpo en retroceso.
 const KNOCKBACK_FRICTION := 3.0
@@ -30,8 +31,8 @@ func _ready() -> void:
 	_match_own_swoop()
 
 
-## Copia del picado que hace el cuerpo cuando lo lleva la IA su velocidad
-## (velocidad máxima × multiplicador de picado), duración y espera.
+## Copia de la embestida que hace el cuerpo cuando lo lleva la IA: su velocidad
+## (velocidad máxima × multiplicador), su longitud y su espera.
 func _match_own_swoop() -> void:
 	var body := get_parent()
 	if body == null:
@@ -48,7 +49,7 @@ func _match_own_swoop() -> void:
 	if swoop == null or _mover == null or swoop.swoop_trigger <= 0.0:
 		return
 	speed = _mover.max_speed * swoop.swoop_speed
-	duration = swoop.swoop_duration
+	duration = swoop.swoop_distance / maxf(speed, 1.0)
 	cooldown = swoop.swoop_cooldown
 
 
@@ -62,6 +63,7 @@ func _activate(direction: Vector2) -> void:
 	Knockback.apply(body, body.velocity, duration)
 	_drive(get_physics_process_delta_time())
 	ParticleFX.burst(self, ParticleFX.Kind.DASH, body.global_position, direction, ParticleFX.PLAYER_COLOR)
+	Sfx.play(self, Sfx.Id.SWOOP, body.global_position)
 	_trail = ParticleFX.emitter(ParticleFX.Kind.TRAIL, ParticleFX.PLAYER_COLOR)
 	body.add_child(_trail)
 	if attack_on_use:

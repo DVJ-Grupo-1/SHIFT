@@ -13,10 +13,10 @@
 [ext_resource type="Texture2D" uid="uid://llbf8lan34ox" path="res://Art/Turret/Down_turret.png" id="14_452pc"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_t818d"]
-size = Vector2(42, 37)
+size = Vector2(31.5, 27.75)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_a5ic5"]
-size = Vector2(42, 37)
+size = Vector2(31.5, 27.75)
 
 [node name="TurretEnemy" type="CharacterBody2D" unique_id=1996198322 groups=["TurretEnemy"]]
 collision_layer = 4
@@ -38,6 +38,7 @@ team_comp = NodePath("../../TeamComponent")
 vision_node = NodePath("../../VisionNode")
 escena_bala = ExtResource("4_qjled")
 fire_cooldown = 1.1
+bullet_speed = 100.0
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=522278141 node_paths=PackedStringArray("cannon", "muzzle", "team_comp")]
 script = ExtResource("5_qjled")
@@ -45,7 +46,8 @@ cannon = NodePath("../../Up_turret")
 muzzle = NodePath("../../Up_turret/Muzzle")
 team_comp = NodePath("../../TeamComponent")
 escena_bala = ExtResource("4_qjled")
-fire_cooldown = 0.25
+fire_cooldown = 0.18
+possession_time = 4.0
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("6_nux18")
@@ -54,23 +56,24 @@ script = ExtResource("6_nux18")
 script = ExtResource("8_otrou")
 
 [node name="HurtBoxComponent" type="Area2D" parent="." unique_id=1682065275 node_paths=PackedStringArray("health", "team")]
-position = Vector2(0, -10)
 script = ExtResource("10_di4xg")
 health = NodePath("../HealthComponent")
 team = NodePath("../TeamComponent")
+position = Vector2(0, -5.75)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1153290975]
-position = Vector2(0, -1.5)
 shape = SubResource("RectangleShape2D_t818d")
+position = Vector2(0, -1.125)
 
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=1849696083]
-position = Vector2(0, -11.5)
 shape = SubResource("RectangleShape2D_a5ic5")
+position = Vector2(0, -6.875)
 
 [node name="Up_turret" type="Sprite2D" parent="." unique_id=1435143547]
 texture_filter = 1
-position = Vector2(0, -16)
 texture = ExtResource("13_arj7c")
+position = Vector2(0, -10.25)
+scale = Vector2(0.75, 0.75)
 
 [node name="Muzzle" type="Marker2D" parent="Up_turret" unique_id=372196778]
 position = Vector2(14, 0)
@@ -78,18 +81,19 @@ position = Vector2(14, 0)
 [node name="Down_turret" type="Sprite2D" parent="." unique_id=1055449504]
 z_index = -1
 texture_filter = 1
-position = Vector2(-4, -1)
 texture = ExtResource("14_452pc")
+position = Vector2(-3, 1)
+scale = Vector2(0.75, 0.75)
 
 [node name="TurretPivot" type="Node2D" parent="." unique_id=1486011238]
-position = Vector2(-7, -17)
+position = Vector2(-5.25, -11)
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("follow_node", "robot_body") instance=ExtResource("11_msqwh")]
 vision_range = 210.0
-vision_angle = 60.0
 follow_node = NodePath("../Up_turret")
-eye_offset = Vector2(0, -16)
 robot_body = NodePath("..")
+vision_angle = 360.0
+eye_offset = Vector2(0, -10.25)
 
 [node name="EjectPoint" type="Marker2D" parent="." unique_id=1433922829]
-position = Vector2(0, -26)
+position = Vector2(0, -17.75)

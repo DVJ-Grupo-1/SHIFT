@@ -17,6 +17,7 @@
 [ext_resource type="SpriteFrames" uid="uid://bflqhvcbr5etu" path="res://addons/arcbit/frames/laser_small_blue.tres" id="13_grp0s"]
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://Scripts/ScriptsComponents/animation_component.gd" id="13_gs6i6"]
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://Scenes/vision_node.tscn" id="16_pa2v2"]
+[ext_resource type="Script" path="res://Scripts/ScriptsComponents/wheel_balance.gd" id="20_wheel"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_gs6i6"]
 atlas = ExtResource("1_mv1qq")
@@ -260,10 +261,9 @@ attack_comp = NodePath("../../LaserAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 anim_comp = NodePath("../../AnimationComponent")
-possessed_speed = 150.0
-possessed_attack_range = 150.0
 role = "FRANCOTIRADOR"
-possession_time = 5.0
+possessed_speed = 190.0
+possession_time = 7.0
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
 script = ExtResource("7_pa2v2")
@@ -271,7 +271,9 @@ script = ExtResource("7_pa2v2")
 [node name="VelocityComponent" type="Node" parent="." unique_id=1230862123 node_paths=PackedStringArray("body")]
 script = ExtResource("8_f5q1v")
 body = NodePath("..")
-max_speed = 90.0
+max_speed = 150.0
+acceleration = 7.0
+friction = 9.0
 
 [node name="HealthComponent" type="Node" parent="." unique_id=830055476]
 script = ExtResource("9_311lu")
@@ -289,6 +291,13 @@ script = ExtResource("11_kxhd3")
 laser = NodePath("ArcbitBeam2D")
 hitbox_shape = NodePath("ArcbitBeam2D/HitboxComponent/CollisionShape2D")
 attack_range = 60.0
+pierce_walls = true
+chargeable = true
+charge_time = 1.2
+charge_move_scale = 0.5
+charge_min_range = 40.0
+charge_max_range = 240.0
+recoil = 90.0
 
 [node name="ArcbitBeam2D" type="Node2D" parent="LaserAttackComponent" unique_id=1441058162]
 texture_filter = 1
@@ -313,6 +322,12 @@ disabled = true
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=652523931]
 position = Vector2(-1, 1)
 shape = SubResource("RectangleShape2D_8ug7u")
+
+[node name="WheelBalance" type="Node" parent="." node_paths=PackedStringArray("body", "sprite")]
+script = ExtResource("20_wheel")
+body = NodePath("..")
+sprite = NodePath("../AnimatedSprite2D")
+wheel_y = 9.5
 
 [node name="AnimationComponent" type="Node" parent="." unique_id=1017822239 node_paths=PackedStringArray("sprite", "velocity_comp", "health_comp", "attack_comp")]
 script = ExtResource("13_gs6i6")

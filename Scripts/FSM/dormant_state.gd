@@ -14,6 +14,7 @@ func enter(_msg: Dictionary = {}) -> void:
 	current_host = _msg.get("host")
 	if velocity_component:
 		velocity_component.stop()
+		velocity_component.keep_momentum = false
 		# Dentro del huésped el cuerpo no tiene física propia: sin esto la gravedad lo
 		# sigue acelerando y queda cada vez más hundido bajo el huésped, y los enemigos
 		# (que miran y apuntan a su posición) fallan.
@@ -31,22 +32,35 @@ func enter(_msg: Dictionary = {}) -> void:
 		possession_comp.host_died.connect(_on_host_died)
 
 func physics_update(_delta: float) -> void:
+	# El huésped puede cambiar sin salir (de un enchufe a su pareja)
+	if possession_comp and is_instance_valid(possession_comp.current_host):
+		current_host = possession_comp.current_host
 	if is_instance_valid(current_host) and body:
 		body.global_position = current_host.global_position
 	if not possession_comp or not body:
 		return
-	# Se acabó el tiempo que aguanta este cuerpo: expulsa al jugador, que cae indefenso
+	# Se acabó el tiempo que aguanta este cuerpo: expulsa al jugador, que cae
+	# indefenso... salvo que ya estuviera apuntando un salto: entonces salta igual.
 	if possession_comp.possession_expired():
-		_force_eject()
+		if possession_comp.is_aiming:
+			_dash_out()
+		else:
+			_force_eject()
 		return
 	# Al volver a pulsar posesión apunta a cámara lenta sin salir todavía del huésped;
 	# al soltar (o agotarse el tiempo) sale desde su posición e impulsa hacia el cursor
 	if Input.is_action_just_pressed("poseer"):
 		possession_comp.begin_aim()
 	if possession_comp.should_release_aim():
-		possession_comp.end_aim()
-		body.global_position = possession_comp.eject_from_host()
-		state_machine.transition_to("PossessDashState")
+		_dash_out()
+
+
+## Sale del huésped con un salto de posesión hacia el cursor.
+func _dash_out() -> void:
+	possession_comp.end_aim()
+	body.global_position = possession_comp.eject_from_host()
+	state_machine.transition_to("PossessDashState")
+
 
 func exit() -> void:
 	if possession_comp:

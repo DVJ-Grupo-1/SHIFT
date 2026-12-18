@@ -6,6 +6,9 @@ signal damaged(amount: float)
 signal died
 
 @export var max_health: float = 100.0
+## El juego es de morir de un golpe: cualquier daño mata. Desactívalo solo en un
+## personaje que deba aguantar varios (entonces cuenta [member max_health]).
+@export var one_hit: bool = true
 
 @export_group("Death")
 ## Explosión de partículas al morir.
@@ -27,7 +30,7 @@ func take_damage(amount: float) -> void:
 	if is_dead or amount <= 0.0:
 		return
 
-	current_health = maxf(current_health - amount, 0.0)
+	current_health = 0.0 if one_hit else maxf(current_health - amount, 0.0)
 	damaged.emit(amount)
 	health_changed.emit(current_health, max_health)
 
@@ -54,6 +57,8 @@ func _handle_death() -> void:
 		var color := ParticleFX.team_color(body.get_node_or_null("TeamComponent") as TeamComponent)
 		ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, body.global_position, Vector2.UP, color)
 		ParticleFX.burst(self, ParticleFX.Kind.SMOKE, body.global_position)
+		if not body.is_in_group("player"):
+			Sfx.play(self, Sfx.Id.ROBOT_DEATH, body.global_position)
 		GlowLight.flash(self, body.global_position, color, 110.0, 0.4)
 		AlertDirector.shake_camera(self, 6.0)
 

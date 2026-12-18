@@ -11,6 +11,9 @@ var is_locked: bool = false
 ## Fuerza hacia dónde mira el sprite (-1 izquierda, 1 derecha, 0 = según se mueva).
 ## Lo usan los enemigos que retroceden o se mueven de lado sin dejar de encarar al jugador.
 var facing_lock: float = 0.0
+## Píxeles que recorre a pie entre paso y paso (sonido). 0 = no suena al andar.
+@export var footstep_distance: float = 0.0
+var _step_left: float = 0.0
 var is_attack_locked: bool = false
 var _one_shot_token: int = 0
 
@@ -23,13 +26,20 @@ func _ready() -> void:
 		attack_comp.attack_started.connect(_on_attack_started)
 		attack_comp.attack_finished.connect(_on_attack_finished)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not sprite or not velocity_comp or not velocity_comp.body:
 		return
 	if is_locked or is_attack_locked or (health_comp and health_comp.is_dead):
 		return
 	var body := velocity_comp.body
-	var vel := body.velocity
+	# Sin el retroceso del disparo: un empujón hacia atrás no le hace darse la vuelta
+	var vel: Vector2 = velocity_comp.own_velocity() if velocity_comp.has_method("own_velocity") else body.velocity
+
+	if footstep_distance > 0.0 and body.is_on_floor() and absf(vel.x) > 10.0:
+		_step_left -= absf(vel.x) * delta
+		if _step_left <= 0.0:
+			_step_left = footstep_distance
+			Sfx.play(self, Sfx.Id.STEP, body.global_position)
 
 	if facing_lock != 0.0:
 		sprite.flip_h = facing_lock < 0.0

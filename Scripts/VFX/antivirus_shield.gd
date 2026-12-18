@@ -27,6 +27,7 @@ func _process(delta: float) -> void:
 	if _active and not protected:
 		# El escudo cae: se ve y se oye que ese cuerpo ya es vulnerable
 		ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, COLOR)
+		Sfx.play(self, Sfx.Id.SHOCK, global_position)
 		GlowLight.flash(self, global_position, COLOR, 70.0, 0.35)
 	_active = protected
 	visible = protected

@@ -77,3 +77,4 @@ func _shoot(target_pos: Vector2) -> void:
 	if bullet_hitbox:
 		bullet_hitbox.damage = bullet_damage
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, muzzle.global_position, dir, ParticleFX.team_color(team_comp))
+	Sfx.play(self, Sfx.Id.TURRET, muzzle.global_position)

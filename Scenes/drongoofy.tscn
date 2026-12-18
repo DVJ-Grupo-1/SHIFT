@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cdh1rn10bqht8"]
 
 [ext_resource type="Texture2D" uid="uid://c0lhv4t1f32l2" path="res://Art/drongoofy/elec_drone_atk.png" id="1_su25c"]
+[ext_resource type="Texture2D" uid="uid://db7dr6jfxvnvu" path="res://Art/drongoofy/elec_drone_death.png" id="20_death"]
 [ext_resource type="Texture2D" uid="uid://bjqg0bpujibjc" path="res://Art/drongoofy/elec_drone_charging.png" id="2_w8wl5"]
 [ext_resource type="Texture2D" uid="uid://c2ugtprlpraaw" path="res://Art/drongoofy/elec_drone_idle.png" id="3_5tfyb"]
 [ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://Scripts/FSM/state_machine.gd" id="4_qlld1"]
@@ -100,8 +101,27 @@ region = Rect2(16, 0, 16, 32)
 atlas = ExtResource("3_5tfyb")
 region = Rect2(32, 0, 16, 32)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_death0"]
+atlas = ExtResource("20_death")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_death1"]
+atlas = ExtResource("20_death")
+region = Rect2(32, 0, 32, 32)
+
 [sub_resource type="SpriteFrames" id="SpriteFrames_8ug7u"]
 animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_death0")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_death1")
+}],
+"loop": false,
+"name": &"death",
+"speed": 6.0
+}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_1a7ug")
@@ -197,7 +217,7 @@ collision_layer = 4
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=107202636]
 sprite_frames = SubResource("SpriteFrames_8ug7u")
-animation = &"attack"
+animation = &"idle"
 
 [node name="TerrainCollision" type="CollisionShape2D" parent="." unique_id=147149666]
 shape = SubResource("CircleShape2D_w060r")
@@ -219,9 +239,9 @@ team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
-possessed_speed = 210.0
 role = "INFILTRADOR"
-possession_time = 8.0
+possessed_speed = 110.0
+possession_time = 6.0
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=143047502 node_paths=PackedStringArray("pathfind_comp", "velocity_comp", "attack_comp", "vision_node", "sprite")]
 script = ExtResource("7_w8wl5")
@@ -237,8 +257,8 @@ script = ExtResource("8_mskw2")
 [node name="VelocityComponent" type="Node" parent="." unique_id=2110080519 node_paths=PackedStringArray("body")]
 script = ExtResource("9_cpx4c")
 body = NodePath("..")
-max_speed = 120.0
 use_gravity = false
+max_speed = 60.0
 
 [node name="HealthComponent" type="Node" parent="." unique_id=1765750873]
 script = ExtResource("10_yngja")
@@ -266,9 +286,13 @@ position = Vector2(-66, -45)
 script = ExtResource("14_w8wl5")
 hitbox_shape = NodePath("HitboxComponent/CollisionShape2D")
 visual_indicator = NodePath("../electrical_area")
-attack_duration = 1.0
-attack_range = 72.0
 move_while_attacking = true
+attack_duration = 1.0
+cooldown = 1.5
+attack_range = 44.0
+chargeable = true
+charge_time = 1.0
+charge_move_scale = 0.8
 
 [node name="HitboxComponent" type="Area2D" parent="AttackComponent" unique_id=1257016446 node_paths=PackedStringArray("team")]
 position = Vector2(66, 45)

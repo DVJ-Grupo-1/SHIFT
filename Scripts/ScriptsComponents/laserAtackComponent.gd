@@ -3,8 +3,13 @@ extends MeleeAttackComponent
 ## Ataque de rayo: carga (el enemigo se queda quieto), dispara y solo entonces
 ## activa el hitbox. Usa un ArcbitBeam2D como visual.
 ##
-## El rayo se detiene en la primera pared: ni se dibuja, ni ilumina, ni hace
-## daño más allá. Las plataformas atravesables no lo cortan.
+## Por defecto el rayo se detiene en la primera pared: ni se dibuja, ni ilumina,
+## ni hace daño más allá (las plataformas atravesables no lo cortan). Con
+## [member pierce_walls] las atraviesa todas.
+##
+## Con el jugador dentro ([member chargeable]) el disparo se carga: mientras se
+## mantiene pulsado, un indicador azul translúcido enseña hasta dónde llegaría
+## el rayo si se soltara en ese momento, y al soltar sale al instante.
 
 ## Propiedades con las que distintas versiones del rayo exponen su tiempo de carga.
 const _CHARGE_PROPERTIES: Array[StringName] = [&"charge_duration", &"charge_time", &"warmup_time"]
@@ -13,6 +18,15 @@ const _CHARGE_PROPERTIES: Array[StringName] = [&"charge_duration", &"charge_time
 @export var horizontal_only: bool = true
 ## Capas de física que cortan el rayo (paredes y compuertas).
 @export_flags_2d_physics var wall_mask: int = 1
+## El rayo atraviesa las paredes (el robot sigue sin ver a través de ellas).
+@export var pierce_walls: bool = false
+## Alcance del rayo cargado: sin carga y con la carga completa.
+@export var charge_min_range: float = 40.0
+@export var charge_max_range: float = 240.0
+## Retroceso (px/s) que sufre quien dispara cuando el rayo sale. 0 = ninguno.
+@export var recoil: float = 0.0
+
+const CHARGE_COLOR := Color(0.35, 0.75, 1.0, 0.3)
 
 ## Longitud mínima del rayo, aunque dispare pegado a una pared.
 const MIN_REACH := 4.0
@@ -23,6 +37,9 @@ var _base_charge_time: float = -1.0
 var _beam_fx: Array[Node2D] = []
 ## Longitud real del disparo en curso: attack_range, o menos si hay una pared.
 var _reach: float = 0.0
+## Alcance máximo del disparo en curso (attack_range, o el del ataque cargado).
+var _shot_range: float = 0.0
+var _indicator: Polygon2D
 
 
 func _ready() -> void:
@@ -45,11 +62,12 @@ func cancel_attack() -> void:
 
 
 func try_attack(direction: Vector2) -> void:
-	if not can_attack or not hitbox_shape or not laser:
-		return
-	if laser.has_method("is_active") and laser.is_active():
-		return
+	_shoot(direction, attack_range, false)
 
+
+## Orienta el componente (rayo, hitbox e indicador) hacia [param direction] y
+## devuelve la dirección real del disparo.
+func _aim(direction: Vector2) -> Vector2:
 	var aim_dir := direction.normalized() if direction != Vector2.ZERO else Vector2.RIGHT
 	if horizontal_only:
 		aim_dir = Vector2.LEFT if aim_dir.x < 0.0 else Vector2.RIGHT
@@ -58,6 +76,21 @@ func try_attack(direction: Vector2) -> void:
 	else:
 		scale = Vector2.ONE
 		rotation = aim_dir.angle()
+	return aim_dir
+
+
+## Dispara con alcance [param max_range]. Con [param instant] el rayo sale sin
+## su fase de carga (el ataque cargado del jugador ya se ha cargado a mano).
+func _shoot(direction: Vector2, max_range: float, instant: bool) -> void:
+	if not can_attack or not hitbox_shape or not laser:
+		return
+	if laser.has_method("is_active") and laser.is_active():
+		if not instant:
+			return
+		laser.stop()
+
+	var aim_dir := _aim(direction)
+	_shot_range = max_range
 
 	# is_attacking queda activo desde la carga: el enemigo no se mueve mientras apunta.
 	var token := _begin_attack(aim_dir)
@@ -69,8 +102,14 @@ func try_attack(direction: Vector2) -> void:
 	_reach = _measure_reach(aim_dir)
 	laser.length = _reach
 	_fit_hitbox()
-	laser.fire()
-	_spawn_charge_fx()
+	if instant and "use_charge" in laser:
+		var had_charge: bool = laser.use_charge
+		laser.use_charge = false
+		laser.fire()
+		laser.use_charge = had_charge
+	else:
+		laser.fire()
+		_spawn_charge_fx()
 
 	while is_inside_tree() and token == _attack_token and is_instance_valid(laser) \
 			and laser.state == ArcbitBeam2D.State.CHARGE:
@@ -89,6 +128,7 @@ func try_attack(direction: Vector2) -> void:
 	# El hitbox solo hace daño mientras el rayo ya se ve disparado.
 	_set_hitbox_active(true)
 	_spawn_attack_fx(aim_dir)
+	_kick_back(aim_dir)
 
 	_start_beam_fx()
 
@@ -108,11 +148,13 @@ func try_attack(direction: Vector2) -> void:
 func _spawn_attack_fx(direction: Vector2) -> void:
 	var color := _fx_color()
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, global_position, direction, color)
+	Sfx.play(self, Sfx.Id.LASER, global_position)
 	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, laser.global_position + direction * _reach, direction, color)
 
 
 ## Energía concentrándose en la boca del arma mientras carga.
 func _spawn_charge_fx() -> void:
+	Sfx.play(self, Sfx.Id.CHARGE_UP, global_position)
 	var charge := ParticleFX.burst(self, ParticleFX.Kind.POSSESS, global_position, Vector2.ZERO, _fx_color())
 	if charge:
 		charge.emission_sphere_radius = 14.0
@@ -130,7 +172,7 @@ func _start_beam_fx() -> void:
 	var origin := laser.position
 	# Una única luz alargada que cubre el rayo entero.
 	# Cortado por una pared, el resplandor no sobresale por el otro lado.
-	var glow_length := _reach + (30.0 if _reach >= attack_range else 6.0)
+	var glow_length := _reach + (30.0 if _reach >= _shot_range else 6.0)
 	var light := GlowLight.create_beam(color, glow_length, 76.0, 1.2)
 	light.flicker = 0.25
 	light.position = origin + Vector2(_reach * 0.5, 0.0)
@@ -173,7 +215,9 @@ func _measure_reach(direction: Vector2) -> float:
 	var shooter := get_parent() as Node2D
 	if shooter:
 		start -= direction * maxf((muzzle - shooter.global_position).dot(direction), 0.0)
-	var end := muzzle + direction * attack_range
+	var end := muzzle + direction * _shot_range
+	if pierce_walls:
+		return _shot_range
 	var space := get_world_2d().direct_space_state
 	var ignored: Array[RID] = []
 	for i in 8:
@@ -192,8 +236,50 @@ func _measure_reach(direction: Vector2) -> float:
 			if (end - start).dot(direction) <= 0.0:
 				break
 			continue
-		return clampf((hit["position"] - muzzle).dot(direction), MIN_REACH, attack_range)
-	return attack_range
+		return clampf((hit["position"] - muzzle).dot(direction), MIN_REACH, _shot_range)
+	return _shot_range
+
+
+# --- Ataque cargado (jugador) --------------------------------------------------
+
+func _on_charge_started(direction: Vector2) -> void:
+	if _indicator == null:
+		_indicator = Polygon2D.new()
+		_indicator.color = CHARGE_COLOR
+		_indicator.z_index = ParticleFX.Z_INDEX
+		var unshaded := CanvasItemMaterial.new()
+		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_indicator.material = unshaded
+		add_child(_indicator)
+	_indicator.visible = true
+	_aim(direction)
+
+
+## El indicador ocupa justo lo que ocuparía el rayo si se soltara ahora.
+func _on_charge_updated(direction: Vector2) -> void:
+	_aim(direction)
+	if _indicator == null or laser == null:
+		return
+	var length := _charged_range(charge_ratio())
+	var rect := hitbox_shape.shape as RectangleShape2D
+	var half_height := rect.size.y * 0.5 if rect else 4.0
+	var origin: Vector2 = laser.position + Vector2(0.0, hitbox_shape.position.y)
+	_indicator.polygon = PackedVector2Array([
+		origin + Vector2(0.0, -half_height), origin + Vector2(length, -half_height),
+		origin + Vector2(length, half_height), origin + Vector2(0.0, half_height)])
+
+
+func _on_charge_ended() -> void:
+	if _indicator:
+		_indicator.visible = false
+
+
+func _fire_charged(direction: Vector2, ratio: float) -> void:
+	_shoot(direction, _charged_range(ratio), true)
+
+
+func _charged_range(ratio: float) -> float:
+	return lerpf(charge_min_range, maxf(charge_max_range, charge_min_range), ratio)
 
 
 ## Ajusta el hitbox a la longitud del disparo (cambia al poseer al robot o si hay una pared).
@@ -207,3 +293,14 @@ func _fit_hitbox() -> void:
 		rect.size.x = _reach
 		hitbox_shape.shape = rect
 	hitbox_shape.position.x = _reach * 0.5
+
+
+## El disparo empuja hacia atrás a quien lo hace (y un poco más si la carga iba llena).
+func _kick_back(aim_dir: Vector2) -> void:
+	if recoil <= 0.0:
+		return
+	var strength := recoil * (1.0 + clampf(_shot_range / maxf(charge_max_range, 1.0), 0.0, 1.0) * 0.6)
+	for child in get_parent().get_children():
+		if child is VelocityComponent:
+			child.add_recoil(Vector2(-signf(aim_dir.x) * strength, 0.0))
+			return

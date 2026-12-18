@@ -65,3 +65,5 @@ func _shoot(target_pos: Vector2) -> void:
 	if "speed" in bala:
 		bala.speed = bullet_speed
 	ParticleFX.burst(self, ParticleFX.Kind.MUZZLE, muzzle.global_position, dir, ParticleFX.team_color(team_comp))
+	# La ráfaga sube un poco de tono con cada bala
+	Sfx.play(self, Sfx.Id.TURRET, muzzle.global_position, 1.0 + 0.07 * (maxi(burst_size, 1) - _burst_left))

@@ -14,6 +14,8 @@ func _on_area_entered(area: Area2D) -> void:
 		return
 	
 	var hitbox := area as HitboxComponent
+	if hitbox.damage <= 0.0:
+		return
 	if hitbox.hits_everyone or (team and hitbox.team and team.is_hostile_to(hitbox.team)):
 		if health:
 			var was_dead := health.is_dead

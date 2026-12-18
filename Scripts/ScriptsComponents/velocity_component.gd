@@ -20,7 +20,21 @@ var combat_multiplier: float = 1.0
 ## Fracción del control lateral disponible (1 = normal). El salto de posesión la
 ## baja mientras cae, para que solo se pueda corregir un poco la trayectoria.
 var control_scale: float = 1.0
+## Impulso del salto de posesión: la velocidad no se toca (ni control, ni
+## rozamiento, ni gravedad), así el salto mide lo mismo en cualquier dirección.
+var velocity_locked: bool = false
+## Tras el impulso conserva la inercia horizontal en vez de frenar en seco: en
+## el aire apenas se pierde y al tocar suelo se apaga en un momento. Se
+## desactiva solo cuando el cuerpo ya va a su velocidad normal.
+var keep_momentum: bool = false
+var _momentum_floor_time: float = 0.0
 var _was_on_floor: bool = true
+
+## Rozamiento (s^-1) de la inercia conservada, en el aire y en el suelo.
+const MOMENTUM_AIR_DRAG := 1.0
+const MOMENTUM_FLOOR_DRAG := 5.0
+## Segundos en el suelo tras los que la inercia deja de conservarse.
+const MOMENTUM_FLOOR_TIME := 0.3
 ## Tiempo restante de retroceso: mientras dure, no obedece a desired_direction.
 var _knockback_timer: float = 0.0
 
@@ -37,6 +51,7 @@ func jump() -> void:
 		var airborne := not body.is_on_floor()
 		body.velocity.y = jump_velocity
 		jumps_remaining -= 1
+		Sfx.play(self, Sfx.Id.DOUBLE_JUMP if airborne else Sfx.Id.JUMP, body.global_position)
 		if airborne and prota and prota.swarm:
 			prota.swarm.thrust(Vector2.DOWN)
 		else:
@@ -72,12 +87,16 @@ func _physics_process(delta: float) -> void:
 			# En retroceso: conserva el empujón (con un poco de rozamiento) y no hay control
 			_knockback_timer -= delta
 			body.velocity.x = lerpf(body.velocity.x, 0.0, clampf(3.0 * delta, 0.0, 1.0))
+		elif velocity_locked:
+			pass
+		elif keep_momentum:
+			_apply_momentum(delta)
 		else:
 			var weight := acceleration if desired_direction.x != 0.0 else friction
 			var t := clampf(weight * delta, 0.0, 1.0)
 			body.velocity.x = lerpf(body.velocity.x, desired_direction.x * max_speed * combat_multiplier * control_scale, t)
 
-		if not body.is_on_floor() and not gravity_paused:
+		if not body.is_on_floor() and not gravity_paused and not velocity_locked:
 			body.velocity.y += gravity * delta
 	else:
 		var weight := acceleration if desired_direction != Vector2.ZERO else friction
@@ -91,6 +110,39 @@ func _physics_process(delta: float) -> void:
 	if on_floor and not _was_on_floor and use_gravity:
 		_spawn_dust()
 	_was_on_floor = on_floor
+
+
+## Movimiento lateral conservando la inercia de un salto de posesión: lo que
+## exceda de la velocidad normal se pierde poco a poco, no de golpe.
+func _apply_momentum(delta: float) -> void:
+	var on_floor := body.is_on_floor()
+	var top := max_speed * combat_multiplier
+	var drag := MOMENTUM_FLOOR_DRAG if on_floor else MOMENTUM_AIR_DRAG
+	var dir := desired_direction.x
+	var vx := body.velocity.x
+	var fast := absf(vx) > top
+	if dir == 0.0:
+		vx = lerpf(vx, 0.0, clampf(drag * delta, 0.0, 1.0))
+	elif fast and signf(vx) == signf(dir):
+		# Empujando a favor no se gana velocidad, pero tampoco se pierde tan deprisa
+		vx = lerpf(vx, dir * top, clampf(drag * delta, 0.0, 1.0))
+	else:
+		# Corregir o frenar: en el aire con el poco control que deja el salto
+		var rate := acceleration * top if on_floor else top * control_scale * 4.0
+		vx = move_toward(vx, dir * top, rate * delta)
+	body.velocity.x = vx
+
+	if on_floor:
+		_momentum_floor_time += delta
+	if _momentum_floor_time >= MOMENTUM_FLOOR_TIME or (on_floor and absf(vx) <= top):
+		keep_momentum = false
+		_momentum_floor_time = 0.0
+
+
+## Empieza a conservar la inercia horizontal que lleve el cuerpo ahora mismo.
+func start_momentum() -> void:
+	keep_momentum = true
+	_momentum_floor_time = 0.0
 
 
 func _spawn_dust() -> void:

@@ -303,6 +303,9 @@ func _move_towards(body: CharacterBody2D, target: Vector2) -> void:
 	var delta_x := target.x - body.global_position.x
 	# Con el objetivo justo encima o debajo no hay hacia dónde andar: se queda quieto en vez de temblar
 	var dir_x := signf(delta_x) if absf(delta_x) > 4.0 else 0.0
+	# Ni persiguiendo se mete en una trampa: se planta al borde y espera
+	if dir_x != 0.0 and body.is_on_floor() and TileHazards.danger_ahead(body, dir_x):
+		dir_x = 0.0
 	velocity_comp.set_direction(Vector2(dir_x, 0.0))
 
 	if jump_sensor and dir_x != 0.0:

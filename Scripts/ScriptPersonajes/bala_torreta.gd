@@ -16,13 +16,16 @@ func _ready() -> void:
 	add_child(GlowLight.create(ParticleFX.ENEMY_COLOR, 36.0, 0.9))
 
 	# Seguridad por si queda dando vueltas fuera de vista
-	get_tree().create_timer(max_lifetime).timeout.connect(queue_free)
+	get_tree().create_timer(max_lifetime, false).timeout.connect(queue_free)
 
 func setup(shoot_direction: Vector2, shooter_team: TeamComponent) -> void:
 	direction = shoot_direction.normalized()
 	rotation = direction.angle()
-	if hitbox and shooter_team:
-		hitbox.team = shooter_team
+	# Copia propia del bando: la bola no depende de que la torreta siga viva ni
+	# cambia de bando si poseen la torreta en pleno vuelo
+	var own_hitbox := get_node_or_null("HitboxComponent") as HitboxComponent
+	if own_hitbox and is_instance_valid(shooter_team):
+		own_hitbox.team = ProjectileTeam.copy_for(self, shooter_team)
 
 func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
@@ -37,11 +40,12 @@ func _on_body_entered(_body: Node2D) -> void:
 
 func _on_hitbox_area_entered(area: Area2D) -> void:
 	# Solo se destruye si golpea a alguien del bando contrario (ignora a la propia torreta)
-	if area is HurtboxComponent and hitbox and hitbox.team:
+	if area is HurtboxComponent and hitbox and is_instance_valid(hitbox.team):
 		if area.team and hitbox.team.is_hostile_to(area.team):
 			_explode()
 
 func _explode() -> void:
-	var color := ParticleFX.team_color(hitbox.team if hitbox else null)
+	var color := ParticleFX.team_color(hitbox.team if hitbox and is_instance_valid(hitbox.team) else null)
 	ParticleFX.burst(self, ParticleFX.Kind.IMPACT, global_position, direction, color)
+	Sfx.play(self, Sfx.Id.IMPACT, global_position, 1.3)
 	queue_free()

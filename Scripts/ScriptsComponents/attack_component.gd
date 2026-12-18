@@ -26,6 +26,22 @@ var combat_multiplier: float = 1.0
 ## Cada ataque recibe un token; si cambia durante una espera, el ataque fue cancelado.
 var _attack_token: int = 0
 
+@export_group("Charged (possessed)")
+## Con el jugador dentro, el ataque se carga: empieza al pulsar atacar y se
+## suelta al dejar de pulsar. Cada variante decide qué crece con la carga
+## (alcance del láser, radio de la descarga...).
+@export var chargeable: bool = false
+## Segundos de carga para llegar al máximo. Se puede seguir manteniendo después.
+@export var charge_time: float = 1.2
+## Fracción de la velocidad de movimiento mientras se carga.
+@export_range(0.1, 1.0) var charge_move_scale: float = 1.0
+
+## Cargando un ataque (solo con el jugador dentro).
+var is_charging: bool = false
+var _charge_elapsed: float = 0.0
+## Zumbido que suena mientras se carga.
+var _charge_sound: Node
+
 
 func _ready() -> void:
 	_set_hitbox_active(false)
@@ -39,7 +55,79 @@ func should_lock_movement() -> bool:
 	return is_attacking and not move_while_attacking
 
 
+# --- Ataque cargado ----------------------------------------------------------
+
+## Empieza a cargar. Devuelve false si el ataque no es cargable o está en enfriamiento.
+func begin_charge(direction: Vector2) -> bool:
+	if not chargeable or is_charging or not can_attack:
+		return false
+	is_charging = true
+	_charge_elapsed = 0.0
+	_on_charge_started(direction)
+	_charge_sound = Sfx.loop(self, Sfx.Id.CHARGE, self)
+	_on_charge_updated(direction)
+	# El zumbido de la carga sube de tono según se llena
+	Sfx.set_pitch(_charge_sound, Sfx.Id.CHARGE, 0.75 + 0.9 * charge_ratio())
+	return true
+
+
+## Llamar cada frame de física mientras se mantiene pulsado atacar.
+func update_charge(direction: Vector2, delta: float) -> void:
+	if not is_charging:
+		return
+	_charge_elapsed += delta
+	_on_charge_updated(direction)
+	# El zumbido de la carga sube de tono según se llena
+	Sfx.set_pitch(_charge_sound, Sfx.Id.CHARGE, 0.75 + 0.9 * charge_ratio())
+
+
+## Suelta el ataque con lo que lleve cargado.
+func release_charge(direction: Vector2) -> void:
+	if not is_charging:
+		return
+	var ratio := charge_ratio()
+	is_charging = false
+	_on_charge_ended()
+	Sfx.stop(_charge_sound, 0.08)
+	_fire_charged(direction, ratio)
+
+
+## Deja de cargar sin atacar (el huésped expulsa al jugador, muere...).
+func cancel_charge() -> void:
+	if not is_charging:
+		return
+	is_charging = false
+	_on_charge_ended()
+	Sfx.stop(_charge_sound, 0.08)
+
+
+## Carga acumulada, de 0 a 1.
+func charge_ratio() -> float:
+	return clampf(_charge_elapsed / maxf(charge_time, 0.01), 0.0, 1.0)
+
+
+## Para las variantes: preparar el indicador de carga.
+func _on_charge_started(_direction: Vector2) -> void:
+	pass
+
+
+## Para las variantes: actualizar el indicador según [method charge_ratio].
+func _on_charge_updated(_direction: Vector2) -> void:
+	pass
+
+
+## Para las variantes: retirar el indicador (se suelte el ataque o se cancele).
+func _on_charge_ended() -> void:
+	pass
+
+
+## Para las variantes: el ataque que sale al soltar, con [param _ratio] de carga.
+func _fire_charged(direction: Vector2, _ratio: float) -> void:
+	try_attack(direction)
+
+
 func cancel_attack() -> void:
+	cancel_charge()
 	var was_attacking := is_attacking
 	_attack_token += 1
 	is_attacking = false

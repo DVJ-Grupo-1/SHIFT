@@ -12,13 +12,15 @@ extends State
 ## Velocidad de movimiento mientras lo controla el jugador, en px/s (a pie va a 200).
 ## La IA sigue usando el max_speed de su VelocityComponent.
 @export var possessed_speed: float = 160.0
-@export var attack_speed_multiplier: float = 1.5 # 50% más rápido al atacar
+## Cuánto más rápido ataca con el jugador dentro. Déjalo a 1 en los cuerpos que
+## ya definen su propia cadencia de disparo para el jugador.
+@export var attack_speed_multiplier: float = 1.5
 ## Alcance del ataque mientras está poseído. 0 = el mismo que usa la IA.
 @export var possessed_attack_range: float = 0.0
 ## Nombre del papel de este huésped; lo muestra el HUD.
 @export var role: String = "HUÉSPED"
 ## Segundos que el jugador puede controlar este cuerpo antes de ser expulsado.
-@export_range(3.0, 10.0, 0.5) var possession_time: float = 6.0
+@export_range(1.0, 10.0, 0.5) var possession_time: float = 6.0
 
 var _aura: CPUParticles2D
 var _ai_attack_range: float = 0.0
@@ -50,6 +52,9 @@ func exit() -> void:
 	if velocity_comp:
 		velocity_comp.stop()
 		velocity_comp.speed_multiplier = 1.0
+		velocity_comp.charge_slow = 1.0
+	if anim_comp:
+		anim_comp.facing_lock = 0.0
 	if attack_comp:
 		attack_comp.cancel_attack()
 		attack_comp.attack_speed_multiplier = 1.0
@@ -70,27 +75,24 @@ func _expose() -> void:
 func physics_update(delta: float) -> void:
 	if not velocity_comp:
 		return
+	var body := velocity_comp.body
 
-	# Habilidad especial del cuerpo (si la tiene), hacia el cursor
-	if InputMap.has_action("habilidad") and Input.is_action_just_pressed("habilidad") and velocity_comp.body:
-		var ability := HostAbility.of(velocity_comp.body)
-		var body := velocity_comp.body
+	# Habilidad secundaria del cuerpo (si la tiene), hacia el cursor: clic derecho
+	if body and InputMap.has_action("habilidad") and Input.is_action_just_pressed("habilidad"):
+		var ability := HostAbility.of(body)
 		if ability and ability.use(body.get_global_mouse_position() - body.global_position):
 			_expose()
 
-	if attack_comp and attack_comp.should_lock_movement():
-		velocity_comp.stop()
-		return
-
 	# Los enemigos que apuntan (drones con cañón) giran el sprite hacia el cursor
 	if anim_comp and anim_comp.look_at_player and sprite:
-		anim_comp.aim_at(sprite.get_global_mouse_position() - sprite.global_position, delta)
+		# Sin suavizado: la boca apunta siempre exactamente al cursor
+		anim_comp.aim_at(sprite.get_global_mouse_position() - sprite.global_position)
 
 	# La luz del huésped acompaña hacia donde mira
 	if vision_node and sprite and not (anim_comp and anim_comp.look_at_player):
 		vision_node.facing_right = not sprite.flip_h
 
-	# 1. Movimiento (terrestre o volador)
+	# 1. Movimiento (terrestre o volador). Con el jugador dentro, atacar nunca lo detiene.
 	if velocity_comp.use_gravity:
 		var dir_x := Input.get_axis("izquierda", "derecha")
 		velocity_comp.set_direction(Vector2(dir_x, 0.0))
@@ -98,17 +100,37 @@ func physics_update(delta: float) -> void:
 			velocity_comp.jump()
 		# Bajar de una plataforma atravesable, igual que a pie
 		if Input.is_action_pressed("abajo"):
-			OneWayPlatforms.drop_through(velocity_comp.body)
+			OneWayPlatforms.drop_through(body)
 	else:
 		var dir := Input.get_vector("izquierda", "derecha", "arriba", "abajo")
 		velocity_comp.set_direction(dir)
 
 	# 2. Ataque hacia el cursor (cada AttackComponent lo adapta: el láser solo usa el lado)
-	if Input.is_action_just_pressed("atacar") and attack_comp:
-		var origin: Node2D = attack_comp
-		if velocity_comp.body:
-			origin = velocity_comp.body
-		attack_comp.try_attack(origin.get_global_mouse_position() - origin.global_position)
+	_update_attack(delta)
+
+
+func _update_attack(delta: float) -> void:
+	if attack_comp == null:
+		return
+	var origin: Node2D = velocity_comp.body if velocity_comp.body else attack_comp
+	var aim := origin.get_global_mouse_position() - origin.global_position
+	var pressed := Input.is_action_pressed("atacar")
+
+	if attack_comp.chargeable:
+		# Ataque cargado: empieza al pulsar y sale al soltar
+		if attack_comp.is_charging:
+			if pressed:
+				attack_comp.update_charge(aim, delta)
+			else:
+				attack_comp.release_charge(aim)
+				_expose()
+		elif pressed and attack_comp.begin_charge(aim):
+			pass
+		var charging := attack_comp.is_charging
+		velocity_comp.charge_slow = attack_comp.charge_move_scale if charging else 1.0
+		# Mientras carga mira hacia donde va a salir el ataque, no hacia donde anda
+		if anim_comp and not anim_comp.look_at_player:
+			anim_comp.facing_lock = signf(aim.x) if charging else 0.0
+	elif pressed and attack_comp.can_attack:
+		attack_comp.try_attack(aim)
 		_expose()
-		if attack_comp.should_lock_movement():
-			velocity_comp.stop()

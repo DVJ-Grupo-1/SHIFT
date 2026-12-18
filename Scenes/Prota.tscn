@@ -402,6 +402,7 @@ script = ExtResource("6_spiio")
 [node name="HitboxComponent" type="Area2D" parent="." unique_id=874066911 node_paths=PackedStringArray("team")]
 script = ExtResource("7_b8w6t")
 team = NodePath("../TeamComponent")
+damage = 0.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=2016770372]
 position = Vector2(0, -3.5)

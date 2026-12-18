@@ -30,6 +30,7 @@ func enter(msg: Dictionary = {}) -> void:
 		_velocity.jumps_remaining = 0
 		_velocity.apply_knockback(Vector2(launch.x * side, launch.y), no_control_time)
 	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, _body.global_position, Vector2.ZERO, UITheme.DANGER)
+	Sfx.play(self, Sfx.Id.FORCED_EJECT, _body.global_position)
 	if _body is Prota:
 		(_body as Prota).play_animation(&"SaltoAbajo")
 

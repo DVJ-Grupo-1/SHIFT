@@ -1,7 +1,7 @@
 class_name HostAbility
 extends Node
-## Habilidad especial de un enemigo, que el jugador puede usar con la tecla de
-## habilidad (Q) mientras lo posee. El HUD la muestra con su propio icono.
+## Habilidad secundaria de un enemigo, que el jugador usa con el clic derecho
+## (acción "habilidad") mientras lo posee. El HUD la muestra con su propio icono.
 ##
 ## Para dar una habilidad a un enemigo, añade a su escena un nodo hijo con un
 ## script que herede de este y sobrescriba [method _activate] (ver DashAbility).
