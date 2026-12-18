@@ -22,11 +22,15 @@ const BLINK_TIME := 0.12
 ## Rapidez con la que el color se apaga y vuelve (1 / segundos).
 const DRAIN_SPEED := 5.0
 const TRAIL_LIFE := 0.4
+## Velocidad por el aire a la que los bits empiezan a quedarse atrás, y a la que
+## la bola ya es una lágrima con el ojo en la punta.
+const DRIFT_START := 110.0
+const DRIFT_FULL := 420.0
 
 ## Radio de la bola en píxeles.
 @export var radius: float = 15.0
 ## Número de bits. Más bits = bola más densa.
-@export var bit_count: int = 170
+@export var bit_count: int = 115
 ## Colores de los bits, del borde (oscuro) al núcleo (claro).
 @export var palette: PackedColorArray = PackedColorArray([
 	Color(0.07, 0.19, 0.57), Color(0.11, 0.27, 0.62), Color(0.18, 0.4, 0.71),
@@ -47,7 +51,7 @@ const TRAIL_LIFE := 0.4
 
 ## Fracción de bits que conserva con la vida a punto de agotarse.
 @export_range(0.0, 1.0) var min_bits: float = 0.2
-## Cuánto color pierden los bits mientras el salto de posesión (inyectar) no
+## Cuánto color pierden los bits mientras el salto de posesión (infectar) no
 ## está disponible (0 = siguen azules, 1 = gris del todo).
 @export_range(0.0, 1.0) var drained_gray: float = 0.9
 
@@ -83,6 +87,15 @@ var _settle: float = 0.0
 ## Paredes a cada lado, en x local. Los bits no las cruzan: se apilan.
 var _wall_left: float = -INF
 var _wall_right: float = INF
+## Hasta dónde llega el suelo que pisa a cada lado, en x local. Más allá hay
+## vacío: los bits que asoman cuelgan del borde en vez de posarse en el aire.
+var _ledge_left: float = -INF
+var _ledge_right: float = INF
+## Techo sobre la bola, en y local. Los bits tampoco lo cruzan.
+var _ceiling: float = -INF
+## Estela de caída: hacia dónde va el cuerpo por el aire, con módulo de 0 (bola)
+## a 1 (lágrima afilada del todo). Los bits flotan más que el ojo y se quedan atrás.
+var _drift: Vector2 = Vector2.ZERO
 var _last_global: Vector2
 var _look: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
@@ -250,11 +263,13 @@ func _process(delta: float) -> void:
 		return
 
 	_scan_walls()
+	_scan_ledges()
 	var vel := body.velocity if is_instance_valid(body) else Vector2.ZERO
 	var on_floor := body.is_on_floor() if is_instance_valid(body) else true
 	if absf(vel.x) > MOVING_SPEED:
 		_facing = signf(vel.x)
 
+	_update_drift(vel, on_floor, delta)
 	_update_shape(vel, on_floor, delta)
 	# El suelo solo cuenta mientras es una bola y el cuerpo lo pisa
 	_move_bits(moved, _pose == Pose.AUTO and on_floor, delta)
@@ -269,6 +284,22 @@ func _frame_motion() -> Vector2:
 	var moved := global_position - _last_global
 	_last_global = global_position
 	return Vector2.ZERO if moved.length() > TELEPORT_DISTANCE else moved
+
+
+## Por el aire el ojo pesa y los bits flotan: cuanto más deprisa va, más atrás
+## se quedan los del borde, y la bola se afila hacia donde se mueve.
+func _update_drift(vel: Vector2, on_floor: bool, delta: float) -> void:
+	var want := Vector2.ZERO
+	var speed := vel.length()
+	if _pose == Pose.AUTO and not on_floor and speed > DRIFT_START:
+		want = vel / speed * smoothstep(DRIFT_START, DRIFT_FULL, speed)
+	# Se afila poco a poco y se recoge deprisa al frenar o tocar suelo
+	var rate := 5.0 if want.length_squared() > _drift.length_squared() else 9.0
+	if on_floor:
+		rate = 40.0 # al tocar suelo la cola cae sobre la bola, no se queda de pie
+	_drift = _drift.lerp(want, _ease(rate, delta))
+	if _drift.length_squared() < 0.0004:
+		_drift = Vector2.ZERO
 
 
 ## Actualiza giro, asentamiento y estiramiento de la bola según cómo se mueve el cuerpo.
@@ -307,6 +338,9 @@ func _move_bits(moved: Vector2, grounded: bool, delta: float) -> void:
 	var arrow := _pose == Pose.ARROW
 	var offset := _ball_offset()
 	var breathe := 1.0 + 0.04 * sin(_time * 2.6)
+	var drift := 0.0 if arrow else _drift.length()
+	var drift_dir := _drift / drift if drift > 0.0 else Vector2.RIGHT
+	var ceiling := _ceiling + WALL_GAP
 	for i in _pos.size():
 		if _live[i] == 0:
 			_drop_shed_bit(i, moved, delta)
@@ -317,13 +351,21 @@ func _move_bits(moved: Vector2, grounded: bool, delta: float) -> void:
 		var lag: float
 		if arrow:
 			var back := r * r
-			target = _arrow_target(i, back)
+			target = _arrow_target(i, back, _aim)
 			stiffness = lerpf(320.0, 120.0, back)
 			lag = 0.7 * back * looseness
 		else:
-			target = _pile_at_walls(_ball_target(i, offset, breathe, grounded))
+			target = _ball_target(i, offset, breathe, grounded)
 			stiffness = lerpf(320.0, 80.0, r)
 			lag = r * r * r * looseness
+			if drift > 0.0:
+				var back := r * r
+				target = target.lerp(_arrow_target(i, back, drift_dir), drift)
+				stiffness = lerpf(stiffness, lerpf(320.0, 120.0, back), drift)
+				lag = lerpf(lag, 0.7 * back * looseness, drift)
+			target = _pile_at_walls(target)
+			if grounded:
+				target = _droop_over_ledge(target)
 		# Los bits sueltos se quedan atrás cuando el cuerpo se mueve
 		var p := _pos[i] - moved * lag
 		var v := _vel[i] + (target - p) * stiffness * delta
@@ -337,10 +379,31 @@ func _move_bits(moved: Vector2, grounded: bool, delta: float) -> void:
 		elif p.x < _wall_left + WALL_GAP:
 			p.x = _wall_left + WALL_GAP
 			v = Vector2(maxf(v.x, 0.0), v.y - absf(v.x) * 0.5)
+		if p.y < ceiling:
+			p.y = ceiling
+			v.y = maxf(v.y, 0.0)
 		if grounded and p.y > _floor_y():
-			p.y = _floor_y()
-			v.y = minf(v.y, 0.0) * 0.3
-			v.x *= 0.9
+			if p.x > _ledge_right:
+				# Fuera del borde no hay suelo; por debajo, la pared de la plataforma
+				if _pos[i].x > _ledge_right:
+					pass
+				else:
+					p.y = _floor_y()
+					v.y = minf(v.y, 0.0) * 0.3
+			elif p.x < _ledge_left:
+				if _pos[i].x < _ledge_left:
+					pass
+				else:
+					p.y = _floor_y()
+					v.y = minf(v.y, 0.0) * 0.3
+			elif _pos[i].y > _floor_y() + 0.5:
+				# Ya colgaba por fuera: no se cuela bajo la plataforma, se queda en su canto
+				p.x = _ledge_right if absf(_pos[i].x - _ledge_right) < absf(_pos[i].x - _ledge_left) else _ledge_left
+				v.x = 0.0
+			else:
+				p.y = _floor_y()
+				v.y = minf(v.y, 0.0) * 0.3
+				v.x *= 0.9
 		_pos[i] = p
 		_vel[i] = v
 
@@ -359,14 +422,15 @@ func _drop_shed_bit(i: int, moved: Vector2, delta: float) -> void:
 	_alpha[i] = maxf(_alpha[i] - delta * 1.4, 0.0)
 
 
-## Sitio del bit [param i] en la estela del salto de posesión: el ojo va en
-## cabeza y los bits lo siguen en un cono que se estrecha hacia atrás. Los del
-## núcleo, pegados al ojo; los del borde ([param back] cerca de 1), al final.
-func _arrow_target(i: int, back: float) -> Vector2:
-	var side := sin(_a[i]) * (1.0 - 0.8 * back)
+## Sitio del bit [param i] en la flecha del salto de posesión: un triángulo con
+## la punta hacia donde va. El ojo va en la punta, con los bits del núcleo
+## pegados a él; los del borde ([param back] cerca de 1) se abren hasta formar
+## la base, detrás.
+func _arrow_target(i: int, back: float, direction: Vector2) -> Vector2:
+	var side := sin(_a[i]) * (0.12 + 0.88 * back)
 	side *= 1.0 + 0.3 * sin(_time * 16.0 + _phase[i]) * back
-	var flip := -1.0 if _aim.x < 0.0 else 1.0
-	return Vector2(radius * (1.0 - 2.8 * back), side * radius * 0.75 * flip).rotated(_aim.angle())
+	var flip := -1.0 if direction.x < 0.0 else 1.0
+	return Vector2(radius * (1.0 - 2.8 * back), side * radius * 0.75 * flip).rotated(direction.angle())
 
 
 ## Sitio del bit [param i] en la bola: gira con ella, respira y, posada en el
@@ -381,14 +445,29 @@ func _ball_target(i: int, offset: Vector2, breathe: float, grounded: bool) -> Ve
 	return target
 
 
-## Lo que no cabe contra una pared se amontona hacia arriba.
+## Lo que asoma más allá del borde de la plataforma se descuelga: cuanto más
+## fuera, más abajo, como una gota a punto de caer.
+func _droop_over_ledge(target: Vector2) -> Vector2:
+	var over := 0.0
+	if target.x > _ledge_right:
+		over = target.x - _ledge_right
+	elif target.x < _ledge_left:
+		over = _ledge_left - target.x
+	if over <= 0.0:
+		return target
+	return Vector2(target.x - signf(target.x) * over * 0.2, target.y + minf(over * 0.8, radius * 0.6))
+
+
+## Lo que no cabe contra una pared se amontona hacia arriba, y lo que no cabe
+## bajo un techo se queda debajo: el resto lo resuelven los choques de cada bit.
 func _pile_at_walls(target: Vector2) -> Vector2:
 	if target.x > _wall_right - WALL_GAP:
 		var over := target.x - (_wall_right - WALL_GAP)
-		return Vector2(_wall_right - WALL_GAP - over * 0.2, target.y - over * 1.5)
-	if target.x < _wall_left + WALL_GAP:
+		target = Vector2(_wall_right - WALL_GAP - over * 0.2, target.y - over * 1.5)
+	elif target.x < _wall_left + WALL_GAP:
 		var over := _wall_left + WALL_GAP - target.x
-		return Vector2(_wall_left + WALL_GAP + over * 0.2, target.y - over * 1.5)
+		target = Vector2(_wall_left + WALL_GAP + over * 0.2, target.y - over * 1.5)
+	target.y = maxf(target.y, _ceiling + WALL_GAP)
 	return target
 
 
@@ -399,6 +478,10 @@ func _update_eye(vel: Vector2, delta: float) -> void:
 	var want := vel / maxf(speed, 1.0) if speed > 20.0 else (get_global_mouse_position() - global_position).limit_length(80.0) / 80.0
 	_look = _look.lerp(want, _ease(8.0, delta))
 	var eye_target := _aim * radius * 1.1 if _pose == Pose.ARROW else _ball_offset() + _look * 3.0
+	if _pose == Pose.AUTO and _drift != Vector2.ZERO:
+		# Cayendo deprisa el ojo va en cabeza, como en el salto
+		var drift := _drift.length()
+		eye_target = eye_target.lerp(_drift / drift * radius * 1.1, drift)
 	_eye_at = _eye_at.lerp(eye_target, _ease(30.0, delta))
 	_eye_alpha = minf(_eye_alpha + delta * 3.0, 1.0)
 	_blink_in -= delta
@@ -427,12 +510,21 @@ func _ease(rate: float, delta: float) -> float:
 func _scan_walls() -> void:
 	_wall_left = -INF
 	_wall_right = INF
+	_ceiling = -INF
 	# En el salto de posesión es una estela: no se apila contra nada
 	if _pose != Pose.AUTO or not is_inside_tree() or not is_instance_valid(body):
 		return
 	var space := get_world_2d().direct_space_state
 	var reach := radius * 2.2
-	for height: float in [-radius * 0.5, radius * 0.5]:
+	# Techo: en un pasadizo bajo la bola no cabe entera y se aplasta contra él
+	var up := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, -radius * 1.6), wall_mask, [body.get_rid()])
+	var roof := space.intersect_ray(up)
+	if not roof.is_empty() and not OneWayPlatforms.is_one_way_at(roof["collider"] as TileMapLayer, roof["position"], roof["normal"]):
+		_ceiling = (roof["position"] as Vector2).y - global_position.y
+	# Las paredes se buscan dentro del hueco libre: un rayo lanzado desde dentro
+	# del techo chocaba con el tile de al lado y la bola se quedaba hecha un palo
+	var top := maxf(-radius * 0.5, _ceiling + 2.0)
+	for height: float in [top, maxf(radius * 0.5, top)]:
 		var from := global_position + Vector2(0.0, height)
 		for side: float in [-1.0, 1.0]:
 			var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(side * reach, 0.0), wall_mask, [body.get_rid()])
@@ -450,8 +542,39 @@ func _scan_walls() -> void:
 				_wall_left = maxf(_wall_left, x)
 
 
+## Busca dónde se acaba el suelo a cada lado: rayos hacia abajo cada pocos
+## píxeles a lo ancho de la bola. El suelo va del primero que toca al último;
+## si toca en el extremo, por ese lado sigue.
+func _scan_ledges() -> void:
+	_ledge_left = -INF
+	_ledge_right = INF
+	if _pose != Pose.AUTO or not is_inside_tree() or not is_instance_valid(body) or not body.is_on_floor():
+		return
+	var space := get_world_2d().direct_space_state
+	var step := 3.0
+	var reach := ceilf(radius * 1.6 / step) * step
+	var first := INF
+	var last := -INF
+	var x := -reach
+	while x <= reach:
+		if x > _wall_left and x < _wall_right:
+			var from := global_position + Vector2(x, 0.0)
+			var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, radius + 6.0), wall_mask, [body.get_rid()])
+			if not space.intersect_ray(query).is_empty():
+				first = minf(first, x)
+				last = maxf(last, x)
+		x += step
+	if first == INF:
+		return
+	if first > -reach and first - step > _wall_left:
+		_ledge_left = first
+	if last < reach and last + step < _wall_right:
+		_ledge_right = last
+
+
 func _land() -> void:
 	_squash = Vector2(1.45, 0.55)
+	Sfx.play(self, Sfx.Id.LAND, global_position)
 	for i in _pos.size():
 		if _pos[i].y > 0.0:
 			_vel[i] += Vector2(signf(_pos[i].x) * 110.0 * _r[i], -70.0 * _r[i])
@@ -513,7 +636,7 @@ func _draw() -> void:
 	# Masa oscura de fondo: da cuerpo a la bola sin dejar de verse los bits
 	if _pose == Pose.AUTO:
 		draw_set_transform(Vector2(0.0, (1.0 - _squash.y) * radius), 0.0, _squash)
-		_draw_disc(radius * (0.8 + 0.1 * _settle) * lerpf(0.55, 1.0, _mass), Color(_tinted(palette[0]), 0.6 * lerpf(0.5, 1.0, _mass)), _wall_left / _squash.x, _wall_right / _squash.x)
+		_draw_disc(radius * (0.8 + 0.1 * _settle) * lerpf(0.55, 1.0, _mass) * (1.0 - 0.6 * _drift.length()), Color(_tinted(palette[0]), 0.4 * lerpf(0.5, 1.0, _mass) * (1.0 - _drift.length())), maxf(_wall_left, _ledge_left) / _squash.x, minf(_wall_right, _ledge_right) / _squash.x, (_ceiling - (1.0 - _squash.y) * radius) / _squash.y)
 		draw_set_transform(Vector2.ZERO)
 	for i in _trail_pos.size():
 		var at := to_local(_trail_pos[i]).floor()
@@ -533,9 +656,11 @@ func _draw() -> void:
 
 ## Disco de píxeles enteros (sin suavizar), centrado en el origen.
 ## No pinta fuera de [param min_x]..[param max_x] (las paredes).
-func _draw_disc(disc_radius: float, color: Color, min_x: float = -INF, max_x: float = INF) -> void:
+func _draw_disc(disc_radius: float, color: Color, min_x: float = -INF, max_x: float = INF, min_y: float = -INF) -> void:
 	var rows := int(disc_radius)
 	for y in range(-rows, rows + 1):
+		if y < min_y:
+			continue
 		var half := floorf(sqrt(disc_radius * disc_radius - y * y))
 		var left := maxf(-half, min_x)
 		var right := minf(half, max_x)
