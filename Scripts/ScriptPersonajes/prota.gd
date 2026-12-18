@@ -10,6 +10,10 @@ const MAX_DROP := 2000.0
 ## Centro de la bola respecto al cuerpo: apoyada en los pies.
 const SWARM_OFFSET := Vector2(0.0, -10.0)
 
+## Sin nivel alrededor (el menú principal): no monta HUD, flujo de nivel ni
+## terminal de inicio, y no se recoloca. Hay que ponerlo antes de añadirlo al árbol.
+var standalone: bool = false
+
 ## El cuerpo visible del virus: una bola de bits que rueda.
 var swarm: VirusSwarm
 
@@ -36,6 +40,8 @@ func _ready() -> void:
 	# Algún tile de cinta transportadora no trae colisión: se tapan los huecos
 	Conveyor.fill_gaps(self)
 	Conveyor.animate(self)
+	if standalone:
+		return
 	# Las trampas de tiles (pinchos, láseres) necesitan un gestor por nivel
 	TileHazards.ensure.call_deferred(self)
 	# Interfaz de partida (vida, objetivo, pausa...)
@@ -60,7 +66,8 @@ func _drop_to_floor() -> void:
 	if move_and_collide(Vector2.DOWN * MAX_DROP) == null:
 		# No hay suelo debajo: se queda donde lo pusieron
 		global_position = start
-		SpawnTerminal.ensure(self)
+		if not LevelTerminal.claim(self):
+			SpawnTerminal.ensure(self)
 		return
 	# Un movimiento tan largo solo se resuelve con unos píxeles de precisión:
 	# se remata con pasos cortos hasta quedar apoyado
@@ -68,8 +75,10 @@ func _drop_to_floor() -> void:
 		move_and_collide(Vector2.DOWN * step)
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
-	# Ya en su sitio: empieza escondido en una terminal de pared hasta la primera acción
-	SpawnTerminal.ensure(self)
+	# Ya en su sitio: empieza escondido en una terminal de pared hasta la primera
+	# acción, salvo que vuelva de un nivel (entonces aparece dentro de su terminal)
+	if not LevelTerminal.claim(self):
+		SpawnTerminal.ensure(self)
 
 
 ## Cambia la forma del virus. Los nombres son los de las animaciones del sprite
@@ -111,7 +120,19 @@ func emerge_from(from: Vector2) -> void:
 		swarm.gather_from(from)
 
 
+## Rueda del ratón (pulsada): el virus suelta una de sus frases, remezclada.
+## También poseyendo un robot; muerto, no.
+func _unhandled_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_MIDDLE:
+		return
+	if health_comp and health_comp.is_dead:
+		return
+	Sfx.voice(self)
+
+
 func _on_died() -> void:
+	Sfx.play(self, Sfx.Id.PLAYER_DEATH)
 	play_animation(&"Muerte")
 
 

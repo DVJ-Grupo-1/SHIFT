@@ -189,6 +189,7 @@ func _open() -> void:
 	create_tween().tween_property(_light, "energy", 0.0, 0.7)
 
 	ParticleFX.burst(self, ParticleFX.Kind.EJECT, global_position, Vector2.DOWN, EYE_COLOR)
+	Sfx.play(self, Sfx.Id.SPAWN, global_position)
 	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, EYE_COLOR)
 	ParticleFX.burst(self, ParticleFX.Kind.HIT, global_position, Vector2.UP, ParticleFX.NEUTRAL_COLOR)
 	GlowLight.flash(self, global_position, EYE_COLOR, 90.0, 0.35)
