@@ -31,24 +31,39 @@ No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan
 ## Ajustes de juego
 | Qué | Dónde |
 |---|---|
-| Segundos que aguanta cada enemigo poseído (3 a 10) | `possession_time` en el `PossessedState` de su escena |
-| Vida al poseer a un enemigo por primera vez (y extra por encadenar) | `heal_on_possess`, `chain_bonus` en el `PosessionComponent` de `Scenes/Prota.tscn` |
-| Enfriamiento del salto de posesión | `dash_cooldown` en el `PosessionComponent` de `Scenes/Prota.tscn` |
-| Invencibilidad, duración y control en el aire del salto | `invincible_time`, `dash_duration`, `air_control` en `PossessDashState` de `Scenes/Prota.tscn` |
+| Segundos que aguanta cada enemigo poseído | `possession_time` en el `PossessedState` de su escena |
+| Morir de un golpe (todos, por defecto) | `one_hit` del `HealthComponent`; desactívalo en quien deba aguantar varios |
+| Enfriamiento del salto de posesión, y fracción que cuesta si acierta | `dash_cooldown`, `hit_cooldown_ratio` en el `PosessionComponent` de `Scenes/Prota.tscn` |
+| Alcance del salto (velocidad x duración), inercia que conserva al acabar, invencibilidad y control en el aire | `dash_speed`, `dash_duration`, `momentum_kept`, `invincible_time`, `air_control` en `PossessDashState` de `Scenes/Prota.tscn` |
+| Ataque cargado de un huésped (robot de ruedas, dron eléctrico) | grupo *Charged* de su componente de ataque: `charge_time`, `charge_move_scale`; alcance del láser `charge_min_range` / `charge_max_range`; radio de la descarga `charge_max_radius` |
+| Cadencia, giro de los disparos teledirigidos y retroceso (dron grande, robocop) | `fire_interval`, `homing_turn_speed` y grupo *Possessed* de su `ProjectileAttackComponent` |
+| Púas electrificadas (los pinchos `^`: el cortafuegos) | dañan a todos, enemigos incluidos, y la IA a pie no las pisa ni patrullando ni persiguiendo. Para hacer inmune a un enemigo, grupo `spike_immune` en su raíz (ahora no lo lleva ninguno) |
 | Impulso al ser expulsado de un huésped | `launch` en `EjectedState` de `Scenes/Prota.tscn` |
 | Velocidad de persecución de cada enemigo | `max_speed` de su `VelocityComponent` |
 | Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
-| Picado del dron eléctrico | grupo *Swoop* de su `FollowState` |
-| Habilidad especial con Q (embestida del dron) | nodo `DashAbility` de `Scenes/drongoofy.tscn`: `speed`, `duration`, `cooldown` |
+| Embestida del dron eléctrico (aviso, longitud, velocidad, espera) | grupo *Swoop* de su `FollowState`: `swoop_windup`, `swoop_distance`, `swoop_speed`, `swoop_cooldown` |
+| Habilidad secundaria con clic derecho (embestida del dron) | nodo `DashAbility` de `Scenes/drongoofy.tscn`; copia la embestida de su `FollowState` |
 | Rastreo al perderte (hacia donde huías) | `pursue_distance`, `pursue_speed` y `search_time` del `FollowState` de cada enemigo |
 | Altura de plataforma a la que suben los de a pie para seguirte | `climb_height` del `FollowState` (0 = no suben) |
 | Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
+
+## Enchufes (escondite y viaje entre dos puntos)
+Los antiguos portales son ahora enchufes de pared que el virus **posee** con el salto de posesión,
+igual que a un enemigo; tocarlos no hace nada. Dentro está escondido y el enchufe suelta bits azules.
+- Solo aguanta `stay_time` segundos (4): después lo expulsa, y no vuelve a admitirlo hasta pasados
+  `reentry_cooldown` (5). Se sale antes con el salto de posesión, como de cualquier huésped.
+- Habilidad secundaria (clic derecho): pasar por el cable al enchufe de `destination`. El tiempo que
+  queda **no se renueva** al cambiar y el enchufe de origen entra en espera, así que no se puede
+  ir y volver para quedarse escondido.
+- Al apuntar el salto llevan reborde azul si admiten al virus y rojo si están en espera.
+- Instancia dos `Scenes/enchufe.tscn` y arrastra cada uno al `destination` del otro (en los mapas de
+  texto, `1` y `2`). El script es `Scripts/level/power_socket.gd` y los sprites están en `Art/enchufe/`.
 
 ## Dar una habilidad especial a un enemigo
 Añade a su escena un nodo hijo con un script que herede de `HostAbility`
 (`Scripts/ScriptsComponents/host_ability.gd`) y sobrescriba `_activate(direction)`; sirve de
 ejemplo `dash_ability.gd`. Al poseer a ese enemigo, el HUD muestra su icono junto al del salto
-y se usa con Q hacia el cursor. Los enemigos sin ese nodo no muestran nada.
+y se usa con clic derecho hacia el cursor. Los enemigos sin ese nodo no muestran nada.
 
 ## Trampas
 Pinchos y láseres dañan a todos, enemigos incluidos (`hurts_enemies` en `Scripts/tile_hazards.gd`).
@@ -65,6 +80,12 @@ En los mapas de `tools/levels/` (leyenda completa en `tools/build_levels.gd`):
   Así no se pisa un nivel generado que hayas retocado a mano en el editor.
 
 El virus empieza siempre escondido en una terminal de pared (`Scripts/level/spawn_terminal.gd`) y sale con la primera acción.
+
+En el lobby, las terminales de nivel (`Scripts/level/level_terminal.gd`) no arrancan el nivel al poseerlas: el virus se queda
+dentro (remolino azul) hasta confirmar con clic izquierdo, y moverse lo saca (`leave_hold` es lo que hay que mantener el
+movimiento, `settle_time` el margen tras entrar). Al volver de un nivel se aparece dentro de la terminal de ese nivel, sin
+terminal de pared. Mientras está dentro, sobre la terminal flota un aviso con un ratón y «ENTRAR», y en el HUD, junto al
+icono de SHIFT, sale otro de habilidad con «CLIC IZQ · ENTRAR / MOVERSE · SALIR».
 
 ## Piezas para zonas interconectadas
 Scripts en `Scripts/level/`. Se añaden como nodos sueltos con su script; no necesitan escena propia.
@@ -126,3 +147,45 @@ Para que todos los píxeles del arte midan lo mismo, la escala real (zoom de la 
 En otros tamaños el juego sigue nítido, pero con píxeles de ancho desigual. La rueda del ratón salta entre escalas enteras (`max_zoom_in` en `Scripts/level_camera.gd` fija el tope).
 
 Al añadir sprites nuevos, déjalos a escala 1 (o entera): a 0,75, como el robot láser, sus píxeles no casan con los del resto.
+
+## Sonido
+Todo el sonido sale de `Scripts/Audio/sfx.gd` (clase `Sfx`, autoload `SfxHub`); los ficheros están en `Art/SFX SHIFT/SFX SHIFT/`.
+- **Qué fichero (y qué trozo) suena en cada cosa**, su volumen y cuánto baila el tono: la tabla de `_catalog()`.
+  Varios ficheros son grabaciones largas y solo se usa un trozo (`inicio`, `duración` en segundos).
+- **Añadir un sonido**: una entrada nueva en `enum Id` y en `_catalog()`, y `Sfx.play(self, Sfx.Id.LO_QUE_SEA, global_position)`
+  donde ocurra (sin posición suena igual en todas partes). Para un bucle, `Sfx.loop(...)` y `Sfx.stop(...)`.
+- Cada efecto sale con el tono y el volumen algo distintos cada vez, y a cámara lenta todo baja de tono.
+- La música va por escena: `menu.ogg`, `lobby.ogg`, y un tema por nivel (`nivel_a/b/c.ogg`, repartidos por su puesto en la
+  secuencia). Con la alarma no cambia de canción: la que suena sube de volumen y se abre, y por debajo entra una
+  sirena muy baja (`Id.ALARM_LOOP`). El pitido de alarma y la sirena salen del mismo archivo (`ALARM_FILE` en `sfx.gd`). `combate.ogg` queda reservado para un jefe (`MUSIC_BOSS`) y no suena.
+  En un nivel en calma suena algo apagada (`MUSIC_CALM_HZ`). Volúmenes: `MUSIC_CALM_DB` y `MUSIC_COMBAT_DB`.
+  Los bucles están en `Art/Musica/`: son recortes de las canciones de `Art/SFX SHIFT/`, sin introducción ni final,
+  con fundido en el punto de bucle y todos al mismo volumen (−16 dB RMS). Para cambiar un tema basta con sustituir su `.ogg`.
+  Los botones suenan sin tocar los menús.
+- Los volúmenes del catálogo están medidos: ningún efecto pasa de −9 dB de pico y los frecuentes van más bajos que los
+  puntuales. No pongas ganancias positivas. El bus `SFX` lleva un limitador (`SFX_CEILING_DB`) y cada efecto tiene
+  como mucho `MAX_VOICES` copias a la vez.
+- **Voz del virus**: pulsar la rueda del ratón (`Prota._unhandled_input`) llama a `Sfx.voice(...)`, que elige al azar una
+  frase de `Art/SFX SHIFT/prota/` y la remezcla distinta cada vez (entera a otro tono, tartamudeada, troceada y barajada
+  o en barrido), sin repetir frase ni remix seguidos. Frases, trozos y volumen de cada una: `_voice_bank()`. Son las
+  únicas con ganancia positiva, porque vienen grabadas muy bajas; medidas quedan como el resto (pico < −9 dB).
+- Ganar un nivel suena con `Sfx.jingle(...)`: tres notas cortas del blip de 8 bits.
+- Pasos de un enemigo a pie: `footstep_distance` en su `AnimationComponent` (lo lleva el robocop).
+- Volúmenes generales: buses `SFX` y `Music` (se crean al arrancar).
+
+## Ajustes y accesibilidad
+El menú de ajustes (`Scripts/UI/settings_menu.gd`) se abre desde el menú principal y desde la pausa.
+Los valores viven en `Scripts/UI/game_settings.gd` y se guardan en `user://ajustes.cfg`.
+Para añadir un ajuste: una clave en `DEFAULTS`, una fila en `SettingsMenu._build()` y leerlo donde
+haga falta con `GameSettings.value("clave")`.
+
+## Menú principal
+
+El menú (`Scenes/menuloco.gd`) se juega como un nivel más. Manteniendo la tecla de infectar se hackea el rótulo y aparece
+el prota de verdad (`Prota.tscn` con `standalone = true`: sin HUD, flujo de nivel ni terminal de inicio). No hay mecánicas
+propias del menú: `Scripts/UI/menu_intruder.gd` solo pone el escenario (rótulos y botones como plataformas atravesables,
+bordes de pantalla como paredes) y va metiendo drones reales (`drongoofy.tscn`) por los lados. Los botones son solo plataformas: se pulsan
+con el ratón, no con el salto de infección. Al morir, el menú vuelve a su estado inicial.
+
+Los efectos sueltos (partículas, destellos, línea de puntería) cuelgan de `ParticleFX.world_host(contexto)`: la escena,
+o el lienzo propio si el contexto vive en un `SubViewport`, como en el menú.
