@@ -7,17 +7,11 @@
 [ext_resource type="Script" path="res://Scripts/level_camera.gd" id="5_kpyj2"]
 [ext_resource type="PackedScene" path="res://Scenes/Prota.tscn" id="6_0tj8g"]
 [ext_resource type="Script" path="res://Scripts/ScriptPersonajes/prota.gd" id="7_46g2j"]
-[ext_resource type="Script" path="res://Scripts/ScriptsComponents/portal.gd" id="8_yyl27"]
+[ext_resource type="PackedScene" path="res://Scenes/enchufe.tscn" id="8_yyl27"]
 [ext_resource type="PackedScene" path="res://Scenes/exit_terminal.tscn" id="9_7dmqg"]
 [ext_resource type="Script" path="res://Scripts/level/level_terminal.gd" id="10_fa00x"]
 [ext_resource type="Script" path="res://Scripts/level/auto_door.gd" id="11_smg7y"]
 [ext_resource type="Script" path="res://Scripts/level/piston_trap.gd" id="12_tirny"]
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_xk1wu"]
-size = Vector2(14, 22)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_urngr"]
-size = Vector2(14, 22)
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_3h78n"]
 light_mode = 1
@@ -94,18 +88,9 @@ collision_layer = 2
 script = ExtResource("7_46g2j")
 health_comp = NodePath("HealthComponent")
 
-[node name="PortalA" type="Area2D" parent="." unique_id=1545689056 node_paths=PackedStringArray("destination")]
+[node name="EnchufeA" type="Area2D" parent="." unique_id=1545689056 node_paths=PackedStringArray("destination") instance=ExtResource("8_yyl27")]
 position = Vector2(40, 184)
-collision_mask = 2
-script = ExtResource("8_yyl27")
-destination = NodePath("../PortalB")
-
-[node name="@CollisionShape2D@2" type="CollisionShape2D" parent="PortalA" unique_id=525800518]
-shape = SubResource("RectangleShape2D_xk1wu")
-
-[node name="Ovalo" type="Polygon2D" parent="PortalA" unique_id=261691316]
-color = Color(0.75, 0.5, 1, 0.55)
-polygon = PackedVector2Array(6, 0, 5.5432773, 4.209518, 4.2426405, 7.7781744, 2.2961006, 10.162675, 3.6739403e-16, 11, -2.2961006, 10.162675, -4.2426405, 7.7781744, -5.5432773, 4.209518, -6, 1.3471115e-15, -5.5432773, -4.209518, -4.2426405, -7.7781744, -2.2961006, -10.162675, -1.1021821e-15, -11, 2.2961006, -10.162675, 4.2426405, -7.7781744, 5.5432773, -4.209518)
+destination = NodePath("../EnchufeB")
 
 [node name="TerminalNivel6" type="Area2D" parent="." unique_id=1592263936 instance=ExtResource("9_7dmqg")]
 position = Vector2(104, 192)
@@ -156,18 +141,9 @@ position = Vector2(1160, 384)
 script = ExtResource("10_fa00x")
 level_index = 4
 
-[node name="PortalB" type="Area2D" parent="." unique_id=1387297648 node_paths=PackedStringArray("destination")]
+[node name="EnchufeB" type="Area2D" parent="." unique_id=1387297648 node_paths=PackedStringArray("destination") instance=ExtResource("8_yyl27")]
 position = Vector2(1208, 376)
-collision_mask = 2
-script = ExtResource("8_yyl27")
-destination = NodePath("../PortalA")
-
-[node name="@CollisionShape2D@3" type="CollisionShape2D" parent="PortalB" unique_id=1753250558]
-shape = SubResource("RectangleShape2D_urngr")
-
-[node name="Ovalo" type="Polygon2D" parent="PortalB" unique_id=1359385187]
-color = Color(0.75, 0.5, 1, 0.55)
-polygon = PackedVector2Array(6, 0, 5.5432773, 4.209518, 4.2426405, 7.7781744, 2.2961006, 10.162675, 3.6739403e-16, 11, -2.2961006, 10.162675, -4.2426405, 7.7781744, -5.5432773, 4.209518, -6, 1.3471115e-15, -5.5432773, -4.209518, -4.2426405, -7.7781744, -2.2961006, -10.162675, -1.1021821e-15, -11, 2.2961006, -10.162675, 4.2426405, -7.7781744, 5.5432773, -4.209518)
+destination = NodePath("../EnchufeA")
 
 [node name="Puerta1" type="StaticBody2D" parent="." unique_id=440706546]
 position = Vector2(416, 160)

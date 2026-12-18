@@ -1,7 +1,8 @@
 class_name PossessionComponent
 extends Area2D
 
-signal possessed_enemy(enemy: CharacterBody2D)
+## [param enemy] es el cuerpo poseído: un enemigo o un enchufe (PowerSocket).
+signal possessed_enemy(enemy: Node2D)
 signal host_died
 ## Un enemigo protegido por antivirus ha rechazado el salto de posesión.
 signal rejected(enemy: CharacterBody2D)
@@ -30,13 +31,17 @@ const DEFAULT_POSSESSION_TIME := 6.0
 @export_group("Dash")
 ## Segundos que tarda en volver a estar disponible el salto de posesión después de usarlo.
 @export var dash_cooldown: float = 2.0
+## Fracción de ese enfriamiento cuando el salto acierta y posee a un enemigo
+## (fallar el salto cuesta el enfriamiento entero).
+@export_range(0.0, 1.0) var hit_cooldown_ratio: float = 0.5
 
 @export_group("")
 ## Segundos que el huésped queda aturdido (reiniciándose) después de expulsar al jugador.
 @export var reboot_time: float = 0.8
 
 var is_seeking_host: bool = false
-var current_host: CharacterBody2D = null
+## Cuerpo en el que va metido el jugador: un enemigo o un enchufe (PowerSocket).
+var current_host: Node2D = null
 var host_health: HealthComponent = null
 ## El disfraz se ha roto: los enemigos reconocen al huésped como el jugador.
 ## Se rompe al atacar o poseer a la vista de un enemigo, o al dañar a uno;
@@ -60,10 +65,15 @@ var _time_since_eject: float = 999.0
 var _healed_by: Dictionary = {}
 ## Segundos que faltan para poder volver a usar el salto de posesión.
 var _dash_ready_in: float = 0.0
-var _aim_line: Line2D
+var _aim_line: AimLine
 
 var _ignored_host: Node2D = null
 var _ignore_timer: float = 0.0
+## Último enemigo poseído (id de instancia): no se le puede volver a poseer
+## hasta haber poseído a otro.
+var _last_host_id: int = 0
+## Enemigos vivos en el fotograma anterior (para notar cuándo cae el último).
+var _alive_before: int = 0
 
 ## Componente de posesión del jugador de la escena (o null si no hay jugador).
 static func find(context: Node) -> PossessionComponent:
@@ -122,16 +132,23 @@ func _witnesses() -> Array[VisionNode]:
 # --- Apuntado a cámara lenta ---------------------------------------------------
 
 ## Empieza a apuntar: el juego se ralentiza hasta que se suelte la tecla o se agote el tiempo.
+## Zumbido del tiempo ralentizado mientras se apunta.
+var _aim_sound: Node
+
+
 func begin_aim() -> void:
 	if is_aiming or not can_dash():
 		return
 	is_aiming = true
 	_aim_started_msec = Time.get_ticks_msec()
+	_aim_sound = Sfx.loop(self, Sfx.Id.SLOW_TIME)
 	Engine.time_scale = aim_time_scale
 	if _aim_line == null:
 		_aim_line = _create_aim_line()
 	_aim_line.visible = true
 	_update_aim_line()
+	# Azul: se le puede poseer. Rojo: no (el último que llevaste, o con antivirus).
+	PossessionOutline.show_all(self)
 
 
 ## Llamar cada frame mientras se apunta. Devuelve true cuando toca saltar:
@@ -139,24 +156,31 @@ func begin_aim() -> void:
 func should_release_aim() -> bool:
 	if not is_aiming:
 		return false
-	return not Input.is_action_pressed("poseer") or _aim_elapsed() >= aim_max_time
+	return not Input.is_action_pressed("poseer") or _aim_elapsed() >= _aim_limit()
 
 
 ## Deja de apuntar y devuelve el juego a su velocidad normal.
 func end_aim() -> void:
+	Sfx.stop(_aim_sound, 0.25)
 	if not is_aiming:
 		return
 	is_aiming = false
 	Engine.time_scale = 1.0
 	if _aim_line:
 		_aim_line.visible = false
+	PossessionOutline.clear_all(self)
 
 
 ## Fracción (1 → 0) del tiempo de apuntado que queda antes de que salte solo.
 func aim_remaining_ratio() -> float:
 	if not is_aiming:
 		return 0.0
-	return 1.0 - clampf(_aim_elapsed() / maxf(aim_max_time, 0.01), 0.0, 1.0)
+	return 1.0 - clampf(_aim_elapsed() / maxf(_aim_limit(), 0.01), 0.0, 1.0)
+
+
+## Segundos reales de apuntado, con el ajuste de accesibilidad (INF = sin límite).
+func _aim_limit() -> float:
+	return aim_max_time * GameSettings.aim_time_factor()
 
 
 func _aim_elapsed() -> float:
@@ -173,32 +197,60 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	Sfx.stop(_aim_sound, 0.25)
 	# time_scale es global: que no sobreviva al jugador (muerte, cambio de nivel)
 	if is_aiming:
 		Engine.time_scale = 1.0
+		PossessionOutline.clear_all(self)
+	if is_instance_valid(_aim_line):
+		_aim_line.queue_free()
 
 
-func _create_aim_line() -> Line2D:
-	var line := Line2D.new()
+## Línea de puntería en pixel art: una fila de píxeles del mundo, sin suavizar,
+## que se desvanece hacia la punta.
+class AimLine extends Node2D:
+	var points := PackedVector2Array():
+		set(value):
+			points = value
+			queue_redraw()
+
+	func _draw() -> void:
+		if points.size() < 2:
+			return
+		var from := points[0]
+		var span := points[1] - from
+		# Un píxel por paso a lo largo del eje dominante: sin huecos ni dobles
+		var steps := int(maxf(absf(span.x), absf(span.y)))
+		if steps <= 0:
+			return
+		for i in steps + 1:
+			var t := float(i) / steps
+			var pixel := (from + span * t).floor()
+			draw_rect(Rect2(pixel, Vector2.ONE), Color(ParticleFX.PLAYER_COLOR, 1.0 - t))
+
+
+func _create_aim_line() -> AimLine:
+	var line := AimLine.new()
 	line.top_level = true
-	line.width = 1.5
-	line.default_color = ParticleFX.PLAYER_COLOR
+	line.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	line.z_index = ParticleFX.Z_INDEX
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	line.material = unshaded
-	# Se desvanece hacia la punta
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([ParticleFX.PLAYER_COLOR, Color(ParticleFX.PLAYER_COLOR, 0.0)])
-	line.gradient = gradient
-	add_child(line)
+	# Cuelga del mundo, no del jugador: dentro de un huésped el jugador está
+	# oculto y una línea hija suya tampoco se vería
+	ParticleFX.world_host(self).add_child(line)
 	return line
 
 
 func _update_aim_line() -> void:
-	# La línea nace en el centro del ojo del virus
+	# La línea nace en el centro del ojo del virus o, dentro de un huésped, del
+	# punto por el que saldrá de él
 	var prota := get_parent() as Prota
 	var origin := prota.aim_origin() if prota else global_position
+	if is_instance_valid(current_host):
+		var eject_marker := current_host.get_node_or_null("EjectPoint") as Marker2D
+		origin = eject_marker.global_position if eject_marker else current_host.global_position
 	var direction := (get_global_mouse_position() - origin).normalized()
 	if direction == Vector2.ZERO:
 		direction = Vector2.UP
@@ -218,6 +270,11 @@ func can_dash() -> bool:
 ## Llamar al usar el salto: empieza a contar el enfriamiento.
 func start_dash_cooldown() -> void:
 	_dash_ready_in = dash_cooldown
+
+
+## Deja el salto listo ya (al caer el último enemigo).
+func recharge_dash() -> void:
+	_dash_ready_in = 0.0
 
 
 ## Recarga del salto, de 0 (recién usado) a 1 (listo).
@@ -271,8 +328,33 @@ static func is_protected(enemy: Node) -> bool:
 	return false
 
 
+## ¿Se puede poseer a [param enemy] ahora mismo? No si está muerto, si le protege
+## un antivirus o si es el último cuerpo que llevó el jugador.
+func can_possess(enemy: Node) -> bool:
+	if not is_instance_valid(enemy) or not enemy.has_node("StateMachine") or _is_dead(enemy):
+		return false
+	return not is_protected(enemy) and not is_repeat(enemy)
+
+
+## No se puede poseer dos veces seguidas al mismo enemigo: hay que pasar antes
+## por otro. La regla se levanta cuando no queda ningún otro al que poseer (si
+## no, el nivel no tendría salida).
+func is_repeat(enemy: Node) -> bool:
+	if not is_instance_valid(enemy) or enemy.get_instance_id() != _last_host_id:
+		return false
+	for other in Enemies.alive(self):
+		if other != enemy and other.has_node("StateMachine") and not is_protected(other):
+			return true
+	return false
+
+
 func _physics_process(delta: float) -> void:
 	_dash_ready_in = maxf(_dash_ready_in - delta, 0.0)
+	# Al caer el último enemigo, el salto se recarga al instante
+	var alive := Enemies.alive(self).size()
+	if alive == 0 and _alive_before > 0:
+		recharge_dash()
+	_alive_before = alive
 	if is_instance_valid(current_host):
 		_possession_time += delta
 	else:
@@ -309,6 +391,15 @@ func _on_area_entered(area: Area2D) -> void:
 	if area is Checkpoint:
 		area.save()
 		return
+	# Los enchufes también se poseen: dentro, el virus está a salvo un rato
+	if area is PowerSocket:
+		var socket := area as PowerSocket
+		if socket.can_enter():
+			_enter_socket(socket)
+		elif socket != _ignored_host:
+			# En espera: lo atraviesa. Sin chispazo si es del que acaba de salir.
+			socket.refuse()
+		return
 	if not (area is HurtboxComponent):
 		return
 
@@ -317,9 +408,16 @@ func _on_area_entered(area: Area2D) -> void:
 		var enemy := hurtbox.get_parent() as CharacterBody2D
 		# Ignora temporalmente al enemigo del que acabas de salir
 		if enemy and enemy != _ignored_host and enemy.has_node("StateMachine") and not _is_dead(enemy):
+			if is_repeat(enemy):
+				# Lo atraviesa sin más. El chispazo rojo solo si no es el cuerpo del
+				# que acaba de salir (de ese siempre parte tocándolo).
+				ParticleFX.burst(self, ParticleFX.Kind.HIT, enemy.global_position, Vector2.UP, PossessionOutline.BLOCKED_COLOR)
+				Sfx.play(self, Sfx.Id.BLOCKED, enemy.global_position)
+				return
 			if is_protected(enemy):
 				# El antivirus rechaza al jugador: chispazo y el salto rebota
 				ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, enemy.global_position, Vector2.ZERO, AntivirusShield.COLOR)
+				Sfx.play(self, Sfx.Id.SHOCK, enemy.global_position)
 				rejected.emit(enemy)
 				return
 			_possess(enemy)
@@ -334,6 +432,7 @@ func _possess(enemy: CharacterBody2D) -> void:
 	cover_blown = not _witnesses().is_empty()
 	current_host = enemy
 	ParticleFX.burst(self, ParticleFX.Kind.POSSESS, enemy.global_position, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
+	Sfx.play(self, Sfx.Id.POSSESS, enemy.global_position)
 
 	# 1. Cambiar la máquina de estados del enemigo a PossessedState
 	var enemy_fsm := enemy.get_node("StateMachine") as StateMachine
@@ -344,10 +443,35 @@ func _possess(enemy: CharacterBody2D) -> void:
 	if host_health and not host_health.died.is_connected(_on_host_died):
 		host_health.died.connect(_on_host_died)
 
+	_last_host_id = enemy.get_instance_id()
+	# Acertar el salto cuesta menos enfriamiento que fallarlo
+	_dash_ready_in = minf(_dash_ready_in, dash_cooldown * hit_cooldown_ratio)
 	_possession_time = 0.0
 	_host_time_limit = time_limit_of(enemy)
 	_heal_on_possess(enemy)
 	possessed_enemy.emit(enemy)
+
+## Se mete en [param socket]: cuenta como huésped (te oculta y tiene tiempo
+## límite), pero no es un enemigo: ni cura ni cuenta para la regla de no repetir.
+func _enter_socket(socket: PowerSocket) -> void:
+	is_seeking_host = false
+	cover_blown = false
+	current_host = socket
+	host_health = null
+	_dash_ready_in = minf(_dash_ready_in, dash_cooldown * hit_cooldown_ratio)
+	_possession_time = 0.0
+	_host_time_limit = socket.stay_time
+	socket.occupy(self)
+	ParticleFX.burst(self, ParticleFX.Kind.POSSESS, socket.global_position, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
+	Sfx.play(self, Sfx.Id.POSSESS, socket.global_position)
+	possessed_enemy.emit(socket)
+
+
+## El virus pasa por el cable de un enchufe a otro sin salir. El tiempo que le
+## queda no se renueva: es el mismo enlace.
+func move_to_socket(socket: PowerSocket) -> void:
+	current_host = socket
+
 
 func eject_from_host() -> Vector2:
 	var eject_pos := global_position
@@ -365,6 +489,9 @@ func eject_from_host() -> Vector2:
 
 		_ignored_host = current_host
 		_ignore_timer = eject_ignore_time
+		if current_host is PowerSocket:
+			eject_pos = (current_host as PowerSocket).exit_position()
+			(current_host as PowerSocket).release()
 
 		# El huésped vuelve a vigilar, pero aturdido un momento: salir de él no te delata al instante
 		var enemy_fsm := current_host.get_node_or_null("StateMachine") as StateMachine
@@ -379,6 +506,7 @@ func eject_from_host() -> Vector2:
 	cover_blown = false
 	_time_since_eject = 0.0
 	ParticleFX.burst(self, ParticleFX.Kind.EJECT, eject_pos, Vector2.ZERO, ParticleFX.PLAYER_COLOR)
+	Sfx.play(self, Sfx.Id.EJECT, eject_pos)
 	# Ya desligado del jugador: su muerte no le arrastra
 	if is_instance_valid(doomed) and not doomed.is_dead:
 		doomed.take_damage(999999.0)

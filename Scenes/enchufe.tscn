@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/level/power_socket.gd" id="1_socket"]
+[ext_resource type="Texture2D" path="res://Art/enchufe/enchufe.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_socket"]
+size = Vector2(14, 22)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_off"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_on"]
+atlas = ExtResource("2_sheet")
+region = Rect2(16, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_spark_a"]
+atlas = ExtResource("2_sheet")
+region = Rect2(32, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_spark_b"]
+atlas = ExtResource("2_sheet")
+region = Rect2(48, 0, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_socket"]
+animations = [{
+"frames": [{
+"duration": 3.0,
+"texture": SubResource("AtlasTexture_off")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_on")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 2.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_spark_a")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_spark_b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_spark_a")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_spark_b")
+}],
+"loop": false,
+"name": &"spark",
+"speed": 14.0
+}]
+
+[node name="Enchufe" type="Area2D"]
+z_index = -1
+collision_mask = 2
+script = ExtResource("1_socket")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_socket")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_socket")
+animation = &"idle"

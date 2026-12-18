@@ -22,7 +22,7 @@
 [node name="PrensaHidraulica" type="Node2D" unique_id=1574097610]
 
 [node name="Cielo" type="Sprite2D" parent="." unique_id=537929945]
-modulate = Color(0.5, 0.58, 0.78, 1)
+modulate = Color(0.3, 0.35, 0.5, 1)
 z_index = -5
 texture_repeat = 2
 position = Vector2(-320, -320)
@@ -55,7 +55,7 @@ tilemap = NodePath("../Suelo")
 
 [node name="LevelLighting" type="Node" parent="." unique_id=1512512292]
 script = ExtResource("4_83bww")
-darkness = Color(0.62, 0.68, 0.86, 1)
+darkness = Color(0.36, 0.4, 0.54, 1)
 
 [node name="AmbientParticles" type="CPUParticles2D" parent="." unique_id=62080209]
 script = ExtResource("5_f15v7")

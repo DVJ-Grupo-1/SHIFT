@@ -13,9 +13,10 @@ extends SceneTree
 ##
 ## LEYENDA
 ##   #  pared / suelo macizo          .  aire
-##   =  plataforma atravesable        ^  pinchos        |  rayo láser vertical
+##   =  plataforma atravesable        ^  púas electrificadas (cortafuegos)
+##   |  rayo láser vertical
 ##   L  lámpara de techo (decorado, ocupa 2x2)
-##   P  jugador    X  terminal de salida    1 2  pareja de portales
+##   P  jugador    X  terminal de salida    1 2  pareja de enchufes (el virus viaja de uno a otro)
 ##   N  terminal de nivel (lobby): se numeran de abajo arriba y de izquierda a derecha;
 ##      la 1.ª lleva al 1.er nivel de la secuencia, etc.
 ##   n  nodo de la red    s  punto de guardado
@@ -194,7 +195,7 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	var lighting := _add_scripted(level_root, "Node", "LevelLighting", "res://Scripts/VFX/level_lighting.gd")
 	if String(meta.get("theme", "")) == "exterior":
 		# Al aire libre es de día: casi sin oscuridad
-		lighting.set("darkness", Color(0.62, 0.68, 0.86))
+		lighting.set("darkness", Color(0.36, 0.4, 0.54))
 		# Las siluetas, algo apagadas para que no compitan con las plataformas
 		background.modulate = Color(0.8, 0.85, 0.95)
 	var motes := _add_scripted(level_root, "CPUParticles2D", "AmbientParticles", "res://Scripts/VFX/environment_particles.gd")
@@ -389,7 +390,7 @@ func _add_sky(level_root: Node) -> void:
 	sky.position = Vector2(-margin, -margin)
 	sky.z_index = -5
 	# Atenuado: con el cielo a pleno brillo los conos de visión se quemaban en blanco
-	sky.modulate = Color(0.5, 0.58, 0.78)
+	sky.modulate = Color(0.3, 0.35, 0.5)
 	level_root.add_child(sky)
 	sky.owner = level_root
 
@@ -583,7 +584,7 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 					level_root.add_child(node)
 					node.owner = level_root
 				elif ch == "1" or ch == "2":
-					portals[ch] = _make_portal(level_root, "Portal" + ("A" if ch == "1" else "B"), center)
+					portals[ch] = _make_socket(level_root, "Enchufe" + ("A" if ch == "1" else "B"), center)
 				elif ch == "N":
 					var index: int = _terminal_order().find(Vector2i(x, y))
 					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
@@ -673,31 +674,10 @@ func _spawn_doors_and_switches(level_root: Node, meta: Dictionary) -> void:
 			switch.set("doors", paths)
 
 
-func _make_portal(level_root: Node, portal_name: String, center: Vector2) -> Area2D:
-	var portal := Area2D.new()
-	portal.name = portal_name
-	portal.position = center
-	portal.collision_mask = 2 # PlayerBody
-	portal.set_script(load("res://Scripts/ScriptsComponents/portal.gd"))
-	level_root.add_child(portal)
-	portal.owner = level_root
-
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(14, 22)
-	shape.shape = rect
-	portal.add_child(shape)
-	shape.owner = level_root
-
-	# Óvalo translúcido para que el portal se vea aunque no haya tile debajo
-	var oval := Polygon2D.new()
-	oval.name = "Ovalo"
-	var points := PackedVector2Array()
-	for i in 16:
-		var angle := TAU * i / 16.0
-		points.append(Vector2(cos(angle) * 6.0, sin(angle) * 11.0))
-	oval.polygon = points
-	oval.color = Color(0.75, 0.5, 1.0, 0.55)
-	portal.add_child(oval)
-	oval.owner = level_root
-	return portal
+func _make_socket(level_root: Node, socket_name: String, center: Vector2) -> Area2D:
+	var socket: Area2D = load("res://Scenes/enchufe.tscn").instantiate()
+	socket.name = socket_name
+	socket.position = center
+	level_root.add_child(socket)
+	socket.owner = level_root
+	return socket
