@@ -14,6 +14,9 @@ const DEFAULT_PATH := "res://Niveles/secuencia_niveles.tres"
 ## Al terminar el último nivel se vuelve al primero. Si es false, se repite el último.
 @export var loop: bool = true
 
+## Títulos ya averiguados, por ruta de escena.
+static var _titles: Dictionary = {}
+
 
 ## La secuencia del juego, o null si el recurso no existe.
 static func load_default() -> LevelSequence:
@@ -52,8 +55,19 @@ static func normalize(path: String) -> String:
 
 ## Nombre legible de un nivel: el de su nodo raíz ("ElPozo" -> "El Pozo") o, si
 ## la raíz conserva un nombre genérico, el del fichero.
+##
+## El resultado se guarda: averiguarlo carga la escena entera del nivel, y el
+## HUD del lobby lo pregunta en cada fotograma (era lo que lo hacía ir a tirones).
 static func title_of(scene_path: String) -> String:
 	var path := normalize(scene_path)
+	if _titles.has(path):
+		return _titles[path]
+	var title := _read_title(path)
+	_titles[path] = title
+	return title
+
+
+static func _read_title(path: String) -> String:
 	var title := path.get_file().get_basename()
 	if ResourceLoader.exists(path):
 		var packed := load(path) as PackedScene

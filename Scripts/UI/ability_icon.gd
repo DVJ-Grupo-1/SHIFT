@@ -11,7 +11,10 @@ enum Mode {
 	LOCKED,   ## anulada (el jugador cae tras ser expulsado de un huésped)
 }
 
-const SIZE := Vector2(44.0, 44.0)
+## Dos veces el marco de 24 px de la hoja de interfaz.
+const SIZE := Vector2(48.0, 48.0)
+## Fotogramas por segundo del marco animado.
+const FRAME_FPS := 7.0
 ## Inclinación de la silueta y sus estelas: lo que la hace leerse como un salto.
 const TILT := 0.42
 const TRAIL_STEP := Vector2(-5.0, 3.0)
@@ -20,7 +23,16 @@ var mode: Mode = Mode.READY
 ## Recarga de 0 a 1 (solo se dibuja parcial en COOLDOWN).
 var fill: float = 1.0
 
+## En vez de la silueta, un ratón con el botón izquierdo parpadeando: «haz clic».
+var mouse_left: bool = false:
+	set(value):
+		if value != mouse_left:
+			mouse_left = value
+			queue_redraw()
+
 var _silhouette: ImageTexture
+var _frame: int = 0
+var _frame_time: float = 0.0
 
 
 func _init() -> void:
@@ -28,6 +40,17 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
+
+
+## El marco de sprites corre mientras la habilidad está lista o en uso.
+func _process(delta: float) -> void:
+	if mode == Mode.COOLDOWN or mode == Mode.LOCKED or not UISprites.available():
+		return
+	_frame_time += delta * FRAME_FPS
+	if _frame_time >= 1.0:
+		_frame_time = 0.0
+		_frame = (_frame + 1) % UISprites.FRAME_COUNT
+		queue_redraw()
 
 
 func set_state(new_mode: Mode, new_fill: float) -> void:
@@ -95,11 +118,24 @@ func _draw() -> void:
 
 	_draw_figure(figure)
 	draw_set_transform(Vector2.ZERO)
-	draw_rect(area.grow(-1.0), border, false, 2.0)
+	var sheet := UISprites.sheet()
+	if sheet == null or mode == Mode.LOCKED:
+		draw_rect(area.grow(-1.0), border, false, 2.0)
+		return
+	# Marco cian de la hoja de interfaz: vivo si está lista, apagado mientras recarga
+	var glow := Color.WHITE
+	if mode == Mode.COOLDOWN:
+		glow = Color(1.0, 1.0, 1.0, 0.45)
+	elif mode == Mode.ACTIVE:
+		glow = Color(1.8, 1.8, 1.8)
+	draw_texture_rect_region(sheet, area, UISprites.frame(_frame if mode != Mode.COOLDOWN else 0), glow)
 
 
 ## La silueta inclinada hacia delante, con dos estelas detrás.
 func _draw_figure(color: Color) -> void:
+	if mouse_left:
+		draw_mouse(self, size * 0.5, 3.0, color, Color.WHITE if mode != Mode.ACTIVE else color)
+		return
 	var center := size * 0.5 + Vector2(3.0, -1.0)
 	if _silhouette == null:
 		# Sin sprite del que sacarla: una punta de flecha hace de salto
@@ -116,3 +152,19 @@ func _draw_figure(color: Color) -> void:
 		draw_set_transform(center + TRAIL_STEP * float(i), TILT)
 		var alpha: float = [1.0, 0.4, 0.18][i]
 		draw_texture_rect(_silhouette, Rect2(-drawn * 0.5, drawn), false, Color(color, color.a * alpha))
+
+
+## Dibuja en [param canvas] un ratón de 7 × 10 «píxeles» de lado [param unit],
+## centrado en [param center], con el botón izquierdo parpadeando en [param lit].
+static func draw_mouse(canvas: CanvasItem, center: Vector2, unit: float, color: Color, lit: Color) -> void:
+	var origin := (center - Vector2(3.5, 5.0) * unit).round()
+	var cell := func(x: float, y: float, w: float, h: float, tint: Color) -> void:
+		canvas.draw_rect(Rect2(origin + Vector2(x, y) * unit, Vector2(w, h) * unit), tint)
+	cell.call(1, 0, 5, 1, color)  # borde de arriba
+	cell.call(1, 9, 5, 1, color)  # borde de abajo
+	cell.call(0, 1, 1, 8, color)  # lados
+	cell.call(6, 1, 1, 8, color)
+	cell.call(1, 4, 5, 1, color)  # separación de los botones
+	cell.call(3, 1, 1, 3, color)
+	if fmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.5:
+		cell.call(1, 1, 2, 3, lit)

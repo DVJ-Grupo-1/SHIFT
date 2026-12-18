@@ -25,7 +25,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel") and not SettingsMenu.is_open(self):
 		get_viewport().set_input_as_handled()
 		toggle()
 
@@ -73,6 +73,7 @@ func _build() -> void:
 
 	var panel := PanelContainer.new()
 	center.add_child(panel)
+	SpinBorder.attach(panel)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
@@ -84,6 +85,7 @@ func _build() -> void:
 
 	_first_button = _add_button(column, "Continuar", close)
 	_add_button(column, "Reiniciar nivel", _restart)
+	_add_button(column, "Ajustes", func() -> void: SettingsMenu.open(self))
 	_add_button(column, "Volver al lobby", _go_to_lobby)
 	_add_button(column, "Menú principal", _go_to_menu)
 	_add_button(column, "Salir del juego", get_tree().quit)
@@ -107,6 +109,8 @@ func _restart() -> void:
 func _go_to_lobby() -> void:
 	_resume_clean()
 	if ResourceLoader.exists(LevelFlow.LOBBY):
+		if get_tree().current_scene:
+			LevelTerminal.arriving_from = get_tree().current_scene.scene_file_path
 		get_tree().change_scene_to_file(LevelFlow.LOBBY)
 
 

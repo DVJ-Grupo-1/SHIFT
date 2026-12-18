@@ -29,6 +29,7 @@ var _frozen: bool = false
 var _prompt: Label
 var _tint: ColorRect
 var _panel: Control
+var _border: SpinBorder
 var _title: Label
 var _subtitle: Label
 var _first_button: Button
@@ -179,6 +180,9 @@ func _show_result(result: Phase) -> void:
 		_tint.visible = true
 		create_tween().tween_property(_tint, "color:a", 0.6, 0.4)
 	_prompt.visible = false
+	# En la derrota el marco va en rojo y gira al revés
+	if _border:
+		_border.danger = not won
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.3)
@@ -195,6 +199,9 @@ func _restart() -> void:
 
 func _go_to_levels() -> void:
 	_release()
+	# Al llegar al lobby se aparece dentro de la terminal de este nivel
+	if get_tree().current_scene:
+		LevelTerminal.arriving_from = get_tree().current_scene.scene_file_path
 	get_tree().change_scene_to_file(LOBBY if ResourceLoader.exists(LOBBY) else MAIN_MENU)
 
 
@@ -237,6 +244,7 @@ func _build() -> void:
 
 	var box := PanelContainer.new()
 	_panel.add_child(box)
+	_border = SpinBorder.attach(box)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	box.add_child(column)

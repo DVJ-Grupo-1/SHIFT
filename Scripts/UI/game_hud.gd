@@ -9,7 +9,6 @@ extends CanvasLayer
 
 const GROUP := &"game_hud"
 
-const BAR_SIZE := Vector2(190.0, 12.0)
 
 var _player: Node2D
 var _player_health: HealthComponent
@@ -17,10 +16,10 @@ var _possession: PossessionComponent
 var _terminal: ExitTerminal
 
 var _health_title: Label
-var _health_bar: ProgressBar
+var _health_bar: SpriteBar
 var _disguise: Label
 var _link_title: Label
-var _link_bar: ProgressBar
+var _link_bar: SpriteBar
 var _dash_icon: AbilityIcon
 var _host_ability_box: Control
 var _host_ability_icon: AbilityIcon
@@ -29,7 +28,7 @@ var _host_ability_label: Label
 var _host_icon_id: int = 0
 var _alert: Label
 var _objective: Label
-var _aim_bar: ProgressBar
+var _aim_bar: SpriteBar
 var _banner: Label
 
 var _last_health_ratio: float = 1.0
@@ -103,6 +102,11 @@ func _update_health() -> void:
 	if in_host and is_instance_valid(_possession.host_health):
 		health = _possession.host_health
 	if not is_instance_valid(health) or health.max_health <= 0.0:
+		return
+	# Con un golpe basta para morir: la barra de vida no dice nada y se oculta
+	_health_bar.visible = not health.one_hit
+	_health_title.visible = not health.one_hit
+	if health.one_hit:
 		return
 
 	var ratio := clampf(health.current_health / health.max_health, 0.0, 1.0)
@@ -196,8 +200,17 @@ func _update_dash_icon() -> void:
 		_dash_icon.set_state(AbilityIcon.Mode.COOLDOWN, _possession.dash_ready_ratio())
 
 
-## Habilidad especial del cuerpo que llevas (tecla Q): solo se ve si ese cuerpo tiene una.
+## Habilidad especial del cuerpo que llevas (clic derecho): solo se ve si ese cuerpo tiene una.
 func _update_host_ability() -> void:
+	# Dentro de una terminal del lobby el hueco enseña cómo entrar al nivel
+	var docked := _docked_terminal()
+	_host_ability_icon.mouse_left = docked != null
+	if docked:
+		_host_ability_box.visible = true
+		_host_icon_id = 0
+		_host_ability_label.text = "CLIC IZQ · ENTRAR\nMOVERSE · SALIR"
+		_host_ability_icon.set_state(AbilityIcon.Mode.READY, 1.0)
+		return
 	var host: Node = _possession.current_host if _possession else null
 	var ability := HostAbility.of(host)
 	_host_ability_box.visible = ability != null
@@ -206,13 +219,22 @@ func _update_host_ability() -> void:
 	if host.get_instance_id() != _host_icon_id:
 		_host_icon_id = host.get_instance_id()
 		_host_ability_icon.set_source(_frame_of(host))
-		_host_ability_label.text = "Q · %s" % ability.ability_name
+		_host_ability_label.text = "CLIC DER · %s" % ability.ability_name
 	if ability.is_active():
 		_host_ability_icon.set_state(AbilityIcon.Mode.ACTIVE, 1.0)
 	elif ability.can_use():
 		_host_ability_icon.set_state(AbilityIcon.Mode.READY, 1.0)
 	else:
 		_host_ability_icon.set_state(AbilityIcon.Mode.COOLDOWN, ability.ready_ratio())
+
+
+## La terminal de nivel en la que está metido el virus, si hay alguna.
+func _docked_terminal() -> LevelTerminal:
+	for node in get_tree().get_nodes_in_group(LevelTerminal.GROUP):
+		var terminal := node as LevelTerminal
+		if terminal and terminal.is_docked() and not terminal.is_completed:
+			return terminal
+	return null
 
 
 ## Un fotograma del sprite del jugador, para sacar de él la silueta del icono.
@@ -278,13 +300,13 @@ func _build() -> void:
 	margin.add_child(left)
 	_health_title = UITheme.label("VIDA", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
 	left.add_child(_health_title)
-	_health_bar = _make_bar(BAR_SIZE)
+	_health_bar = _make_bar(56.0)
 	left.add_child(_health_bar)
 	_disguise = UITheme.label("OCULTO", UITheme.SIZE_SMALL, UITheme.ACCENT)
 	left.add_child(_disguise)
 	_link_title = UITheme.label("ENLACE", UITheme.SIZE_SMALL, UITheme.ACCENT)
 	left.add_child(_link_title)
-	_link_bar = _make_bar(Vector2(BAR_SIZE.x, 8.0))
+	_link_bar = _make_bar(56.0)
 	left.add_child(_link_bar)
 	# Solo se ven dentro de un huésped (el nivel arranca congelado, antes del primer _process)
 	for item: Control in [_disguise, _link_title, _link_bar]:
@@ -331,7 +353,8 @@ func _build() -> void:
 	margin.add_child(_objective)
 
 	# Abajo en el centro: tiempo de apuntado
-	_aim_bar = _make_bar(Vector2(180.0, 6.0))
+	_aim_bar = _make_bar(90.0, false)
+	_aim_bar.pixel_scale = 2.0
 	_aim_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_aim_bar.size_flags_vertical = Control.SIZE_SHRINK_END
 	_aim_bar.visible = false
@@ -347,11 +370,10 @@ func _build() -> void:
 
 
 
-func _make_bar(bar_size: Vector2) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = bar_size
-	bar.show_percentage = false
-	bar.max_value = 100.0
-	bar.value = 100.0
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+## Barra con los sprites de interfaz; [param length] en píxeles del sprite.
+func _make_bar(length: float, framed: bool = true) -> SpriteBar:
+	var bar := SpriteBar.new()
+	bar.length = length
+	bar.framed = framed
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return bar
