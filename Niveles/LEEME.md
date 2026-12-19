@@ -189,3 +189,14 @@ con el ratón, no con el salto de infección. Al morir, el menú vuelve a su est
 
 Los efectos sueltos (partículas, destellos, línea de puntería) cuelgan de `ParticleFX.world_host(contexto)`: la escena,
 o el lienzo propio si el contexto vive en un `SubViewport`, como en el menú.
+
+## Crono y mejores marcas
+
+- Cada nivel tiene crono: arranca con la primera acción y para al ganar. Cuenta tiempo real (apuntar a cámara
+  lenta no regala segundos) y no corre en pausa ni en el lobby. Lo lleva `LevelFlow` (`elapsed`, `format_time`).
+- Reiniciar el nivel, entrar desde el lobby o volver a él lo pone a cero.
+- La victoria muestra el tiempo y lo compara con la mejor marca, que se guarda en `progreso.cfg` (sección
+  `tiempos`, ver `GameProgress.best_time` / `record_time`). En el lobby, el rótulo de cada terminal enseña su récord.
+- Mientras se juega solo se ve si se activa «Mostrar crono» en ajustes (apagado por defecto).
+- Reiniciar nivel (pausa o pantalla de resultado) hace una transición corta: `LevelTransition.restart`.
+

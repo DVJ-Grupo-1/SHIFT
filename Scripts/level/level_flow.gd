@@ -34,6 +34,38 @@ var _title: Label
 var _subtitle: Label
 var _first_button: Button
 var _watched_health: HealthComponent
+var _time_label: Label
+var _in_lobby: bool = false
+
+## Crono de cada nivel (ruta de escena -> segundos jugados). Es estático para
+## que sobreviva a una recarga de la escena; se pone a cero al reiniciar el
+## nivel, al entrar desde el lobby y al salir.
+static var _run_times: Dictionary = {}
+
+
+## Segundos jugados en el nivel actual (0 en el lobby).
+static func elapsed(context: Node) -> float:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return 0.0
+	var scene := context.get_tree().current_scene
+	return float(_run_times.get(scene.scene_file_path, 0.0)) if scene else 0.0
+
+
+static func clear_time(scene_path: String) -> void:
+	_run_times.erase(scene_path)
+
+
+## ¿Corre el crono en esta escena? (En el lobby no hay crono.)
+static func is_timed(context: Node) -> bool:
+	var flow := _find(context)
+	return flow != null and not flow._in_lobby
+
+
+## 83.456 -> "1:23.45"
+static func format_time(seconds: float) -> String:
+	var hundredths := int(floor(maxf(seconds, 0.0) * 100.0))
+	@warning_ignore("integer_division")
+	return "%d:%02d.%02d" % [hundredths / 6000, (hundredths / 100) % 60, hundredths % 100]
 
 
 ## Garantiza que la escena actual tiene su control de flujo.
@@ -85,6 +117,7 @@ func _ready() -> void:
 	var scene := get_tree().current_scene
 	if scene and scene.is_in_group(LOBBY_GROUP):
 		# El lobby no es una partida: se puede andar por él desde el principio
+		_in_lobby = true
 		phase = Phase.PLAYING
 		_prompt.visible = false
 		return
@@ -106,7 +139,13 @@ func _input(event: InputEvent) -> void:
 			return
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if phase == Phase.PLAYING and not _in_lobby and not get_tree().paused:
+		# Tiempo real: apuntar a cámara lenta no regala segundos
+		var scene := get_tree().current_scene
+		if scene:
+			var path := scene.scene_file_path
+			_run_times[path] = float(_run_times.get(path, 0.0)) + delta / maxf(Engine.time_scale, 0.01)
 	if phase != Phase.WAITING or PauseMenu.is_open(self):
 		return
 	# Teclas que ya venían pulsadas al cargar el nivel
@@ -166,8 +205,11 @@ func _show_result(result: Phase) -> void:
 	_freeze()
 
 	var won := result == Phase.VICTORY
+	_time_label.visible = false
 	if won and get_tree().current_scene:
-		GameProgress.complete(get_tree().current_scene.scene_file_path)
+		var path := get_tree().current_scene.scene_file_path
+		GameProgress.complete(path)
+		_show_time(path)
 	var color := UITheme.SUCCESS if won else UITheme.DANGER
 	_title.text = "VICTORIA" if won else "CONEXIÓN PERDIDA"
 	_title.add_theme_color_override("font_color", color)
@@ -189,12 +231,27 @@ func _show_result(result: Phase) -> void:
 	_first_button.grab_focus()
 
 
+## Tiempo de la partida ganada, comparado con la mejor marca guardada.
+func _show_time(scene_path: String) -> void:
+	var time := float(_run_times.get(scene_path, 0.0))
+	if time <= 0.0:
+		return
+	var best := GameProgress.best_time(scene_path)
+	var text := "TIEMPO " + format_time(time)
+	if GameProgress.record_time(scene_path, time):
+		text += "\n¡NUEVO RÉCORD!" if best > 0.0 else "\nPRIMERA MARCA"
+		_time_label.add_theme_color_override("font_color", UITheme.SUCCESS)
+	else:
+		text += "\nRÉCORD %s (+%.2f)" % [format_time(best), time - best]
+		_time_label.add_theme_color_override("font_color", UITheme.TEXT)
+	_time_label.text = text
+	_time_label.visible = true
+
+
 func _restart() -> void:
-	_release()
-	# Reiniciar es empezar de cero, no volver a un punto de guardado
-	if get_tree().current_scene:
-		ZoneState.clear(get_tree().current_scene.scene_file_path)
-	get_tree().reload_current_scene()
+	# Reiniciar es empezar de cero, no volver a un punto de guardado.
+	# Sigue congelado hasta que la transición recarga la escena.
+	LevelTransition.restart(self)
 
 
 func _go_to_levels() -> void:
@@ -202,6 +259,7 @@ func _go_to_levels() -> void:
 	# Al llegar al lobby se aparece dentro de la terminal de este nivel
 	if get_tree().current_scene:
 		LevelTerminal.arriving_from = get_tree().current_scene.scene_file_path
+		clear_time(get_tree().current_scene.scene_file_path)
 	get_tree().change_scene_to_file(LOBBY if ResourceLoader.exists(LOBBY) else MAIN_MENU)
 
 
@@ -255,6 +313,11 @@ func _build() -> void:
 	_subtitle = UITheme.label("", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_subtitle)
+
+	_time_label = UITheme.label("", UITheme.SIZE_SMALL, UITheme.TEXT)
+	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time_label.visible = false
+	column.add_child(_time_label)
 
 	_first_button = _add_button(column, "Reiniciar nivel", _restart)
 	_add_button(column, "Volver al lobby", _go_to_levels)

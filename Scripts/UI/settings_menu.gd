@@ -93,6 +93,9 @@ func _build() -> void:
 	_section(column, "PANTALLA")
 	_toggle(column, "Pantalla completa", "fullscreen")
 
+	_section(column, "JUEGO")
+	_toggle(column, "Mostrar crono", "show_timer")
+
 	_section(column, "ACCESIBILIDAD")
 	_slider(column, "Temblor de cámara", "shake")
 	_toggle(column, "Reducir destellos", "reduce_flashes")

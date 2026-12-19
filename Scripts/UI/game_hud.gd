@@ -164,6 +164,9 @@ func _update_alert() -> void:
 	elif director and director.alarm_raised:
 		text = "EN GUARDIA"
 		color = UITheme.WARNING
+	# El crono va en una segunda línea bajo el estado de alerta, si está activado
+	if GameSettings.show_timer() and LevelFlow.is_timed(self):
+		text += "\n" + LevelFlow.format_time(LevelFlow.elapsed(self))
 	_alert.text = text
 	_alert.add_theme_color_override("font_color", color)
 
@@ -342,6 +345,7 @@ func _build() -> void:
 
 	# Arriba en el centro: estado de alerta
 	_alert = UITheme.label("CALMA", UITheme.SIZE_NORMAL, UITheme.TEXT_DIM)
+	_alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_alert.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_alert.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	margin.add_child(_alert)

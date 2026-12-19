@@ -10,6 +10,12 @@ extends CanvasLayer
 
 const OUT_TIME := 0.9
 const IN_TIME := 0.8
+## Reinicio del mismo nivel: mucho más corto, para no hacer esperar a quien repite.
+const RESTART_OUT := 0.3
+const RESTART_IN := 0.35
+
+## Hay una transición en marcha (evita lanzar dos con un doble clic).
+static var _busy: bool = false
 
 var _fade: ColorRect
 var _color: Color
@@ -22,10 +28,83 @@ static func go(context: Node, scene_path: String, from_world: Vector2, color: Co
 		return
 	# Se entra en la zona de cero: lo guardado de una visita anterior ya no vale
 	ZoneState.clear(scene_path)
+	LevelFlow.clear_time(scene_path)
 	var transition := LevelTransition.new()
 	transition._color = color
 	context.get_tree().root.add_child(transition)
 	transition._run(scene_path, context.get_viewport().get_canvas_transform() * from_world)
+
+
+## Reinicia el nivel actual desde cero con una transición corta: el virus se
+## recoge sobre sí mismo, fundido a negro, y reaparece en el arranque.
+static func restart(context: Node) -> void:
+	if _busy or not is_instance_valid(context) or not context.is_inside_tree():
+		return
+	var tree := context.get_tree()
+	if tree.current_scene:
+		ZoneState.clear(tree.current_scene.scene_file_path)
+		LevelFlow.clear_time(tree.current_scene.scene_file_path)
+	var center := context.get_viewport().get_visible_rect().size * 0.5
+	var player := tree.get_first_node_in_group("player") as Node2D
+	if player:
+		center = context.get_viewport().get_canvas_transform() * player.global_position
+	var transition := LevelTransition.new()
+	transition._color = ParticleFX.PLAYER_COLOR
+	tree.root.add_child(transition)
+	transition._run_restart(center)
+
+
+func _exit_tree() -> void:
+	_busy = false
+
+
+func _run_restart(screen_point: Vector2) -> void:
+	_busy = true
+	# El nivel se queda quieto mientras se funde: ni el crono ni los enemigos siguen
+	get_tree().paused = true
+	var screen := get_viewport().get_visible_rect().size
+	var inward := _particles(ParticleFX.Kind.POSSESS, screen_point)
+	inward.amount = 70
+	inward.lifetime = RESTART_OUT
+	inward.explosiveness = 0.6
+	inward.emission_sphere_radius = screen.length() * 0.35
+	inward.radial_accel_min = -screen.length() * 6.0
+	inward.radial_accel_max = -screen.length() * 4.0
+	inward.scale_amount_min = 3.0
+	inward.scale_amount_max = 6.0
+	inward.emitting = true
+	var tween := create_tween()
+	tween.tween_property(_fade, "color:a", 1.0, RESTART_OUT)
+	await tween.finished
+	inward.queue_free()
+
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	if get_tree().current_scene:
+		LevelFlow.clear_time(get_tree().current_scene.scene_file_path)
+	get_tree().reload_current_scene()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var arrival := screen * 0.5
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player:
+		arrival = get_viewport().get_canvas_transform() * player.global_position
+	var outward := _particles(ParticleFX.Kind.EJECT, arrival)
+	outward.amount = 60
+	outward.lifetime = RESTART_IN
+	outward.initial_velocity_min = screen.length() * 0.2
+	outward.initial_velocity_max = screen.length() * 0.8
+	outward.damping_min = 300.0
+	outward.damping_max = 700.0
+	outward.scale_amount_min = 3.0
+	outward.scale_amount_max = 6.0
+	outward.emitting = true
+	tween = create_tween()
+	tween.tween_property(_fade, "color:a", 0.0, RESTART_IN)
+	tween.tween_interval(RESTART_IN * 0.5)
+	await tween.finished
+	queue_free()
 
 
 func _ready() -> void:

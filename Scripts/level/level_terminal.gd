@@ -191,7 +191,9 @@ func objective_text() -> String:
 	if not is_available():
 		return "NIVEL %d · BLOQUEADO" % (level_index + 1)
 	# Cómo entrar lo dicen el aviso sobre la terminal y el icono del HUD
-	return "NIVEL %d · %s" % [level_index + 1, LevelSequence.title_of(path).to_upper()]
+	var text := "NIVEL %d · %s" % [level_index + 1, LevelSequence.title_of(path).to_upper()]
+	var best := GameProgress.best_time(path)
+	return text + " · " + LevelFlow.format_time(best) if best > 0.0 else text
 
 
 func _refresh() -> void:

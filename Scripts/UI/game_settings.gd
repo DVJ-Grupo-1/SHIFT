@@ -21,6 +21,7 @@ const DEFAULTS := {
 	"shake": 1.0,           # temblor de cámara (0 = ninguno)
 	"reduce_flashes": false, # sin destellos ni parpadeo de alarma
 	"aim_time": 0,          # índice de AIM_TIME_NAMES
+	"show_timer": false,    # crono a la vista mientras se juega
 }
 
 static var _values: Dictionary = {}
@@ -52,6 +53,10 @@ static func reset() -> void:
 ## Multiplicador del temblor de cámara (0-1).
 static func shake_scale() -> float:
 	return clampf(float(value("shake")), 0.0, 1.0)
+
+
+static func show_timer() -> bool:
+	return bool(value("show_timer"))
 
 
 static func reduce_flashes() -> bool:
