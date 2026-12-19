@@ -63,7 +63,7 @@ func _activate(direction: Vector2) -> void:
 	Knockback.apply(body, body.velocity, duration)
 	_drive(get_physics_process_delta_time())
 	ParticleFX.burst(self, ParticleFX.Kind.DASH, body.global_position, direction, ParticleFX.PLAYER_COLOR)
-	Sfx.play(self, Sfx.Id.SWOOP, body.global_position)
+	Sfx.play(self, Sfx.Id.DRONE_WHOOSH, body.global_position)
 	_trail = ParticleFX.emitter(ParticleFX.Kind.TRAIL, ParticleFX.PLAYER_COLOR)
 	body.add_child(_trail)
 	if attack_on_use:

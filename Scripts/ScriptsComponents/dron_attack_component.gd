@@ -75,9 +75,9 @@ func _discharge(direction: Vector2, radius: float, seconds: float) -> void:
 	_spawn_discharge_fx(radius)
 	# La descarga cargada del jugador suena más gorda cuanto mayor es el área
 	if radius > _base_radius * 1.15:
-		Sfx.play(self, Sfx.Id.DISCHARGE, global_position, lerpf(1.15, 0.85, clampf(radius / maxf(charge_max_radius, 1.0), 0.0, 1.0)))
+		Sfx.play(self, Sfx.Id.DRONE_ZAP, global_position, lerpf(0.9, 0.6, clampf(radius / maxf(charge_max_radius, 1.0), 0.0, 1.0)), 3.0)
 	else:
-		Sfx.play(self, Sfx.Id.ZAP, global_position)
+		Sfx.play(self, Sfx.Id.DRONE_ZAP, global_position)
 
 	if not await _wait(seconds, token):
 		return

@@ -26,15 +26,15 @@ enum Id {
 	# --- Virus ---
 	JUMP, DOUBLE_JUMP, LAND, DASH, POSSESS, EJECT, FORCED_EJECT, BLOCKED, PLAYER_DEATH, SPAWN, VOICE,
 	# --- Armas ---
-	SHOTGUN, PULSE, TURRET, LASER, CHARGE_UP, ZAP, DISCHARGE, SWOOP, IMPACT,
+	SHOTGUN, PULSE, TURRET, LASER, CHARGE_UP, ZAP, DISCHARGE, SWOOP, IMPACT, DRONE_ZAP, DRONE_WHOOSH,
 	# --- Robots ---
 	STEP, ROBOT_DEATH, ALARM,
 	# --- Nivel ---
 	PISTON_SLAM, STEAM, DOOR, GATE, PORTAL, UNLOCK, LEVEL_DONE, ACTIVATE, CHECKPOINT, SHOCK,
 	# --- Interfaz ---
-	UI_HOVER, UI_CLICK,
+	UI_HOVER, UI_CLICK, GLITCH,
 	# --- Bucles ---
-	CHARGE, SLOW_TIME, LASER_HUM, ALARM_LOOP,
+	CHARGE, SLOW_TIME, LASER_HUM, ALARM_LOOP, HACK_LOOP,
 	# --- Música y ambiente ---
 }
 
@@ -46,6 +46,10 @@ const HUB_NAME := "SfxHub"
 const HEARING_DISTANCE := 620.0
 ## Dos golpes del mismo efecto más juntos que esto cuentan como uno solo.
 const MIN_GAP_MSEC := 45
+## Sonidos que nunca se colocan en el mundo aunque se les dé una posición: con
+## la distancia a la cámara perdían entre 6 y 14 dB y no se notaban (y en el
+## menú, que se dibuja en un lienzo aparte, la posición ni siquiera casa).
+const UNPLACED: Array[Id] = [Id.POSSESS]
 ## Cuánto baja el tono con el tiempo ralentizado (0 = nada, 1 = todo lo que se ralentiza).
 const SLOW_MOTION_PITCH := 0.4
 ## Música: bucles ya recortados y nivelados (todos a −16 dB RMS) en esta carpeta.
@@ -136,8 +140,10 @@ static func _catalog() -> Dictionary:
 		# Solo trozos que nacen del silencio: uno cortado a mitad de ráfaga suena a zumbido
 		Id.LAND: _clips(glitch_b, [Vector2(0.76, 0.12), Vector2(2.5, 0.1)], -10.0, 0.12, 0.75),
 		Id.DASH: _clip(glitch_b, 0.24, 0.5, -15.0, 0.07, 1.15),
-		Id.POSSESS: _clip(glitch_a, 1.0, 0.68, -13.0, 0.06),
-		Id.EJECT: _clip(glitch_a, 1.84, 0.66, -14.0, 0.07, 1.1),
+		Id.POSSESS: _clip(glitch_a, 1.0, 0.68, -10.0, 0.06),
+		# Salir de un cuerpo: una de seis variantes distorsionadas (tools/build_salir.py), bajita y con el tono bailando
+		# Once variantes en huecos de 0,6 s (tools/build_salir.py); nunca dos iguales seguidas
+		Id.EJECT: _clips("salir_distorsionado.wav", [Vector2(0.0, 0.5), Vector2(0.6, 0.38), Vector2(1.2, 0.45), Vector2(1.8, 0.35), Vector2(2.4, 0.32), Vector2(3.0, 0.25), Vector2(3.6, 0.25), Vector2(4.2, 0.15), Vector2(4.8, 0.5), Vector2(5.4, 0.3), Vector2(6.0, 0.21)], -13.0, 0.16, 1.0),
 		Id.FORCED_EJECT: _clip(shock, 0.04, 0.5, -19.0, 0.08, 1.2),
 		Id.BLOCKED: _clips(glitch_b, [Vector2(2.68, 0.3), Vector2(3.04, 0.3)], -11.0, 0.08, 0.8),
 		Id.PLAYER_DEATH: _clip("8doxo-glitch-creepy-impact-sfx-231247.mp3", 0.04, 1.2, -1.0, 0.04),
@@ -153,6 +159,10 @@ static func _catalog() -> Dictionary:
 		Id.ZAP: _clip("biww-short-electric-561891.mp3", 0.14, 0.65, -9.0, 0.1),
 		Id.DISCHARGE: _clip("dragon-studio-electric-spell-impact-393918.mp3", 0.03, 1.1, -12.0, 0.07),
 		Id.SWOOP: _clip(steam, 0.0, 0.32, -13.0, 0.1, 1.9),
+		# Dron: su descarga propia y, en la embestida, un whoosh saturado y a baja
+		# resolución (tools/build_dron_whoosh.py) muy por debajo del resto
+		Id.DRONE_ZAP: _clip("dragon-studio-electric-discharge-386160.mp3", 0.19, 0.6, -11.0, 0.08, 1.2),
+		Id.DRONE_WHOOSH: _clip("dron_whoosh_distorsionado.wav", 0.0, 0.0, -34.0, 0.12, 0.85),
 		Id.IMPACT: _clip(step, 0.0, 0.0, -3.0, 0.2, 0.6),
 
 		Id.STEP: _clip(step, 0.0, 0.0, -4.0, 0.16, 0.9),
@@ -173,12 +183,16 @@ static func _catalog() -> Dictionary:
 
 		Id.UI_HOVER: _clip(blip, 0.0, 0.09, -20.0, 0.04, 1.7),
 		Id.UI_CLICK: _clip(blip, 0.0, 0.0, -13.0, 0.04, 1.2),
+		# Fallo corto de uso general: siete variantes en huecos de 0,5 s (tools/build_glitches.py)
+		Id.GLITCH: _clips("glitch_general.wav", [Vector2(0.0, 0.4), Vector2(0.5, 0.2), Vector2(1.0, 0.21), Vector2(1.5, 0.36), Vector2(2.0, 0.36), Vector2(2.5, 0.2), Vector2(3.0, 0.18)], -17.0, 0.18, 1.0),
 
 		Id.CHARGE: _clip(weld, 0.4, 0.0, -9.0, 0.0),
 		Id.SLOW_TIME: _clip("freesound_community-031451_galaktisk-time-signalwav-75201.mp3", 10.5, 0.0, -12.0, 0.0),
 		Id.LASER_HUM: _clip(weld, 0.4, 0.0, -14.0, 0.0, 0.6),
 		# Sirena de fondo mientras dura la alarma: muy baja y más grave que el aviso
 		Id.ALARM_LOOP: _clip(ALARM_FILE, 0.0, 0.0, -21.0, 0.0, 0.8),
+		# Zumbido mientras se hackea el rótulo del menú (tools/build_glitches.py)
+		Id.HACK_LOOP: _clip("menu_hackeo_bucle.wav", 0.0, 0.0, -20.0, 0.0),
 
 	}
 
@@ -210,6 +224,9 @@ static func play(context: Node, id: Id, at: Variant = null, pitch: float = 1.0, 
 	if now - int(_last_time.get(id, -1000)) < MIN_GAP_MSEC:
 		return null
 	_last_time[id] = now
+	# Lo que hace el propio jugador se oye siempre entero, esté donde esté
+	if id in UNPLACED:
+		at = null
 	var def: Dictionary = _defs[id]
 	var stream := hub._stream(def["file"], false)
 	if stream == null:
@@ -412,7 +429,14 @@ func _stream(file: String, looped: bool) -> AudioStream:
 	elif looped:
 		# Copia propia: activar el bucle en el recurso compartido lo cambiaría para todos
 		stream = stream.duplicate()
-		stream.set("loop", true)
+		var wav := stream as AudioStreamWAV
+		if wav:
+			# Un WAV no tiene «loop»: se le marca el bucle de principio a fin
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int(wav.get_length() * wav.mix_rate)
+		else:
+			stream.set("loop", true)
 	_streams[key] = stream
 	return stream
 
@@ -513,6 +537,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Volúmenes y pantalla guardados por el jugador, ya con los buses creados
 	GameSettings.apply()
+	# El cursor del juego (diana, mano o flecha) vive toda la partida
+	GameCursor.ensure(self)
+	ScreenFX.ensure(self)
 	get_tree().node_added.connect(_on_node_added)
 	for button in get_tree().root.find_children("*", "BaseButton", true, false):
 		_wire_button(button as BaseButton)

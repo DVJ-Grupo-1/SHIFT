@@ -148,7 +148,7 @@ func _update_swoop(delta: float, body: CharacterBody2D) -> void:
 		_swoop_windup_left -= delta
 		if _swoop_windup_left <= 0.0:
 			_swoop_left = swoop_distance
-			Sfx.play(self, Sfx.Id.SWOOP, body.global_position)
+			Sfx.play(self, Sfx.Id.DRONE_WHOOSH, body.global_position)
 			velocity_comp.speed_multiplier = swoop_speed
 		return
 
