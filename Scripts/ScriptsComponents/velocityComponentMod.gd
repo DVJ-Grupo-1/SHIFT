@@ -26,6 +26,8 @@ var _knockback_timer: float = 0.0
 ## Empuje horizontal de un retroceso de disparo: se suma al control (que sigue
 ## respondiendo) y se va apagando solo.
 var _recoil_x: float = 0.0
+## Velocidad horizontal que lleva puesta por una cinta transportadora.
+var _carry_x: float = 0.0
 
 ## Segundos^-1 a los que se apaga el empuje horizontal de un retroceso. En el
 ## suelo es una patada seca que el rozamiento frena enseguida; en el aire no hay
@@ -40,8 +42,30 @@ func stop() -> void:
 	desired_direction = Vector2.ZERO
 
 func jump() -> void:
+	if is_bound():
+		return
 	if body and use_gravity and body.is_on_floor():
 		body.velocity.y = jump_velocity
+
+
+## Meta que ata a un enemigo a su plataforma (los guardias: `G` en los mapas):
+## ni salta ni se sale por el borde. Poseído por el jugador, se mueve libre.
+const BOUND_META := &"platform_bound"
+## Píxeles por delante del cuerpo en los que tiene que seguir habiendo suelo.
+const BOUND_REACH := 10.0
+
+
+func is_bound() -> bool:
+	if body == null or not body.has_meta(BOUND_META):
+		return false
+	var possession := PossessionComponent.find(body)
+	return possession == null or possession.current_host != body
+
+
+## ¿Se acaba el suelo justo delante, yendo hacia [param side]?
+func _ledge_ahead(side: float) -> bool:
+	var ahead := body.global_transform.translated(Vector2(side * BOUND_REACH, 0.0))
+	return not body.test_move(ahead, Vector2(0.0, 14.0))
 
 func apply_impulse(impulse: Vector2) -> void:
 	if body:
@@ -54,7 +78,8 @@ func apply_impulse(impulse: Vector2) -> void:
 func own_velocity() -> Vector2:
 	if not body:
 		return Vector2.ZERO
-	return Vector2(body.velocity.x - _recoil_x, body.velocity.y)
+	# Sin el arrastre de la cinta: llevado por una, ni se gira ni «corre»
+	return Vector2(body.velocity.x - _recoil_x - _carry_x, body.velocity.y)
 
 
 func add_recoil(impulse: Vector2) -> void:
@@ -80,7 +105,13 @@ func apply_knockback(impulse: Vector2, duration: float = 0.22) -> void:
 func _physics_process(delta: float) -> void:
 	if not body:
 		return
-	
+	# El arrastre de la cinta va aparte de la velocidad propia: se quita aquí, se
+	# actualiza abajo y se vuelve a sumar, así el rozamiento no se lo come.
+	# Si una pared lo ha parado, ese arrastre ya no está en la velocidad
+	if body.is_on_wall() and body.get_wall_normal().x * _carry_x < 0.0:
+		_carry_x = 0.0
+	body.velocity.x -= _carry_x
+
 	var effective_speed := max_speed * speed_multiplier * combat_multiplier
 	var weight := acceleration if desired_direction != Vector2.ZERO else friction
 	var t := clampf(weight * delta, 0.0, 1.0)
@@ -94,7 +125,8 @@ func _physics_process(delta: float) -> void:
 				body.velocity.y += gravity * delta
 		else:
 			body.velocity.y = lerpf(body.velocity.y, 0.0, clampf(3.0 * delta, 0.0, 1.0))
-		Conveyor.push(body, conveyor_speed)
+		_carry_x = Conveyor.carry(body, _carry_x, conveyor_speed, delta)
+		body.velocity.x += _carry_x
 		StepClimb.move(body)
 		return
 
@@ -109,6 +141,9 @@ func _physics_process(delta: float) -> void:
 		elif desired_direction.x != 0.0:
 			# Cargando en el aire: menos control, pero sin frenar la inercia
 			own_vx = lerpf(own_vx, desired_direction.x * effective_speed, t * charge_slow)
+		# Un guardia no pisa fuera de su plataforma
+		if own_vx != 0.0 and body.is_on_floor() and is_bound() and _ledge_ahead(signf(own_vx)):
+			own_vx = 0.0
 		var decay := RECOIL_DECAY_FLOOR if body.is_on_floor() else RECOIL_DECAY_AIR
 		_recoil_x *= exp(-decay * delta)
 		if absf(_recoil_x) < 4.0:
@@ -122,5 +157,6 @@ func _physics_process(delta: float) -> void:
 		body.velocity = body.velocity.lerp(target_velocity, t)
 
 	# Las cintas transportadoras empujan también a los robots que las pisan
-	Conveyor.push(body, conveyor_speed)
+	_carry_x = Conveyor.carry(body, _carry_x, conveyor_speed, delta)
+	body.velocity.x += _carry_x
 	StepClimb.move(body)

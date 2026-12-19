@@ -5,7 +5,7 @@ extends Node2D
 ## un temblor, cae de golpe, se queda abajo un momento y sube despacio.
 ##
 ## Daña a quien pille debajo, sea el jugador o un robot. Con [member damage] a 0
-## (el lobby) no hace daño: solo te deja chafado un rato.
+## no hace daño: solo te deja chafado un rato.
 
 const SHEET := preload("res://Art/tileset3/animetedobjects.png")
 const FRAME_SIZE := Vector2(32, 64)

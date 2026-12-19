@@ -56,6 +56,9 @@ func _ready() -> void:
 
 ## Baja al jugador hasta el suelo que tenga debajo. Hace falta porque el nivel
 ## arranca congelado: si no, se quedaría flotando hasta la primera acción.
+## Paso de la caída inicial hasta el suelo, en píxeles.
+const DROP_STEP := 8.0
+
 func _drop_to_floor() -> void:
 	# Un frame de física: las colisiones del nivel ya están registradas y cualquier
 	# recolocación (punto de guardado, vuelta al lobby) ya se ha aplicado
@@ -63,7 +66,14 @@ func _drop_to_floor() -> void:
 	if not is_inside_tree():
 		return
 	var start := global_position
-	if move_and_collide(Vector2.DOWN * MAX_DROP) == null:
+	# A pasos cortos: de un solo tirón largo atravesaba las plataformas
+	# atravesables y acababa en el suelo de debajo (o encima de un enemigo)
+	var landed := false
+	var fallen := 0.0
+	while fallen < MAX_DROP and not landed:
+		landed = move_and_collide(Vector2.DOWN * DROP_STEP) != null
+		fallen += DROP_STEP
+	if not landed:
 		# No hay suelo debajo: se queda donde lo pusieron
 		global_position = start
 		if not LevelTerminal.claim(self):
@@ -139,3 +149,9 @@ func _on_died() -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	if swarm:
 		swarm.set_health(current / maxf(maximum, 1.0))
+
+
+## Velocidad por su propio pie, sin el arrastre de las cintas transportadoras.
+func own_velocity() -> Vector2:
+	var component := get_node_or_null("VelocityComponentProta")
+	return component.own_velocity() if component and component.has_method("own_velocity") else velocity

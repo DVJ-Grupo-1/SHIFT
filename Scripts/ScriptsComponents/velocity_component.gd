@@ -37,6 +37,8 @@ const MOMENTUM_FLOOR_DRAG := 5.0
 const MOMENTUM_FLOOR_TIME := 0.3
 ## Tiempo restante de retroceso: mientras dure, no obedece a desired_direction.
 var _knockback_timer: float = 0.0
+## Velocidad horizontal que lleva puesta por una cinta transportadora.
+var _carry_x: float = 0.0
 
 func set_direction(direction: Vector2) -> void:
 	desired_direction = direction.normalized()
@@ -75,7 +77,13 @@ func apply_knockback(impulse: Vector2, duration: float = 0.22) -> void:
 func _physics_process(delta: float) -> void:
 	if not body:
 		return
-	
+	# El arrastre de la cinta va aparte de la velocidad propia: se quita aquí, se
+	# actualiza abajo y se vuelve a sumar, así el rozamiento no se lo come.
+	# Si una pared lo ha parado, ese arrastre ya no está en la velocidad
+	if body.is_on_wall() and body.get_wall_normal().x * _carry_x < 0.0:
+		_carry_x = 0.0
+	body.velocity.x -= _carry_x
+
 	if use_gravity:
 		if body.is_on_floor():
 			jumps_remaining = max_jumps
@@ -102,7 +110,8 @@ func _physics_process(delta: float) -> void:
 		var weight := acceleration if desired_direction != Vector2.ZERO else friction
 		var t := clampf(weight * delta, 0.0, 1.0)
 		body.velocity = body.velocity.lerp(desired_direction * max_speed * combat_multiplier, t)
-	Conveyor.push(body, conveyor_speed)
+	_carry_x = Conveyor.carry(body, _carry_x, conveyor_speed, delta)
+	body.velocity.x += _carry_x
 	StepClimb.move(body)
 
 	# Polvo al aterrizar
@@ -157,3 +166,11 @@ func _feet_position() -> Vector2:
 			var half_height := (collision.shape as RectangleShape2D).size.y * 0.5
 			return collision.global_position + Vector2(0.0, half_height)
 	return body.global_position
+
+
+## Velocidad del cuerpo por su propio pie, sin el arrastre de la cinta
+## transportadora: llevado por una, ni se gira ni rueda.
+func own_velocity() -> Vector2:
+	if not body:
+		return Vector2.ZERO
+	return Vector2(body.velocity.x - _carry_x, body.velocity.y)
