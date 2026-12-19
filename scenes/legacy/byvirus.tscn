@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://by0b4voqau5si"]
+
+[ext_resource type="Script" path="res://Scripts/character_body_2d.gd" id="1_58si8"]
+[ext_resource type="Texture2D" uid="uid://vkoexcwqp0bu" path="res://art/misc/waa.png" id="2_ageh3"]
+
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=234350483]
+scale = Vector2(0.15, 0.15)
+script = ExtResource("1_58si8")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1093275659]
+texture = ExtResource("2_ageh3")

@@ -9,7 +9,7 @@ extends SceneTree
 ##
 ## Cada mapa es una rejilla de caracteres; ver LEYENDA más abajo. Las líneas que
 ## empiezan por "# clave: valor" son datos del nivel (name y las cabeceras de más abajo).
-## El orden de los niveles NO se decide aquí sino en Niveles/secuencia_niveles.tres.
+## El orden de los niveles NO se decide aquí sino en levels/secuencia_niveles.tres.
 ##
 ## LEYENDA
 ##   #  pared / suelo macizo          .  aire
@@ -66,13 +66,13 @@ extends SceneTree
 ##   D  dron eléctrico    B  dron grande
 
 const LEVELS_DIR := "res://tools/levels"
-const OUTPUT_DIR := "res://Niveles"
-const TILESET_PATH := "res://Niveles/tileset_niveles.tres"
+const OUTPUT_DIR := "res://levels"
+const TILESET_PATH := "res://levels/tileset_niveles.tres"
 ## Nivel del que se toma el TileSet la primera vez (se guarda como recurso compartido).
-const TILESET_DONOR := "res://Niveles/Nivelprueba.tscn"
+const TILESET_DONOR := "res://levels/Nivelprueba.tscn"
 
 const TILE := 16
-## Fuente del atlas Art/Tileset2/tileset.png dentro del TileSet.
+## Fuente del atlas art/tilesets/main/tileset.png dentro del TileSet.
 const SRC := 8
 
 # --- Tiles del atlas -----------------------------------------------------------
@@ -97,33 +97,33 @@ const LAMP := Vector2i(12, 1)           # 2x2
 const BACKGROUND := Vector2i(0, 4)      # panel de fondo 2x2
 
 # --- Otros estilos ---------------------------------------------------------------
-const SRC_TECH := 1       # Art/tileset1/1_Industrial_Tileset_1B.png (rojo y azul)
-const SRC_SILHOUETTE := 4 # Art/tileset1/2_Industrial_Tileset_1B_Background.png (siluetas azules)
-const SRC_FACTORY := 9    # Art/tileset3/spritesheet (1).png (paneles y franjas de aviso)
-const SKY_TEXTURE := "res://Art/tileset1/3_Far_Background_Tile.png"
+const SRC_TECH := 1       # art/tilesets/industrial/1_Industrial_Tileset_1B.png (rojo y azul)
+const SRC_SILHOUETTE := 4 # art/tilesets/industrial/2_Industrial_Tileset_1B_Background.png (siluetas azules)
+const SRC_FACTORY := 9    # art/tilesets/objects/spritesheet (1).png (paneles y franjas de aviso)
+const SKY_TEXTURE := "res://art/tilesets/industrial/3_Far_Background_Tile.png"
 const CONVEYOR_BELT := Vector2i(0, 2)     # tramo de cinta
 const CONVEYOR_END := Vector2i(1, 2)      # remate derecho (el izquierdo, volteado)
 const STYLES := ["base", "tech", "fabrica", "exterior"]
 
 const SCENES := {
-	"P": "res://Scenes/Prota.tscn",
-	"R": "res://Scenes/goofyahrobot.tscn",
-	"r": "res://Scenes/goofyahrobot.tscn",
-	"C": "res://robocop.tscn",
-	"G": "res://robocop.tscn",
-	"T": "res://Scenes/TurretEnemy.tscn",
-	"t": "res://Scenes/TurretEnemy.tscn",
-	"D": "res://Scenes/drongoofy.tscn",
-	"B": "res://Scenes/big_dron.tscn",
-	"X": "res://Scenes/exit_terminal.tscn",
+	"P": "res://scenes/characters/player.tscn",
+	"R": "res://scenes/characters/wheel_robot.tscn",
+	"r": "res://scenes/characters/wheel_robot.tscn",
+	"C": "res://scenes/characters/robocop.tscn",
+	"G": "res://scenes/characters/robocop.tscn",
+	"T": "res://scenes/characters/turret.tscn",
+	"t": "res://scenes/characters/turret.tscn",
+	"D": "res://scenes/characters/small_drone.tscn",
+	"B": "res://scenes/characters/big_drone.tscn",
+	"X": "res://scenes/level/exit_terminal.tscn",
 }
 const DOOR_CHARS := "aefghz"
 const SWITCH_CHARS := "AEFGH"
 const LEVEL_SCRIPTS := {
-	"door": "res://Scripts/level/level_door.gd",
-	"switch": "res://Scripts/level/level_switch.gd",
-	"node": "res://Scripts/level/hack_node.gd",
-	"checkpoint": "res://Scripts/level/checkpoint.gd",
+	"door": "res://scripts/level/level_door.gd",
+	"switch": "res://scripts/level/level_switch.gd",
+	"node": "res://scripts/level/hack_node.gd",
+	"checkpoint": "res://scripts/level/checkpoint.gd",
 }
 const NAMES := {"P": "Prota", "R": "RobotLaser", "r": "RobotLaser", "C": "Robocop", "G": "Robocop", "T": "Torreta", "t": "Torreta", "D": "DronElectrico", "B": "DronGrande", "X": "TerminalSalida"}
 
@@ -214,16 +214,16 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	_paint(background, ground)
 	_add_conveyors(level_root, tile_set)
 
-	_add_scripted(level_root, "Node", "FlyingGraph", "res://Scripts/flyingGraph.gd").set("tilemap", ground)
-	var lighting := _add_scripted(level_root, "Node", "LevelLighting", "res://Scripts/VFX/level_lighting.gd")
+	_add_scripted(level_root, "Node", "FlyingGraph", "res://scripts/navigation/flying_graph.gd").set("tilemap", ground)
+	var lighting := _add_scripted(level_root, "Node", "LevelLighting", "res://scripts/vfx/level_lighting.gd")
 	if String(meta.get("theme", "")) == "exterior":
 		# Al aire libre es de día: casi sin oscuridad
 		lighting.set("darkness", Color(0.36, 0.4, 0.54))
 		# Las siluetas, algo apagadas para que no compitan con las plataformas
 		background.modulate = Color(0.8, 0.85, 0.95)
-	var motes := _add_scripted(level_root, "CPUParticles2D", "AmbientParticles", "res://Scripts/VFX/environment_particles.gd")
+	var motes := _add_scripted(level_root, "CPUParticles2D", "AmbientParticles", "res://scripts/vfx/environment_particles.gd")
 	motes.set("follow_camera", true)
-	var camera := _add_scripted(level_root, "Camera2D", "Camera", "res://Scripts/level_camera.gd") as Camera2D
+	var camera := _add_scripted(level_root, "Camera2D", "Camera", "res://scripts/level/level_camera.gd") as Camera2D
 	var zoom := float(meta.get("zoom", "2.4"))
 	camera.zoom = Vector2(zoom, zoom)
 	if meta.has("darkness"):
@@ -422,7 +422,7 @@ func _add_sky(level_root: Node) -> void:
 
 
 ## Cintas transportadoras: van en sus propias capas porque el empuje se decide
-## por el nombre de la capa que pisa el cuerpo (ver Scripts/conveyor.gd).
+## por el nombre de la capa que pisa el cuerpo (ver scripts/level/conveyor.gd).
 func _add_conveyors(level_root: Node, tile_set: TileSet) -> void:
 	for ch: String in [">", "<"]:
 		var layer: TileMapLayer = null
@@ -453,7 +453,7 @@ func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
 			var ch := _at(x, y)
 			if ch == "v":
 				pistons += 1
-				var piston := _add_scripted(level_root, "Node2D", "Piston%d" % pistons, "res://Scripts/level/piston_trap.gd") as Node2D
+				var piston := _add_scripted(level_root, "Node2D", "Piston%d" % pistons, "res://scripts/level/piston_trap.gd") as Node2D
 				piston.position = Vector2((x + 1) * TILE, y * TILE)
 				piston.set("start_delay", 0.35 * ((pistons - 1) % 4))
 				if meta.has("piston_damage"):
@@ -468,7 +468,7 @@ func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
 				runs += 1
 				for i in maxi(length / 3, 1):
 					lasers += 1
-					var laser: Node2D = load("res://Scenes/laser_barrier.tscn").instantiate()
+					var laser: Node2D = load("res://scenes/level/laser_barrier.tscn").instantiate()
 					laser.name = "BarreraLaser%d" % lasers
 					# La barrera mide 3 celdas y su origen está en el centro
 					var first := Vector2(x, y) + Vector2(step) * (i * 3.0)
@@ -482,7 +482,7 @@ func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
 					laser.owner = level_root
 			elif ch == "d":
 				doors += 1
-				var door := _add_scripted(level_root, "StaticBody2D", "Puerta%d" % doors, "res://Scripts/level/auto_door.gd") as Node2D
+				var door := _add_scripted(level_root, "StaticBody2D", "Puerta%d" % doors, "res://scripts/level/auto_door.gd") as Node2D
 				door.position = Vector2((x + 1) * TILE, (y + 2) * TILE)
 
 
@@ -657,7 +657,7 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 				elif ch == "N":
 					var index: int = _terminal_order().find(Vector2i(x, y))
 					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
-					level_terminal.set_script(load("res://Scripts/level/level_terminal.gd"))
+					level_terminal.set_script(load("res://scripts/level/level_terminal.gd"))
 					level_terminal.set("level_index", index)
 					level_terminal.name = "TerminalNivel%d" % (index + 1)
 					level_terminal.position = Vector2(center.x, (y + 1) * TILE)
@@ -665,7 +665,7 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 					level_terminal.owner = level_root
 				elif ch == "x":
 					counters["x"] = counters.get("x", 0) + 1
-					var dead := _add_scripted(level_root, "Node2D", "TerminalMuerta%d" % counters["x"], "res://Scripts/level/broken_terminal.gd") as Node2D
+					var dead := _add_scripted(level_root, "Node2D", "TerminalMuerta%d" % counters["x"], "res://scripts/level/broken_terminal.gd") as Node2D
 					dead.position = Vector2(center.x, (y + 1) * TILE)
 					# Una apagada, una rota; las rotas se tuercen a un lado y a otro
 					dead.set("broken", counters["x"] % 2 == 0)
@@ -773,7 +773,7 @@ func _feet(node: Node) -> float:
 
 
 func _make_socket(level_root: Node, socket_name: String, center: Vector2) -> Area2D:
-	var socket: Area2D = load("res://Scenes/enchufe.tscn").instantiate()
+	var socket: Area2D = load("res://scenes/level/power_socket.tscn").instantiate()
 	socket.name = socket_name
 	socket.position = center
 	level_root.add_child(socket)

@@ -9,7 +9,7 @@
 
 Uso:  python3 tools/build_glitches.py   (desde cualquier sitio; necesita numpy)
 
-El volumen final y el baile de tono los pone el catálogo de Scripts/Audio/sfx.gd.
+El volumen final y el baile de tono los pone el catálogo de scripts/audio/sfx.gd.
 """
 import os
 import wave
@@ -17,7 +17,7 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SFX = os.path.join(HERE, "..", "Art", "SFX SHIFT", "SFX SHIFT")
+SFX = os.path.join(HERE, "..", "audio", "sfx")
 RATE = 22050
 SLOT = 0.5          # segundos por variante de glitch (sonido + silencio)
 LEVEL = 0.12        # RMS de cada variante: todas suenan igual de fuerte

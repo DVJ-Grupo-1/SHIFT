@@ -13,9 +13,13 @@ dconfig_version=5
 [application]
 
 config/name="Game Jam 2026"
-run/main_scene="res://Scenes/UI/main_menu.tscn"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
-config/icon="res://Art/icon.svg"
+config/icon="res://art/icon.svg"
+
+[autoload]
+
+SfxHub="*res://scripts/audio/sfx.gd"
 
 [display]
 
@@ -32,10 +36,6 @@ project/assembly_name="SHIFT-main"
 
 version_control/plugin_name="GitPlugin"
 version_control/autoload_on_startup=true
-
-[autoload]
-
-SfxHub="*res://Scripts/Audio/sfx.gd"
 
 [editor_plugins]
 

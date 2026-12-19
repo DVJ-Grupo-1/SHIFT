@@ -1,0 +1,191 @@
+[gd_scene format=3 uid="uid://b2o3p2wbx8hpa"]
+
+[ext_resource type="Script" uid="uid://ccs0005f4e8ej" path="res://scripts/ui/menu_screen.gd" id="1_kr2dj"]
+
+[sub_resource type="Gradient" id="Gradient_kddjp"]
+colors = PackedColorArray(0.07058824, 0.08627451, 0.12156863, 1, 0.03137255, 0.039215688, 0.05882353, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_u5bk5"]
+gradient = SubResource("Gradient_kddjp")
+fill_from = Vector2(0.5068259, 0.005119454)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nxbhk"]
+bg_color = Color(0.101960786, 0.1254902, 0.17254902, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 5
+border_color = Color(0.3019608, 0.93333334, 0.91764706, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="Theme" id="Theme_kr2dj"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_g810r"]
+bg_color = Color(0.07058824, 0.08627451, 0.12156863, 0.7019608)
+border_width_left = 4
+border_color = Color(0.3019608, 0.93333334, 0.91764706, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kr2dj"]
+content_margin_left = 8.0
+bg_color = Color(0.07058824, 0.08627451, 0.12156863, 0.7019608)
+border_width_left = 4
+border_color = Color(1, 0.23137255, 0.23137255, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2dwrg"]
+content_margin_left = 8.0
+bg_color = Color(0.07058824, 0.08627451, 0.12156863, 0.7019608)
+border_width_left = 4
+border_color = Color(1, 0.23137255, 0.23137255, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_2dwrg"]
+
+[node name="MainMenu" type="Control" unique_id=31620480]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_kr2dj")
+
+[node name="TextureRect" type="TextureRect" parent="." unique_id=637487312]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradientTexture2D_u5bk5")
+
+[node name="MenuPrincipal" type="VBoxContainer" parent="." unique_id=52884369]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -268.5
+offset_top = -300.0
+offset_right = 268.5
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+
+[node name="Label" type="Label" parent="MenuPrincipal" unique_id=411386644]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_nxbhk")
+text = "SHIFT"
+horizontal_alignment = 1
+
+[node name="Button" type="Button" parent="MenuPrincipal" unique_id=335745984]
+layout_mode = 2
+theme = SubResource("Theme_kr2dj")
+theme_override_colors/font_hover_color = Color(0.025758615, 0.54146576, 0.5416431, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_g810r")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_kr2dj")
+theme_override_styles/hover = SubResource("StyleBoxFlat_2dwrg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2dwrg")
+text = "JUGAR"
+
+[node name="Button2" type="Button" parent="MenuPrincipal" unique_id=1495247268]
+layout_mode = 2
+theme = SubResource("Theme_kr2dj")
+theme_override_colors/font_hover_color = Color(0.025758615, 0.54146576, 0.5416431, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_g810r")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_kr2dj")
+theme_override_styles/hover = SubResource("StyleBoxFlat_2dwrg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2dwrg")
+text = "SALIR"
+
+[node name="SelectorNiveles" type="VBoxContainer" parent="." unique_id=1199179126]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -268.5
+offset_top = -300.0
+offset_right = 268.5
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+
+[node name="Label" type="Label" parent="SelectorNiveles" unique_id=1690248988]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_nxbhk")
+text = "NIVELES"
+horizontal_alignment = 1
+
+[node name="Button" type="Button" parent="SelectorNiveles" unique_id=213046188]
+layout_mode = 2
+theme = SubResource("Theme_kr2dj")
+theme_override_colors/font_hover_color = Color(0.025758615, 0.54146576, 0.5416431, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_g810r")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_kr2dj")
+theme_override_styles/hover = SubResource("StyleBoxFlat_2dwrg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2dwrg")
+text = "ENTRAR AL LOBBY"
+
+[node name="Button2" type="Button" parent="SelectorNiveles" unique_id=265103164]
+layout_mode = 2
+theme = SubResource("Theme_kr2dj")
+theme_override_colors/font_hover_color = Color(0.025758615, 0.54146576, 0.5416431, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_g810r")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_kr2dj")
+theme_override_styles/hover = SubResource("StyleBoxFlat_2dwrg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2dwrg")
+text = "CONTINUAR"
+
+[node name="Button3" type="Button" parent="SelectorNiveles" unique_id=284585857]
+layout_mode = 2
+theme = SubResource("Theme_kr2dj")
+theme_override_colors/font_hover_color = Color(0.025758615, 0.54146576, 0.5416431, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_g810r")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_kr2dj")
+theme_override_styles/hover = SubResource("StyleBoxFlat_2dwrg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2dwrg")
+visible = false
+text = "NIVEL 3"
+
+[node name="Button4" type="Button" parent="SelectorNiveles" unique_id=1990465980]
+layout_mode = 2
+theme = SubResource("Theme_kr2dj")
+theme_override_colors/font_hover_color = Color(0.025758615, 0.54146576, 0.5416431, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_g810r")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_kr2dj")
+theme_override_styles/hover = SubResource("StyleBoxFlat_2dwrg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2dwrg")
+text = "VOLVER"
+
+[connection signal="pressed" from="MenuPrincipal/Button" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="MenuPrincipal/Button2" to="." method="_on_quit_button_pressed"]
+[connection signal="pressed" from="SelectorNiveles/Button" to="." method="_on_lobby_pressed"]
+[connection signal="pressed" from="SelectorNiveles/Button2" to="." method="_on_continue_pressed"]
+[connection signal="pressed" from="SelectorNiveles/Button4" to="." method="_on_volver_pressed"]

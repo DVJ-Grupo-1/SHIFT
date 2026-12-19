@@ -29,3 +29,6 @@ mono_crash.*.json
 .mcp.json
 .claude/
 .ai-game-dev/
+
+# Visual Studio
+.vs/

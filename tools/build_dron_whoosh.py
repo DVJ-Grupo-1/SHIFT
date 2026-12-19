@@ -6,7 +6,7 @@ gst-launch-1.0 y numpy)
 
 Toma el paso del whoosh original, lo satura, le baja la resolución (bits y
 frecuencia de muestreo) para que suene a altavoz roto y lo guarda como WAV junto
-al resto de efectos. El volumen final lo pone el catálogo de Scripts/Audio/sfx.gd.
+al resto de efectos. El volumen final lo pone el catálogo de scripts/audio/sfx.gd.
 """
 import os
 import subprocess
@@ -16,7 +16,7 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SFX = os.path.join(HERE, "..", "Art", "SFX SHIFT", "SFX SHIFT")
+SFX = os.path.join(HERE, "..", "audio", "sfx")
 SOURCE = os.path.join(SFX, "biww-whoosh-fly-by-sound-effect-561945.mp3")
 OUT = os.path.join(SFX, "dron_whoosh_distorsionado.wav")
 RATE = 22050

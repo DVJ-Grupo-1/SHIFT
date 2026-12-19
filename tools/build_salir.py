@@ -5,7 +5,7 @@ efectos «salir_*» originales, una detrás de otra en un solo WAV.
 Uso:  python3 tools/build_salir.py   (desde cualquier sitio; necesita numpy)
 
 Cada variante ocupa un hueco de SLOT segundos; el catálogo de
-Scripts/Audio/sfx.gd (Id.EJECT) elige un hueco al azar cada vez y le baila el
+scripts/audio/sfx.gd (Id.EJECT) elige un hueco al azar cada vez y le baila el
 tono, así que no suena dos veces igual. El volumen final lo pone el catálogo.
 """
 import os
@@ -14,7 +14,7 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SFX = os.path.join(HERE, "..", "Art", "SFX SHIFT", "SFX SHIFT")
+SFX = os.path.join(HERE, "..", "audio", "sfx")
 STATIC = os.path.join(SFX, "salir_mixkit-glitch-static-1457.wav")
 ELECTRIC = os.path.join(SFX, "salir_mixkit-small-electric-glitch-2595.wav")
 BUZZ = os.path.join(SFX, "salir_mixkit-electric-buzz-glitch-2594.wav")
