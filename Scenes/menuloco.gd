@@ -23,6 +23,82 @@ const GAP := 3
 ## Separación entre botones una vez hackeado: el hueco en el que cabe el virus.
 const GAP_HACKED := 22.0
 const CONSOLE_LINES := 2
+## Segundos entre dos comentarios sueltos de la terminal.
+const CHATTER_MIN := 9.0
+const CHATTER_MAX := 16.0
+## Lo que dice la consola en cada momento. Todas las frases de un grupo significan
+## lo mismo; se elige una al azar (ver [method _line]). Cortas: caben en una línea.
+const CONSOLE_TEXT := {
+	# Al arrancar el menú
+	&"online": [
+		"sistema en línea", "sistema operativo", "núcleo estable", "todos los servicios activos",
+		"arranque completado", "sin incidencias", "red segura", "vigilancia activa",
+		"cortafuegos activo", "esperando órdenes",
+	],
+	# Empieza el hackeo
+	&"incoming": [
+		"conexión entrante desconocida", "paquete sin firma detectado", "origen no identificado",
+		"tráfico anómalo en el puerto 22", "petición externa sin registrar", "señal extraña en la red",
+		"alguien llama a la puerta", "handshake no reconocido", "escaneo de puertos detectado",
+	],
+	# El hackeo avanza
+	&"denied": [
+		"ACCESO NO AUTORIZADO", "INTRUSIÓN EN CURSO", "CORTAFUEGOS COMPROMETIDO", "CREDENCIALES FALSIFICADAS",
+		"ALERTA DE SEGURIDAD", "PERMISOS ESCALADOS", "DEFENSAS SUPERADAS", "BRECHA EN EL PERÍMETRO",
+	],
+	# A punto de entrar
+	&"infecting": [
+		"infectando con virus.exe", "ejecutando virus.exe", "cargando virus.exe en memoria",
+		"inyectando código hostil", "sobrescribiendo el rótulo", "virus.exe · 99 %",
+		"copiando virus.exe al núcleo", "desempaquetando virus.exe",
+	],
+	# Se suelta la tecla antes de tiempo
+	&"rejected": [
+		"conexión rechazada", "intento bloqueado", "amenaza contenida", "conexión cerrada",
+		"intruso expulsado", "puerto sellado", "falsa alarma", "cortafuegos restablecido",
+	],
+	# El virus ya anda suelto
+	&"breached": [
+		"control concedido · intruso detectado", "intruso dentro · alarma activada", "virus suelto · drones en camino",
+		"sistema comprometido · alerta roja", "brecha confirmada · enviando drones", "virus.exe en ejecución · alarma",
+		"perímetro roto · seguridad avisada",
+	],
+	# Lo matan
+	&"killed": [
+		"amenaza eliminada", "virus neutralizado", "intruso purgado", "virus.exe terminado",
+		"proceso hostil detenido", "infección contenida", "objetivo abatido", "limpieza completada",
+	],
+	# De vez en cuando, con todo en calma
+	&"idle_ok": [
+		"sistema en orden", "0 amenazas detectadas", "temperatura del núcleo normal", "latido del servidor estable",
+		"registro sin novedades", "copia de seguridad al día", "integridad 100 %", "ronda de vigilancia completada",
+		"memoria libre suficiente", "todos los puertos cerrados", "nada que reportar", "uptime · 99,9 %",
+	],
+	# De vez en cuando, con el virus suelto
+	&"idle_bad": [
+		"KERNEL PANIC", "FALLO DE SEGMENTACIÓN", "memoria corrupta en 0x00FF", "integridad 12 %",
+		"procesos zombi detectados", "el núcleo no responde", "DESBORDAMIENTO DE PILA", "registro ilegible",
+		"temperatura crítica", "antivirus sin respuesta", "error fatal · reintentando", "sectores dañados en aumento",
+	],
+	# El virus infecta un dron
+	&"possessed": [
+		"dron comprometido", "unidad de seguridad infectada", "control del dron perdido", "dron fuera de la red",
+		"firmware del dron sobrescrito", "DRON HOSTIL DETECTADO", "un dron ya no obedece", "telemetría del dron falsificada",
+	],
+	# El virus sale del dron
+	&"ejected": [
+		"dron recuperado", "infección expulsada del dron", "dron de vuelta en la red", "el virus cambia de cuerpo",
+		"unidad liberada · virus a la vista", "enlace con el dron cortado",
+	],
+	# El menú se recompone
+	&"restored": [
+		"sistema restaurado", "volviendo a la normalidad", "servicios reiniciados", "integridad verificada",
+		"copia de seguridad cargada", "alarma desactivada", "todo en orden", "menú recompuesto",
+	],
+}
+## Alto de una línea de la consola y lo que tarda en subir al entrar otra.
+const CONSOLE_LINE := 10.0
+const CONSOLE_SCROLL := 0.12
 ## Margen izquierdo de la consola y de los iconos, en píxeles del lienzo.
 const CONSOLE_MARGIN := 6.0
 ## Botón pisado por el virus: aclarado tenue, cada cuánto cambian sus letras y
@@ -56,10 +132,15 @@ var _screen: SubViewportContainer
 var _view: SubViewport
 var _title_box: StyleBoxFlat
 var _titles: Array[Label] = []
-var _console: Label
-var _console_log: PackedStringArray = []
+## Ventana de la consola (recorta lo que sale por arriba) y sus líneas a la vista.
+var _console: Control
+var _console_lines: Array[Label] = []
+## Última frase usada de cada grupo de [constant CONSOLE_TEXT], para no repetirla.
+var _last_line: Dictionary = {}
 var _hint: Label
 var _flash: ColorRect
+var _chatter_in: float = 12.0
+var _was_hosted: bool = false
 ## Iconos de habilidad como los del HUD, abajo a la izquierda: recarga del
 ## salto de infección y habilidad del cuerpo poseído.
 var _abilities: HBoxContainer
@@ -97,7 +178,7 @@ func _ready() -> void:
 	# Al arrancar solo se ve el menú principal
 	selector_niveles.visible = false
 	_show_panel(menu_principal, false)
-	_say("sistema en línea", CALM)
+	_say(_line(&"online"), CALM)
 	_hint.text = "MANTÉN %s PARA INFECTAR" % _key("poseer")
 	_hint.modulate.a = 1.0
 
@@ -169,21 +250,28 @@ func _build_effects() -> void:
 	_intruder.stood_on.connect(_on_intruder_stood_on)
 	_intruder.died.connect(_on_intruder_died)
 	_intruder.gone.connect(_restore)
-	_view.add_child(_intruder)
 
 	# Abajo a la izquierda, como una terminal; los iconos de habilidad van encima
-	_console = _corner_label(Control.PRESET_BOTTOM_LEFT, CALM)
-	_console.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_console = Control.new()
+	_console.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_console.offset_left = CONSOLE_MARGIN
-	_console.offset_top = -8.0
+	_console.offset_right = CONSOLE_MARGIN + 320.0
+	_console.offset_top = -8.0 - CONSOLE_LINES * CONSOLE_LINE
 	_console.offset_bottom = -8.0
-	_console.self_modulate.a = 0.75
+	_console.clip_contents = true
+	_console.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_console.modulate.a = 0.75
+	_view.add_child(_console)
 	# Arriba: abajo lo taparía el virus al andar por el suelo
 	_hint = _corner_label(Control.PRESET_CENTER_TOP, Color(0.8, 0.9, 1.0))
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.offset_top = 8.0
 	_hint.offset_bottom = 8.0
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# Después de los textos: el prota, los drones y sus efectos pasan por delante
+	# del tutorial y de la consola
+	_view.add_child(_intruder)
 
 	_flash = ColorRect.new()
 	_flash.color = Color(1.0, 1.0, 1.0, 0.0)
@@ -420,6 +508,7 @@ func _platform_controls() -> Array[Control]:
 func _process(delta: float) -> void:
 	_time += delta
 	_update_titles(delta)
+	_update_chatter(delta)
 	_update_alarm(delta)
 	_update_abilities()
 	_update_stood(delta)
@@ -447,9 +536,9 @@ func _update_hack(delta: float) -> void:
 
 	var stage := 0 if _hack <= 0.0 else (1 if _hack < 0.4 else (2 if _hack < 0.8 else 3))
 	if stage > _hack_stage:
-		_say(["conexión entrante desconocida", "ACCESO NO AUTORIZADO", "infectando con virus.exe"][stage - 1], ALERT)
+		_say(_line([&"incoming", &"denied", &"infecting"][stage - 1]), ALERT)
 	elif stage == 0 and _hack_stage > 0:
-		_say("conexión rechazada", CALM)
+		_say(_line(&"rejected"), CALM)
 	_hack_stage = stage
 
 	if holding:
@@ -486,7 +575,7 @@ func _on_intruder_died() -> void:
 	var director := AlertDirector.get_instance(self)
 	if director and director.mode == AlertDirector.Mode.COMBAT:
 		director._calm_down()
-	_say("amenaza eliminada", ALERT)
+	_say(_line(&"killed"), ALERT)
 	_shake(0.3, 2.0)
 
 
@@ -506,7 +595,7 @@ func _restore() -> void:
 		first.grab_focus()
 	_hint.text = "MANTÉN %s PARA INFECTAR" % _key("poseer")
 	_hint.visible_characters = -1
-	_say("sistema restaurado", CALM)
+	_say(_line(&"restored"), CALM)
 
 
 func _visible_title() -> Label:
@@ -553,15 +642,71 @@ func _on_button_feedback(button: Button) -> void:
 # --- CONSOLA ---
 
 ## Escribe una línea en la consola de la esquina, letra a letra.
+## Una de las frases de [constant CONSOLE_TEXT] para ese momento, al azar y sin
+## repetir la última que salió de ese mismo grupo.
+## Comentarios sueltos de la terminal: pocos y espaciados, según cómo va la cosa,
+## y un aviso cada vez que el virus infecta un dron o sale de él.
+func _update_chatter(delta: float) -> void:
+	if _starting:
+		return
+	var prota := _intruder.prota() if _intruder.is_alive() else null
+	var possession := PossessionComponent.of(prota) if prota else null
+	var hosted := possession != null and is_instance_valid(possession.current_host)
+	if hosted != _was_hosted:
+		_was_hosted = hosted
+		if prota:
+			_say(_line(&"possessed" if hosted else &"ejected"), ALERT)
+			_chatter_in = randf_range(CHATTER_MIN, CHATTER_MAX)
+	# En pleno hackeo o muriendo ya habla la consola por su cuenta
+	if _phase == Phase.HACKING or (_phase == Phase.BREACHED and prota == null):
+		return
+	_chatter_in -= delta
+	if _chatter_in > 0.0:
+		return
+	_chatter_in = randf_range(CHATTER_MIN, CHATTER_MAX)
+	if _phase == Phase.BREACHED:
+		_say(_line(&"idle_bad"), ALERT)
+	else:
+		_say(_line(&"idle_ok"), CALM)
+
+
+func _line(key: StringName) -> String:
+	var options: Array = CONSOLE_TEXT[key]
+	var pick := randi() % options.size()
+	if options.size() > 1 and pick == int(_last_line.get(key, -1)):
+		pick = (pick + 1 + randi() % (options.size() - 1)) % options.size()
+	_last_line[key] = pick
+	return options[pick]
+
+
 func _say(text: String, color: Color) -> void:
-	_console_log.append("> " + text)
-	while _console_log.size() > CONSOLE_LINES:
-		_console_log.remove_at(0)
-	_console.add_theme_color_override("font_color", color)
-	_console.text = "\n".join(_console_log)
-	var total := _console.text.length()
-	_console.visible_characters = total - text.length()
-	create_tween().tween_property(_console, "visible_characters", total, minf(text.length() * 0.018, 0.5))
+	# Como una terminal: lo que había sube una línea (y lo que no cabe se va por
+	# arriba) y la nueva se escribe abajo, cada una con su color
+	for line: Label in _console_lines.duplicate():
+		var to: float = line.get_meta(&"y") - CONSOLE_LINE
+		line.set_meta(&"y", to)
+		var scroll := line.create_tween()
+		scroll.tween_property(line, "position:y", to, CONSOLE_SCROLL)
+		if to < 0.0:
+			_console_lines.erase(line)
+			scroll.tween_callback(line.queue_free)
+
+	var bottom := (CONSOLE_LINES - 1) * CONSOLE_LINE
+	var label := Label.new()
+	label.add_theme_font_override("font", PixelFont.get_font())
+	label.add_theme_font_size_override("font_size", PixelFont.SIZE)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.text = "> " + text
+	label.position = Vector2(0.0, bottom)
+	label.set_meta(&"y", bottom)
+	label.visible_characters = 0
+	_console.add_child(label)
+	_console_lines.append(label)
+	# Empieza a escribirse cuando la anterior ya ha dejado el sitio
+	var typing := label.create_tween()
+	typing.tween_interval(CONSOLE_SCROLL)
+	typing.tween_property(label, "visible_characters", label.text.length(), minf(text.length() * 0.018, 0.5))
 
 
 func _wait(seconds: float) -> Signal:
@@ -587,7 +732,7 @@ func _breach() -> void:
 		var from := float(panel.get_theme_constant("separation"))
 		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_method(func(value: float) -> void: panel.add_theme_constant_override("separation", roundi(value)), from, GAP_HACKED, 0.55)
-	_intruder.breach(title.get_global_rect().get_center(), title)
+	_intruder.breach(title.get_global_rect().get_center())
 	create_tween().tween_property(self, "_scramble", 0.0, 0.5)
 
 	# El virus manda ahora: el teclado ya no mueve el foco de los botones
@@ -600,7 +745,7 @@ func _breach() -> void:
 	await _wait(0.6)
 	if not _intruder.is_alive():
 		return
-	_say("control concedido · intruso detectado", ALERT)
+	_say(_line(&"breached"), ALERT)
 	_alarm_on = true
 	# El tutorial se amplía: de la única tecla del principio a todos los controles
 	_hint.modulate.a = 1.0

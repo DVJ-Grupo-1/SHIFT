@@ -32,6 +32,9 @@ const DRONE_EVERY := 10.0
 const DRONE_LIMIT := 3
 ## Lo que dura la animación de muerte antes de que el menú se recomponga.
 const DEATH_TIME := 1.4
+## Retirada de los drones al morir el virus.
+const RETREAT_SPEED := 110.0
+const RETREAT_ACCEL := 160.0
 ## Cono de visión de los drones, a la vista: aquí no hay oscuridad que lo marque.
 const VISION_COLOR := Color(1.0, 0.2, 0.2, 0.2)
 
@@ -44,9 +47,14 @@ var _opaque_rows: Dictionary = {}
 var _edges: Array[StaticBody2D] = []
 var _prota: Prota
 var _drones: Array[Node2D] = []
+## Drones que se están retirando tras la muerte del virus.
+var _leaving: Array[Node2D] = []
 var _standing: Control
 var _drone_in: float = DRONE_FIRST
 var _dying: float = 0.0
+## Hasta que toca el suelo por primera vez no pisa las plataformas del menú.
+var _landed: bool = true
+var _prota_mask: int = 1
 
 
 func _ready() -> void:
@@ -87,16 +95,20 @@ func track(controls: Array[Control]) -> void:
 	_sync_platforms()
 
 
-## El prota sale por [param ui_point] (coordenadas del menú) y cae sobre [param on].
-func breach(ui_point: Vector2, on: Control) -> void:
+## El prota sale por [param ui_point] (coordenadas del menú) y cae hasta el suelo.
+func breach(ui_point: Vector2) -> void:
 	if is_inside():
 		return
 	var from := ui_point / ui_scale
 	_prota = PROTA.instantiate() as Prota
 	_prota.standalone = true
-	var top := on.get_global_rect().position.y / ui_scale if is_instance_valid(on) else from.y
-	_prota.position = Vector2(from.x, top - 2.0)
+	_prota.position = from
 	add_child(_prota)
+	# Cae hasta el suelo de la pantalla atravesando rótulos y botones: sobre el
+	# rótulo quedaría muy arriba y encima del tutorial
+	_landed = false
+	_prota_mask = _prota.collision_mask
+	_prota.collision_mask = LAYER_EDGE
 	_prota.velocity = Vector2(0.0, -120.0)
 	_prota.health_comp.died.connect(_on_prota_died)
 	_prota.swarm.gather_from(from)
@@ -106,15 +118,13 @@ func breach(ui_point: Vector2, on: Control) -> void:
 	sparks(ui_point, ParticleFX.Kind.EJECT, ParticleFX.PLAYER_COLOR)
 
 
-## Saca al prota y a los drones del menú, que queda como antes de la brecha.
+## Saca al prota del menú, que queda como antes de la brecha. Los drones se
+## retiran por su cuenta (ver [method _retreat]).
 func clear() -> void:
 	if is_instance_valid(_prota):
 		_prota.queue_free()
 	_prota = null
-	for drone in _drones:
-		if is_instance_valid(drone):
-			drone.queue_free()
-	_drones.clear()
+	_retreat()
 	_dying = 0.0
 	Engine.time_scale = 1.0
 	_set_standing(null)
@@ -127,6 +137,7 @@ func sparks(ui_point: Vector2, kind: ParticleFX.Kind, color: Color, direction: V
 
 func _physics_process(delta: float) -> void:
 	_sync_platforms()
+	_fly_away(delta)
 	if not is_inside():
 		return
 	if _dying > 0.0:
@@ -135,6 +146,9 @@ func _physics_process(delta: float) -> void:
 			clear()
 			gone.emit()
 		return
+	if not _landed and _prota.is_on_floor():
+		_landed = true
+		_prota.collision_mask = _prota_mask
 	_update_standing()
 	_rally_drones()
 	_drone_in -= delta
@@ -150,6 +164,7 @@ func _spawn_drone() -> void:
 	var drone := DRONE.instantiate() as CharacterBody2D
 	var left := randf() < 0.5
 	drone.position = Vector2(-16.0 if left else size.x + 16.0, randf_range(size.y * 0.2, size.y * 0.6))
+	drone.set_meta(&"from_left", left)
 	add_child(drone)
 	var vision := drone.get_node_or_null("VisionNode") as VisionNode
 	if vision:
@@ -197,7 +212,51 @@ func _set_standing(control: Control) -> void:
 		stood_on.emit(control)
 
 
+## Muerto el virus, los drones dejan de atacar y se van por donde entraron.
+## Se les apaga la IA (y con ella la colisión y el cono de visión) y los lleva
+## este nodo; el sprite sigue animado.
+func _retreat() -> void:
+	for drone in _drones:
+		if not is_instance_valid(drone):
+			continue
+		var health := drone.get_node_or_null("HealthComponent") as HealthComponent
+		if health and health.is_dead:
+			drone.queue_free()
+			continue
+		drone.process_mode = Node.PROCESS_MODE_DISABLED
+		var vision := drone.get_node_or_null("VisionNode") as Node2D
+		if vision:
+			vision.visible = false
+		var sprite := drone.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+		if sprite:
+			sprite.process_mode = Node.PROCESS_MODE_ALWAYS
+			sprite.rotation = 0.0
+			sprite.flip_h = drone.get_meta(&"from_left", true)
+			sprite.play(&"idle")
+		_leaving.append(drone)
+	_drones.clear()
+
+
+func _fly_away(delta: float) -> void:
+	if _leaving.is_empty():
+		return
+	var width := get_viewport_rect().size.x
+	for drone: Node2D in _leaving.duplicate():
+		var left: bool = drone.get_meta(&"from_left", true)
+		# Arranca despacio y coge velocidad; sube un poco, como quien se aparta
+		var speed: float = minf(float(drone.get_meta(&"leave_speed", 20.0)) + RETREAT_ACCEL * delta, RETREAT_SPEED)
+		drone.set_meta(&"leave_speed", speed)
+		drone.position += Vector2(-speed if left else speed, -speed * 0.15) * delta
+		# Se desvanece en el último tramo antes del borde
+		var to_edge := drone.position.x if left else width - drone.position.x
+		drone.modulate.a = clampf((to_edge + 16.0) / 40.0, 0.0, 1.0)
+		if to_edge < -16.0:
+			_leaving.erase(drone)
+			drone.queue_free()
+
+
 func _on_prota_died() -> void:
+	_retreat()
 	_dying = DEATH_TIME
 	_set_standing(null)
 	died.emit()
