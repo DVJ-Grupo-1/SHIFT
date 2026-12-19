@@ -44,6 +44,7 @@ static func restart(context: Node) -> void:
 	if tree.current_scene:
 		ZoneState.clear(tree.current_scene.scene_file_path)
 		LevelFlow.clear_time(tree.current_scene.scene_file_path)
+	Sfx.play(context, Sfx.Id.GLITCH, null, 0.85)
 	var center := context.get_viewport().get_visible_rect().size * 0.5
 	var player := tree.get_first_node_in_group("player") as Node2D
 	if player:

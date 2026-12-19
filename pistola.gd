@@ -20,6 +20,10 @@ func _ready() -> void:
 	if attack_comp:
 		attack_comp.attack_started.connect(_on_attack_started)
 
+	var health := get_parent().get_node_or_null("HealthComponent") as HealthComponent
+	if health:
+		health.died.connect(_on_died)
+
 	if gun_sprite:
 		gun_sprite.animation_finished.connect(_on_gun_animation_finished)
 		if gun_sprite.sprite_frames and gun_sprite.sprite_frames.has_animation("idle"):
@@ -61,6 +65,23 @@ func _get_aim_direction() -> Vector2:
 	if body_sprite:
 		return Vector2.LEFT if body_sprite.flip_h else Vector2.RIGHT
 	return Vector2.LEFT if position.x < 0.0 else Vector2.RIGHT
+
+## Al morir se le cae el arma: sale despedida hacia donde apuntaba y un poco
+## hacia arriba, y queda tirada en el suelo aunque el cuerpo ya haya desaparecido.
+func _on_died() -> void:
+	set_process(false)
+	if not gun_sprite:
+		return
+	if gun_sprite.sprite_frames and gun_sprite.sprite_frames.has_animation("idle"):
+		gun_sprite.play("idle")
+	var side := -1.0 if gun_sprite.flip_v else 1.0
+	var push := Vector2(side * randf_range(40.0, 90.0), -randf_range(130.0, 190.0))
+	var body := get_parent() as CharacterBody2D
+	if body:
+		push.x += body.velocity.x * 0.4
+	DroppedWeapon.drop(gun_sprite, push)
+	gun_sprite = null
+
 
 func _on_attack_started(_direction: Vector2) -> void:
 	if not gun_sprite or not gun_sprite.sprite_frames:

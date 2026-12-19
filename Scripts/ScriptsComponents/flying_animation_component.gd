@@ -10,6 +10,16 @@ extends AnimationComponent
 var base_sprite_pos: Vector2
 var hover_time: float = 0.0
 
+## Caída al morir: pierde la sustentación, cae girando y echando humo, da un
+## bote al chocar con el suelo y ahí se queda hasta que se desvanece.
+const CRASH_GRAVITY := 760.0
+const CRASH_SPIN := 7.0        # rad/s como mucho, según hacia dónde iba
+const CRASH_BOUNCE := 110.0    # velocidad del bote
+var _spin: float = 0.0
+var _crash_trail: CPUParticles2D
+var _crashed: bool = false
+var _bounced: bool = false
+
 func _ready() -> void:
 	super._ready()
 	# Fase aleatoria para que varios drones en pantalla no floten sincronizados como robots
@@ -23,9 +33,9 @@ func _process(delta: float) -> void:
 
 	var is_dead := health_comp != null and health_comp.is_dead
 
-	# 1. Levitación continua. Al morir se queda tal cual estaba: ni flota ni se
-	# endereza, la animación de muerte se ve con la orientación que tenía
+	# 1. Levitación continua. Al morir ya no flota ni se endereza: cae
 	if is_dead:
+		_update_crash(delta)
 		return
 	hover_time += delta * hover_speed
 	sprite.position.y = base_sprite_pos.y + sin(hover_time) * hover_amplitude
@@ -54,6 +64,47 @@ func _process(delta: float) -> void:
 	else:
 		_play_safe("idle")
 		
+func _on_died() -> void:
+	super._on_died()
+	if not velocity_comp or not velocity_comp.body:
+		return
+	var body := velocity_comp.body
+	# Sin motor: la gravedad se lo lleva, con la inercia que traía y un respingo
+	velocity_comp.desired_direction = Vector2.ZERO
+	velocity_comp.use_gravity = true
+	velocity_comp.gravity = CRASH_GRAVITY
+	velocity_comp.friction = 1.5
+	body.velocity = Vector2(body.velocity.x * 0.6 + randf_range(-40.0, 40.0), minf(body.velocity.y, 0.0) - 70.0)
+	var side := signf(body.velocity.x) if absf(body.velocity.x) > 8.0 else (1.0 if randf() < 0.5 else -1.0)
+	_spin = side * randf_range(0.55, 1.0) * CRASH_SPIN
+	_crash_trail = ParticleFX.emitter(ParticleFX.Kind.SMOKE)
+	_crash_trail.amount = 10
+	_crash_trail.z_index = -1
+	body.add_child(_crash_trail)
+
+
+func _update_crash(delta: float) -> void:
+	if _crashed or not sprite or not velocity_comp or not velocity_comp.body:
+		return
+	var body := velocity_comp.body
+	if not body.is_on_floor():
+		sprite.rotation += _spin * delta
+		return
+	if not _bounced and absf(_spin) > 0.0:
+		# Primer golpe contra el suelo: chispas, un bote corto y pierde giro
+		_bounced = true
+		ParticleFX.burst(self, ParticleFX.Kind.HIT, body.global_position, Vector2.UP)
+		AlertDirector.shake_camera(self, 2.5)
+		body.velocity.y = -CRASH_BOUNCE
+		_spin *= 0.45
+		return
+	# Se queda donde ha caído, torcido, humeando un poco hasta apagarse
+	_crashed = true
+	ParticleFX.burst(self, ParticleFX.Kind.SMOKE, body.global_position)
+	if is_instance_valid(_crash_trail):
+		_crash_trail.amount = 4
+
+
 ## ¿Lleva la rotación del sprite el apuntado (y no la inclinación de vuelo)?
 func _is_aiming() -> bool:
 	if not look_at_player or not is_instance_valid(state_machine) or state_machine.current_state == null:

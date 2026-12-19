@@ -13,9 +13,17 @@ signal died
 @export_group("Death")
 ## Explosión de partículas al morir.
 @export var death_burst: bool = true
-## Segundos hasta retirar al dueño de la escena tras morir (deja ver la animación
-## de muerte). Negativo = no retirarlo nunca. Al jugador no se le retira: lo gestiona Prota.
+## Segundos tras morir (deja ver la animación de muerte) hasta apagar el cuerpo,
+## o retirarlo si [member leave_corpse] está desactivado. Negativo = no tocarlo
+## nunca. Al jugador no se le toca: lo gestiona Prota.
 @export var remove_owner_delay: float = 1.2
+## El cuerpo se queda donde ha caído, oscurecido, en vez de desaparecer.
+@export var leave_corpse: bool = true
+
+## Grupo de los cuerpos que se han quedado en el nivel.
+const CORPSE_GROUP := &"corpses"
+## Tinte del cuerpo apagado.
+const CORPSE_COLOR := Color(0.27, 0.27, 0.33)
 
 var current_health: float
 var is_dead: bool = false
@@ -61,13 +69,43 @@ func _handle_death() -> void:
 			Sfx.play(self, Sfx.Id.ROBOT_DEATH, body.global_position)
 		GlowLight.flash(self, body.global_position, color, 110.0, 0.4)
 		AlertDirector.shake_camera(self, 6.0)
+		# La torreta no cae ni se desmonta: revienta en una burbuja que se la lleva
+		if body.is_in_group("TurretEnemy"):
+			FoamExplosion.spawn(self, body.global_position + Vector2(0.0, -8.0), color, 1.0, body)
 
 	if remove_owner_delay < 0.0 or body.is_in_group("player"):
 		return
+	# Los de suelo se desploman ya; los voladores caen por su cuenta
+	if leave_corpse and not body.is_in_group("TurretEnemy") and not Corpse.is_flyer(body):
+		Corpse.topple(body)
 
 	await get_tree().create_timer(remove_owner_delay).timeout
 	if not is_instance_valid(body) or not body.is_inside_tree():
 		return
-	var tween := body.create_tween()
-	tween.tween_property(body, "modulate:a", 0.0, 0.25)
-	tween.tween_callback(body.queue_free)
+	# La torreta se la lleva su burbuja; los demás dejan el cuerpo en el sitio
+	if not leave_corpse or body.is_in_group("TurretEnemy"):
+		var tween := body.create_tween()
+		tween.tween_property(body, "modulate:a", 0.0, 0.25)
+		tween.tween_callback(body.queue_free)
+		return
+	_leave_corpse(body)
+
+
+## Deja el cuerpo donde ha caído, apagado: oscuro, detrás de los vivos y sin
+## estorbar (ni choca con nadie ni recibe más golpes).
+func _leave_corpse(body: Node2D) -> void:
+	body.add_to_group(CORPSE_GROUP)
+	body.z_index -= 1
+	var physics := body as CollisionObject2D
+	if physics:
+		# Sigue apoyándose en el suelo, pero nada choca ya con él
+		physics.collision_layer = 0
+	for area in body.find_children("*", "Area2D", true, false):
+		(area as Area2D).set_deferred("monitoring", false)
+		(area as Area2D).set_deferred("monitorable", false)
+	for emitter in body.find_children("*", "CPUParticles2D", true, false):
+		(emitter as CPUParticles2D).emitting = false
+	# Los voladores llegan aquí cayendo aún: su pose se fija cuando se posan
+	if Corpse.is_flyer(body):
+		Corpse.settle(body)
+	body.create_tween().tween_property(body, "modulate", CORPSE_COLOR, 0.6)

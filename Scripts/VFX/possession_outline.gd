@@ -10,6 +10,10 @@ extends Sprite2D
 const GROUP := &"possession_outlines"
 const ALLOWED_COLOR := Color(0.3, 0.75, 1.0)
 const BLOCKED_COLOR := Color(1.0, 0.25, 0.2)
+## Último enemigo de la sala: salir de él lo detona.
+const FINISHER_COLOR := Color(1.0, 0.8, 0.25)
+## Contornos fijos del último enemigo (no se borran al soltar el apuntado).
+const LAST_GROUP := &"last_enemy_outlines"
 
 const SHADER_CODE := "
 shader_type canvas_item;
@@ -41,13 +45,19 @@ static var _shader: Shader
 
 ## Sprite del enemigo al que sigue.
 var source: Node2D
+## Late despacio (el contorno fijo del último enemigo).
+var pulse: bool = false
+var _time: float = 0.0
 
 
 ## Pone contorno a todos los enemigos vivos según si [param possession] puede poseerlos.
 static func show_all(possession: PossessionComponent) -> void:
 	clear_all(possession)
-	for enemy in Enemies.alive(possession):
+	var enemies := Enemies.alive(possession)
+	for enemy in enemies:
 		var color := ALLOWED_COLOR if possession.can_possess(enemy) else BLOCKED_COLOR
+		if color == ALLOWED_COLOR and enemies.size() == 1 and possession.last_enemy_rule():
+			color = FINISHER_COLOR
 		for child in enemy.get_children():
 			if (child is AnimatedSprite2D or child is Sprite2D) and (child as CanvasItem).visible:
 				_attach(child, color)
@@ -66,7 +76,21 @@ static func clear_all(context: Node) -> void:
 		node.queue_free()
 
 
-static func _attach(sprite: Node2D, color: Color) -> void:
+## Deja marcado de forma fija al último enemigo vivo: contorno ámbar que late.
+static func mark_last(context: Node) -> void:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return
+	for node in context.get_tree().get_nodes_in_group(LAST_GROUP):
+		node.queue_free()
+	var enemies := Enemies.alive(context)
+	if enemies.size() != 1:
+		return
+	for child in enemies[0].get_children():
+		if (child is AnimatedSprite2D or child is Sprite2D) and (child as CanvasItem).visible:
+			_attach(child, FINISHER_COLOR, LAST_GROUP).pulse = true
+
+
+static func _attach(sprite: Node2D, color: Color, group: StringName = GROUP) -> PossessionOutline:
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = SHADER_CODE
@@ -81,13 +105,17 @@ static func _attach(sprite: Node2D, color: Color) -> void:
 	outline.material = shader_material
 	outline.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	outline.z_index = 1
-	outline.add_to_group(GROUP)
+	outline.add_to_group(group)
 	sprite.add_child(outline)
 	outline._sync()
+	return outline
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_sync()
+	if pulse:
+		_time += delta
+		modulate.a = 0.55 + 0.45 * sin(_time * 5.0)
 
 
 ## Copia el fotograma y el volteo actuales del sprite original.

@@ -265,6 +265,9 @@ func _process(delta: float) -> void:
 	_scan_walls()
 	_scan_ledges()
 	var vel := body.velocity if is_instance_valid(body) else Vector2.ZERO
+	# Sin el arrastre de las cintas: llevada por una, ni se gira ni rueda
+	if is_instance_valid(body) and body.has_method("own_velocity"):
+		vel = body.own_velocity()
 	var on_floor := body.is_on_floor() if is_instance_valid(body) else true
 	if absf(vel.x) > MOVING_SPEED:
 		_facing = signf(vel.x)
