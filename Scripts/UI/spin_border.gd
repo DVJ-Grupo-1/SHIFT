@@ -9,6 +9,9 @@ extends Control
 
 ## Celdas del borde que avanza por segundo.
 const SPEED := 5.0
+## Veces que el dibujo del marco del sprite (4 juegos de tramos) cabe en la
+## vuelta al panel. Más vueltas = más tramos y más cortos.
+const LAPS := 1
 ## Con qué frecuencia se redibuja: el borde va a saltos de píxel, no hace falta más.
 const STEP := 0.05
 
@@ -71,8 +74,9 @@ func _draw() -> void:
 	var cols := maxi(int(panel.size.x / cell), 2)
 	var rows := maxi(int(panel.size.y / cell), 2)
 	var total := 2 * (cols + rows) - 4
-	# El dibujo del sprite se repite un número entero de veces: sin costura
-	var repeats := maxf(roundf(float(total) / _ring.size()), 1.0)
+	# El dibujo del sprite se estira para dar LAPS vueltas enteras al panel (sin
+	# costura): pocas repeticiones dan pocos tramos de color, pero largos
+	var repeats := float(LAPS)
 	for i in total:
 		var at := fposmod((float(i) - _offset) * repeats / total, 1.0)
 		var color := _ring[int(at * _ring.size()) % _ring.size()]
