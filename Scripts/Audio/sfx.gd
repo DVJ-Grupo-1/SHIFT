@@ -133,7 +133,8 @@ static func _catalog() -> Dictionary:
 		# El virus es código: pitidos de 8 bits y chasquidos de glitch, nada orgánico
 		Id.JUMP: _clips(blip, [Vector2(0.0, 0.06), Vector2(0.04, 0.06), Vector2(0.08, 0.06)], -16.0, 0.08, 1.45),
 		Id.DOUBLE_JUMP: _clips(glitch_a, [Vector2(0.4, 0.1), Vector2(0.6, 0.1)], -19.0, 0.08, 1.5),
-		Id.LAND: _clips(glitch_b, [Vector2(0.76, 0.12), Vector2(0.92, 0.12), Vector2(3.68, 0.14)], -10.0, 0.12, 0.75),
+		# Solo trozos que nacen del silencio: uno cortado a mitad de ráfaga suena a zumbido
+		Id.LAND: _clips(glitch_b, [Vector2(0.76, 0.12), Vector2(2.5, 0.1)], -10.0, 0.12, 0.75),
 		Id.DASH: _clip(glitch_b, 0.24, 0.5, -15.0, 0.07, 1.15),
 		Id.POSSESS: _clip(glitch_a, 1.0, 0.68, -13.0, 0.06),
 		Id.EJECT: _clip(glitch_a, 1.84, 0.66, -14.0, 0.07, 1.1),
