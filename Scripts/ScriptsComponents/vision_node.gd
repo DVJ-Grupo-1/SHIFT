@@ -253,6 +253,10 @@ func _has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 
 
 func _is_one_way_tile(hit: Dictionary) -> bool:
+	# Plataformas sueltas (las del menú) se marcan con el meta «one_way»
+	var collider := hit.get("collider") as Object
+	if collider and collider.has_meta(&"one_way"):
+		return true
 	return OneWayPlatforms.is_one_way_at(hit.get("collider") as TileMapLayer, hit["position"], hit["normal"])
 
 
@@ -451,21 +455,37 @@ func calculate_visibility() -> PackedVector2Array:
 	var origin := vision_origin.global_position
 	var half_angle := deg_to_rad(vision_angle / 2.0)
 
-	points.append(vision_polygon.to_local(origin))
+	# Con visión de 360° el contorno es un círculo cerrado: sin el vértice del
+	# ojo y sin repetir el último rayo sobre el primero. Si no, el polígono se
+	# pisa a sí mismo, no se puede triangular y parpadea.
+	var full_circle := vision_angle >= 359.5
+	if not full_circle:
+		points.append(vision_polygon.to_local(origin))
+	var last_angle := half_angle - deg_to_rad(ray_step) * 0.5 if full_circle else half_angle + 0.001
 
 	var angle := -half_angle
-	while angle <= half_angle + 0.001:
+	while angle <= last_angle:
 		var direction := Vector2.RIGHT.rotated(facing_angle + angle)
 		var endpoint := origin + direction * vision_range
 
-		var query := PhysicsRayQueryParameters2D.create(origin, endpoint, occluder_mask)
-		if robot_body:
-			query.exclude = [robot_body.get_rid()]
-
-		var hit := space.intersect_ray(query)
-		var blocked := not hit.is_empty()
-		if blocked:
-			endpoint = hit.position
+		# Igual que al detectar (_has_line_of_sight): mirando hacia arriba, las
+		# plataformas atravesables no tapan, así lo pintado es lo que de verdad ve
+		var blocked := false
+		var start := origin
+		for i in 6:
+			var query := PhysicsRayQueryParameters2D.create(start, endpoint, occluder_mask)
+			if robot_body:
+				query.exclude = [robot_body.get_rid()]
+			var hit := space.intersect_ray(query)
+			if hit.is_empty():
+				break
+			if not (direction.y < 0.0 and _is_one_way_tile(hit)):
+				blocked = true
+				endpoint = hit.position
+				break
+			start = hit.position + direction * 12.0
+			if (endpoint - start).dot(direction) <= 0.0:
+				break
 
 		points.append(vision_polygon.to_local(endpoint))
 		debug_rays.append({"endpoint": endpoint, "blocked": blocked})
