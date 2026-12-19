@@ -2,7 +2,7 @@ class_name PowerSocket
 extends Area2D
 ## Enchufe de pared: el virus lo posee con el salto de posesión, como a un
 ## enemigo, y dentro está escondido. Solo aguanta [member stay_time] segundos:
-## después lo expulsa y no vuelve a admitirlo hasta pasados
+## después lo expulsa y ni él ni su pareja vuelven a admitirlo hasta pasados
 ## [member reentry_cooldown]. Desde dentro, la habilidad secundaria (clic
 ## derecho) lo lleva por el cableado al enchufe enlazado en [member destination].
 ##
@@ -24,7 +24,7 @@ const ZAP_TIME := 0.3
 ## Desplazamiento en píxeles respecto al centro del enchufe al salir por él.
 @export var exit_offset: Vector2 = Vector2.ZERO
 ## Segundos que el virus puede estar dentro antes de que lo expulse. Pasar al
-## enchufe enlazado no los renueva.
+## enchufe enlazado no los renueva, pero se puede ir y volver cuanto se quiera.
 @export var stay_time: float = 4.0
 ## Segundos que tarda en volver a admitir al virus después de que salga.
 @export var reentry_cooldown: float = 5.0
@@ -124,11 +124,21 @@ func occupy(possession: PossessionComponent) -> void:
 	_set_look()
 
 
-## El virus sale: el enchufe queda en espera [member reentry_cooldown] segundos.
-func release() -> void:
+## El virus sale: el enchufe y su pareja quedan en espera [member reentry_cooldown]
+## segundos (si no, bastaría entrar por el otro para renovar el tiempo).
+## Con [param hopping] solo pasa al enlazado: no hay espera y puede volver.
+func release(hopping: bool = false) -> void:
 	if not is_occupied():
 		return
 	_occupant = null
+	if not hopping:
+		_block()
+		if is_instance_valid(destination) and not destination.is_occupied():
+			destination._block()
+	_set_look()
+
+
+func _block() -> void:
 	_blocked_for = reentry_cooldown
 	_set_look()
 
@@ -151,7 +161,7 @@ func hop() -> bool:
 	discharge()
 	_zap(global_position, destination.global_position)
 	Sfx.play(self, Sfx.Id.PORTAL, destination.global_position)
-	release()
+	release(true)
 	possession.move_to_socket(destination)
 	destination.occupy(possession)
 	return true
