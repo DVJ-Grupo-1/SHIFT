@@ -17,15 +17,20 @@ const DEFAULT_PATH := "res://levels/secuencia_niveles.tres"
 ## Al terminar el último nivel se vuelve al primero. Si es false, se repite el último.
 @export var loop: bool = true
 
+## La secuencia del juego ya cargada (ver [method load_default]).
+static var _default: LevelSequence = null
 ## Títulos ya averiguados, por ruta de escena.
 static var _titles: Dictionary = {}
 
 
 ## La secuencia del juego, o null si el recurso no existe.
 static func load_default() -> LevelSequence:
-	if not ResourceLoader.exists(DEFAULT_PATH):
-		return null
-	return load(DEFAULT_PATH) as LevelSequence
+	# Se guarda: nadie más la retiene y, sin esto, cada consulta volvía a leer y
+	# analizar el recurso. Las 16 terminales del lobby preguntan a la vez varias
+	# veces por segundo, y eso era un tirón periódico.
+	if _default == null and ResourceLoader.exists(DEFAULT_PATH):
+		_default = load(DEFAULT_PATH) as LevelSequence
+	return _default
 
 
 ## Escena que va después de [param scene_path]. Devuelve "" si ese nivel no está

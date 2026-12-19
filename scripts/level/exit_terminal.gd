@@ -70,7 +70,9 @@ var _outline: AnimatedSprite2D
 var _counter: PixelNumber
 var _light: GlowLight
 var _swirl: CPUParticles2D
-var _check_timer: float = 0.0
+## Arranca desfasado: así las terminales de una misma escena (16 en el lobby)
+## no hacen su comprobación todas en el mismo fotograma.
+var _check_timer: float = randf() * 0.25
 
 
 func _ready() -> void:

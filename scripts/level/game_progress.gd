@@ -11,6 +11,26 @@ const TIMES_SECTION := "tiempos"
 ## Fichero de guardado. Borrarlo reinicia el progreso.
 static var save_path: String = "user://progreso.cfg"
 
+## El guardado ya leído. Las terminales del lobby lo consultan varias veces por
+## segundo cada una: leer el fichero en cada consulta daba tirones.
+static var _cache: ConfigFile = null
+static var _cache_path: String = ""
+
+
+## El guardado, leído del disco solo la primera vez (o si cambia [member save_path]).
+static func _read() -> ConfigFile:
+	if _cache == null or _cache_path != save_path:
+		_cache = ConfigFile.new()
+		_cache.load(save_path)
+		_cache_path = save_path
+	return _cache
+
+
+## Olvida lo leído: la próxima consulta vuelve al disco. (No se llama `reload`:
+## ese nombre ya es de Script y recargaría la clase entera, estáticas incluidas.)
+static func forget_cache() -> void:
+	_cache = null
+
 
 ## Clave con la lista de niveles ganados (nombres de archivo de sus escenas).
 const BEATEN_KEY := "ganados"
@@ -19,11 +39,9 @@ const BEATEN_KEY := "ganados"
 ## Nombres de archivo de los niveles ya ganados. Un guardado antiguo solo traía
 ## un contador ("desbloqueados"): equivale a haber ganado todos los anteriores.
 static func beaten() -> Array:
-	var config := ConfigFile.new()
-	if config.load(save_path) != OK:
-		return []
+	var config := _read()
 	if config.has_section_key(SECTION, BEATEN_KEY):
-		return config.get_value(SECTION, BEATEN_KEY, []) as Array
+		return (config.get_value(SECTION, BEATEN_KEY, []) as Array).duplicate()
 	var result := []
 	var sequence := LevelSequence.load_default()
 	var count := int(config.get_value(SECTION, "desbloqueados", 1))
@@ -88,17 +106,14 @@ static func complete(scene_path: String) -> void:
 	if file in won:
 		return
 	won.append(file)
-	var config := ConfigFile.new()
-	config.load(save_path)
+	var config := _read()
 	config.set_value(SECTION, BEATEN_KEY, won)
 	config.save(save_path)
 
 
 ## Mejor tiempo guardado de [param scene_path] en segundos (-1 si aún no hay).
 static func best_time(scene_path: String) -> float:
-	var config := ConfigFile.new()
-	if config.load(save_path) != OK:
-		return -1.0
+	var config := _read()
 	return float(config.get_value(TIMES_SECTION, scene_path.get_file(), -1.0))
 
 
@@ -107,8 +122,7 @@ static func record_time(scene_path: String, seconds: float) -> bool:
 	var best := best_time(scene_path)
 	if seconds <= 0.0 or (best > 0.0 and seconds >= best):
 		return false
-	var config := ConfigFile.new()
-	config.load(save_path)
+	var config := _read()
 	config.set_value(TIMES_SECTION, scene_path.get_file(), seconds)
 	config.save(save_path)
 	return true
@@ -120,20 +134,18 @@ const SOCKETS_SECTION := "enchufes"
 
 ## ¿Está ya reparado el enchufe averiado [param key]?
 static func is_repaired(key: String) -> bool:
-	var config := ConfigFile.new()
-	if config.load(save_path) != OK:
-		return false
+	var config := _read()
 	return bool(config.get_value(SOCKETS_SECTION, key, false))
 
 
 ## Apunta que el enchufe averiado [param key] ya funciona.
 static func repair(key: String) -> void:
-	var config := ConfigFile.new()
-	config.load(save_path)
+	var config := _read()
 	config.set_value(SOCKETS_SECTION, key, true)
 	config.save(save_path)
 
 
 static func reset() -> void:
+	_cache = null
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
