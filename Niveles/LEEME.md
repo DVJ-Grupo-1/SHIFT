@@ -37,7 +37,7 @@ No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan
 | Alcance del salto (velocidad x duración), inercia que conserva al acabar, invencibilidad y control en el aire | `dash_speed`, `dash_duration`, `momentum_kept`, `invincible_time`, `air_control` en `PossessDashState` de `Scenes/Prota.tscn` |
 | Ataque cargado de un huésped (robot de ruedas, dron eléctrico) | grupo *Charged* de su componente de ataque: `charge_time`, `charge_move_scale`; alcance del láser `charge_min_range` / `charge_max_range`; radio de la descarga `charge_max_radius` |
 | Cadencia, giro de los disparos teledirigidos y retroceso (dron grande, robocop) | `fire_interval`, `homing_turn_speed` y grupo *Possessed* de su `ProjectileAttackComponent` |
-| Púas electrificadas (los pinchos `^`: el cortafuegos) | dañan a todos, enemigos incluidos, y la IA a pie no las pisa ni patrullando ni persiguiendo. Para hacer inmune a un enemigo, grupo `spike_immune` en su raíz (ahora no lo lleva ninguno) |
+| Púas electrificadas (los pinchos `^`: el cortafuegos) | dañan a todos, enemigos incluidos, y la IA a pie no las pisa ni patrullando ni persiguiendo. Para hacer inmune a un enemigo, grupo `spike_immune` en su raíz (lo lleva el robot de ruedas: el nivel «Dolor de ruedas» se apoya en ello) |
 | Impulso al ser expulsado de un huésped | `launch` en `EjectedState` de `Scenes/Prota.tscn` |
 | Velocidad de persecución de cada enemigo | `max_speed` de su `VelocityComponent` |
 | Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
@@ -104,7 +104,31 @@ Ningún nivel las usa ahora mismo (el objetivo es siempre eliminar a todos), per
   escudo cae.
 
 ## Niveles generados desde texto
-`nivel_01` a `nivel_04`, `zona_01` y `lobby` salen de los mapas de `tools/levels/*.txt`. Para cambiarlos,
+`nivel_01` a `nivel_04`, `zona_01` y `lobby` salen de los mapas de `tools/levels/*.txt`.
+`nivel_08` a `nivel_13` y el `lobby` se dibujan además con código (rectángulos en vez de teclear el
+mapa): la receta de cada uno está en `tools/make_level_maps.py`, que escribe sus `.txt`. Para
+retocarlos, cambia la receta y ejecuta `python3 tools/make_level_maps.py` antes de regenerar.
+
+Piezas añadidas con esos niveles: `G` guardia (robocop que no salta ni se sale de su plataforma;
+poseído se mueve libre), `t` torreta que mira a la izquierda, `!` y `~` barreras láser intermitentes
+de pie y tumbadas (cada tramo se enciende a destiempo del anterior), `x` terminal de adorno del lobby
+(apagada o rota: guarda el sitio de niveles que aún no existen; para estrenar uno, cambia esa `x` por
+`N` y añade el nivel a `secuencia_niveles.tres`). Cabeceras nuevas: `zoom`, `darkness` y
+`terminal_order: columns` (el lobby numera sus terminales de izquierda a derecha).
+
+### Niveles opcionales
+`secuencia_niveles.tres` tiene, además del orden (`levels`), la lista `optional`: los niveles que se
+pueden saltar. Ganar un nivel abre todos los que van detrás hasta el primer obligatorio, incluido; en
+el lobby los opcionales llevan el número en azul. El progreso guarda qué niveles se han ganado (un
+guardado antiguo, que solo traía un contador, se sigue leyendo bien).
+
+### Enchufes averiados y pinchos sin corriente
+- Cabecera `# broken_sockets: 2,3`: esos enchufes nacen averiados. Tocarlos con el salto los arregla
+  para siempre (se guarda en el progreso) y entran en el recorrido del clic derecho. En el lobby son
+  el premio de cada zona de parkour o trampas; solo el del arranque funciona de inicio.
+- `w`: pinchos sin corriente (más grises y sin chispas). Al virus suelto no le hacen nada; al cuerpo
+  que posee y a los enemigos, sí. En una escena hecha a mano: píntalos en una capa cuyo nombre
+  empiece por `PinchosSecos`. Para cambiarlos,
 edita el mapa (la leyenda está al principio de `tools/build_levels.gd`) y regenera:
 
     godot --headless --path . --script tools/build_levels.gd
@@ -199,4 +223,36 @@ o el lienzo propio si el contexto vive en un `SubViewport`, como en el menú.
   `tiempos`, ver `GameProgress.best_time` / `record_time`). En el lobby, el rótulo de cada terminal enseña su récord.
 - Mientras se juega solo se ve si se activa «Mostrar crono» en ajustes (apagado por defecto).
 - Reiniciar nivel (pausa o pantalla de resultado) hace una transición corta: `LevelTransition.restart`.
+
+## El último enemigo de una sala
+
+Cuando queda un solo enemigo vivo se marca con un contorno ámbar que late. Al poseerlo, el HUD avisa
+«SOBRECARGA LISTA · SAL PARA DETONAR»: salir de él (o que se agote el enlace) lo destruye con un remate
+(cámara lenta breve y explosión grande). Lo llevan `PossessionComponent.finisher_ready` / `_finisher` y
+`PossessionOutline.mark_last`. En el menú principal la regla no se aplica (`last_enemy_rule`).
+
+
+## Controles reasignables
+
+Ajustes → «Controles» abre `ControlsMenu` (`Scripts/UI/controls_menu.gd`): una fila por acción; se pulsa, y la
+siguiente tecla o botón del ratón queda asignada (Esc cancela; si ya la usaba otra acción, se intercambian).
+`KeyBindings` (`Scripts/UI/key_bindings.gd`) lo aplica al InputMap, lo guarda en `ajustes.cfg` (sección
+`controles`) y lo recarga al arrancar. Los textos que nombran teclas (tutorial del menú, HUD, aviso «ENTRAR» de
+las terminales) usan `KeyBindings.label(accion)`. La pausa (Esc) y el sonido de la rueda no se reasignan.
+
+## Cursor del ratón
+
+`Scripts/UI/game_cursor.gd` (lo crea `SfxHub` al arrancar) cambia el cursor del sistema por los de
+`Art/Controllers and Keyboard/.../cursors.png`, ampliados x3 y animados: diana cian mientras se juega (con punto
+central al apuntar el salto o pulsar), mano sobre botones y controles de ajustes, y puntero cian (pintado por código, a juego con la diana) en el resto de menús.
+Las celdas de la hoja, los puntos activos y los tiempos son constantes al principio del script.
+
+## Efecto de pantalla (monitor CRT)
+
+`Scripts/VFX/screen_fx.gd` (`ScreenFX`) es un posprocesado a pantalla completa, en la capa 8: afecta al mundo y al
+menú principal, no al HUD ni a los menús superpuestos. Base sutil (barrido, viñeta, curvatura, separación de colores)
+y picos: tirón al infectar o salir de un cuerpo, barrido marcado y tinte rojo en alarma, bandas rotas y pérdida de
+señal al morir, fogonazo en el remate. Para añadir un pico desde otro sitio: `ScreenFX.kick(self, ScreenFX.Kick.X)`.
+Se gradúa en Ajustes → Juego → «Efecto de pantalla» (Apagado / Suave / Completo; por defecto Suave) y «Reducir
+destellos» quita los picos.
 

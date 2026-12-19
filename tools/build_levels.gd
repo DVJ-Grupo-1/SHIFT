@@ -14,11 +14,18 @@ extends SceneTree
 ## LEYENDA
 ##   #  pared / suelo macizo          .  aire
 ##   =  plataforma atravesable        ^  púas electrificadas (cortafuegos)
-##   |  rayo láser vertical
+##   w  pinchos sin corriente: al virus suelto no le hacen nada; al cuerpo que posee, sí
+##   |  rayo láser vertical (fijo)
+##   !  barrera láser intermitente vertical: la celda marca su extremo de arriba; ocupa 1x3
+##   ~  barrera láser intermitente tumbada: la celda marca su extremo izquierdo; ocupa 3x1
+##      (! y ~ se escriben en sus 3 celdas; un tramo de 6 son dos barreras a la vez, y cada
+##      tramo nuevo se enciende a destiempo del anterior)
 ##   L  lámpara de techo (decorado, ocupa 2x2)
-##   P  jugador    X  terminal de salida    1 2  pareja de enchufes (el virus viaja de uno a otro)
+##   P  jugador    X  terminal de salida    1 2  pareja de enchufes (el virus viaja de uno a otro);
+##      con más (1 a 9) forman un anillo que se recorre en orden. En el lobby no expulsan nunca
 ##   N  terminal de nivel (lobby): se numeran de abajo arriba y de izquierda a derecha;
 ##      la 1.ª lleva al 1.er nivel de la secuencia, etc.
+##   x  terminal de adorno (lobby): apagada o, una de cada dos, rota. No lleva a ningún nivel
 ##   n  nodo de la red    s  punto de guardado
 ##   z  sello: compuerta que se abre al activar todos los nodos
 ##   a e f g h  compuertas (las celdas contiguas forman una sola)
@@ -39,6 +46,13 @@ extends SceneTree
 ##                                    Estilos: base | tech | fabrica | exterior
 ##   # sign 12,5: TEXTO               cartel flotante centrado en la celda (columna, fila)
 ##   # piston_damage: 0               daño de los pistones del mapa (0 = solo chafan)
+##   # terminal_order: columns        las terminales de nivel (N) se numeran de izquierda a
+##                                    derecha (y de abajo arriba en la misma columna), en vez
+##                                    de piso a piso
+##   # broken_sockets: 2,3            enchufes que nacen averiados: se arreglan (para siempre)
+##                                    al tocarlos con el salto, y entonces entran en la red
+##   # zoom: 2.0                      zoom de la cámara (2.4 si no se dice)
+##   # darkness: 0.3                  0 = nivel a oscuras, 1 = sin oscuridad
 ##
 ## MÁS PIEZAS
 ##   v  pistón aplastador: la celda marca su esquina superior izquierda; ocupa 2x4
@@ -47,7 +61,8 @@ extends SceneTree
 ##   >  <  cinta transportadora hacia la derecha / izquierda (es suelo macizo)
 ##
 ##   R  robot láser (mira a la derecha)     r  robot láser (mira a la izquierda)
-##   C  robocop    T  torreta (mira a la derecha)
+##   C  robocop    T  torreta (mira a la derecha)    t  torreta que mira a la izquierda
+##   G  robocop de guardia: no salta ni se sale de su plataforma
 ##   D  dron eléctrico    B  dron grande
 
 const LEVELS_DIR := "res://tools/levels"
@@ -95,7 +110,9 @@ const SCENES := {
 	"R": "res://Scenes/goofyahrobot.tscn",
 	"r": "res://Scenes/goofyahrobot.tscn",
 	"C": "res://robocop.tscn",
+	"G": "res://robocop.tscn",
 	"T": "res://Scenes/TurretEnemy.tscn",
+	"t": "res://Scenes/TurretEnemy.tscn",
 	"D": "res://Scenes/drongoofy.tscn",
 	"B": "res://Scenes/big_dron.tscn",
 	"X": "res://Scenes/exit_terminal.tscn",
@@ -108,13 +125,17 @@ const LEVEL_SCRIPTS := {
 	"node": "res://Scripts/level/hack_node.gd",
 	"checkpoint": "res://Scripts/level/checkpoint.gd",
 }
-const NAMES := {"P": "Prota", "R": "RobotLaser", "r": "RobotLaser", "C": "Robocop", "T": "Torreta", "D": "DronElectrico", "B": "DronGrande", "X": "TerminalSalida"}
+const NAMES := {"P": "Prota", "R": "RobotLaser", "r": "RobotLaser", "C": "Robocop", "G": "Robocop", "T": "Torreta", "t": "Torreta", "D": "DronElectrico", "B": "DronGrande", "X": "TerminalSalida"}
 
 var _rows: PackedStringArray
 var _width: int
 var _height: int
 ## [[última columna, estilo], ...] ordenado; ver la cabecera "zones".
 var _zones: Array = []
+## Cabecera "terminal_order: columns".
+var _by_columns: bool = false
+## Capa de los pinchos sin corriente (`w`); se crea con el primero.
+var _dry: TileMapLayer = null
 
 
 func _init() -> void:
@@ -177,6 +198,8 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	level_root.name = String(meta.get("name", level_name)).to_pascal_case()
 
 	_read_zones(meta)
+	_by_columns = String(meta.get("terminal_order", "")) == "columns"
+	_dry = null
 	var has_sky := false
 	for zone: Array in _zones:
 		has_sky = has_sky or zone[1] == "exterior"
@@ -201,7 +224,10 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	var motes := _add_scripted(level_root, "CPUParticles2D", "AmbientParticles", "res://Scripts/VFX/environment_particles.gd")
 	motes.set("follow_camera", true)
 	var camera := _add_scripted(level_root, "Camera2D", "Camera", "res://Scripts/level_camera.gd") as Camera2D
-	camera.zoom = Vector2(2.4, 2.4)
+	var zoom := float(meta.get("zoom", "2.4"))
+	camera.zoom = Vector2(zoom, zoom)
+	if meta.has("darkness"):
+		lighting.set("darkness", Color(0.2, 0.22, 0.34).lerp(Color.WHITE, clampf(float(meta["darkness"]), 0.0, 1.0)))
 	camera.set("level_bounds", Rect2(0, 0, _width * TILE, _height * TILE))
 
 	_spawn_entities(level_root, meta)
@@ -420,6 +446,8 @@ func _add_conveyors(level_root: Node, tile_set: TileSet) -> void:
 func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
 	var pistons := 0
 	var doors := 0
+	var lasers := 0
+	var runs := 0
 	for y in _height:
 		for x in _width:
 			var ch := _at(x, y)
@@ -430,6 +458,28 @@ func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
 				piston.set("start_delay", 0.35 * ((pistons - 1) % 4))
 				if meta.has("piston_damage"):
 					piston.set("damage", float(meta["piston_damage"]))
+			elif (ch == "~" and _at(x - 1, y) != "~") or (ch == "!" and _at(x, y - 1) != "!"):
+				# Cada tramo seguido es una línea de barreras (una por cada 3 celdas)
+				# que se enciende a la vez; el tramo siguiente va a destiempo
+				var step := Vector2i(1, 0) if ch == "~" else Vector2i(0, 1)
+				var length := 0
+				while _at(x + step.x * length, y + step.y * length) == ch:
+					length += 1
+				runs += 1
+				for i in maxi(length / 3, 1):
+					lasers += 1
+					var laser: Node2D = load("res://Scenes/laser_barrier.tscn").instantiate()
+					laser.name = "BarreraLaser%d" % lasers
+					# La barrera mide 3 celdas y su origen está en el centro
+					var first := Vector2(x, y) + Vector2(step) * (i * 3.0)
+					if ch == "~":
+						laser.position = Vector2((first.x + 1.5) * TILE, (first.y + 0.5) * TILE)
+						laser.rotation = PI * 0.5
+					else:
+						laser.position = Vector2((first.x + 0.5) * TILE, (first.y + 1.5) * TILE)
+					laser.set("phase", 0.5 * ((runs - 1) % 2))
+					level_root.add_child(laser)
+					laser.owner = level_root
 			elif ch == "d":
 				doors += 1
 				var door := _add_scripted(level_root, "StaticBody2D", "Puerta%d" % doors, "res://Scripts/level/auto_door.gd") as Node2D
@@ -499,6 +549,12 @@ func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 					ground.set_cell(cell, SRC, tile)
 				"^":
 					ground.set_cell(cell, SRC, SPIKES[(x * 3 + y) % SPIKES.size()])
+				"w":
+					# Sin corriente: van en su propia capa, que es como TileHazards los distingue
+					if _dry == null:
+						_dry = _add_layer(ground.get_parent(), "PinchosSecos", ground.tile_set, -2)
+						_dry.modulate = Color(0.62, 0.66, 0.78)
+					_dry.set_cell(cell, SRC, SPIKES[(x * 3 + y) % SPIKES.size()])
 				"|":
 					var tile := LASER_MID
 					if _at(x, y - 1) != "|":
@@ -567,10 +623,15 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 				var center := Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
 				if SCENES.has(ch):
 					var node: Node2D = load(SCENES[ch]).instantiate()
-					counters[ch.to_upper()] = counters.get(ch.to_upper(), 0) + 1
-					var count: int = counters[ch.to_upper()]
+					var kind: String = "C" if ch == "G" else ch.to_upper()
+					counters[kind] = counters.get(kind, 0) + 1
+					var count: int = counters[kind]
 					node.name = NAMES[ch] if count == 1 and ch in ["P", "X"] else "%s%d" % [NAMES[ch], count]
 					node.position = center
+					if ch in "RrCGTt":
+						# Los que andan: con los pies justo sobre el suelo de su celda. Si
+						# nacieran hundidos en una plataforma atravesable, se caerían por ella.
+						node.position.y = (y + 1) * TILE - _feet(node) - 0.5
 					if ch == "X":
 						# El origen de la terminal está en su base: se apoya en el suelo
 						node.position.y = (y + 1) * TILE
@@ -581,10 +642,18 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 						node.add_to_group("antivirus", true)
 					elif ch == "r":
 						node.set("facing_right", false)
+					if ch == "t":
+						node.set_meta(&"faces_left", true)
+					if ch == "G":
+						node.set_meta(&"platform_bound", true)
 					level_root.add_child(node)
 					node.owner = level_root
-				elif ch == "1" or ch == "2":
-					portals[ch] = _make_socket(level_root, "Enchufe" + ("A" if ch == "1" else "B"), center)
+				elif ch.is_valid_int() and ch != "0":
+					portals[ch] = _make_socket(level_root, "Enchufe" + "ABCDEFGHI"[int(ch) - 1], center)
+					if String(meta.get("lobby", "")) == "true":
+						# En el lobby son solo para moverse: ni expulsan ni se quedan en espera
+						portals[ch].set("stay_time", 0.0)
+						portals[ch].set("reentry_cooldown", 0.0)
 				elif ch == "N":
 					var index: int = _terminal_order().find(Vector2i(x, y))
 					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
@@ -594,6 +663,13 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 					level_terminal.position = Vector2(center.x, (y + 1) * TILE)
 					level_root.add_child(level_terminal)
 					level_terminal.owner = level_root
+				elif ch == "x":
+					counters["x"] = counters.get("x", 0) + 1
+					var dead := _add_scripted(level_root, "Node2D", "TerminalMuerta%d" % counters["x"], "res://Scripts/level/broken_terminal.gd") as Node2D
+					dead.position = Vector2(center.x, (y + 1) * TILE)
+					# Una apagada, una rota; las rotas se tuercen a un lado y a otro
+					dead.set("broken", counters["x"] % 2 == 0)
+					dead.set("tilt", 0.16 if counters["x"] % 4 == 0 else -0.14)
 				elif ch == "n":
 					counters["n"] = counters.get("n", 0) + 1
 					var hack := _add_scripted(level_root, "Area2D", "Nodo%d" % counters["n"], LEVEL_SCRIPTS["node"]) as Node2D
@@ -603,9 +679,17 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 					var save := _add_scripted(level_root, "Area2D", "PuntoGuardado%d" % counters["s"], LEVEL_SCRIPTS["checkpoint"]) as Node2D
 					save.position = Vector2(center.x, (y + 1) * TILE)
 
-	if portals.has("1") and portals.has("2"):
-		portals["1"].set("destination", portals["2"])
-		portals["2"].set("destination", portals["1"])
+	# Los enchufes se enlazan en anillo por su número: dos son una pareja de ida
+	# y vuelta; con más, el clic derecho los va recorriendo en orden
+	# Cabecera "broken_sockets: 2,3": esos nacen averiados hasta que el virus los toca
+	for number in String(meta.get("broken_sockets", "")).split(",", false):
+		if portals.has(number.strip_edges()):
+			portals[number.strip_edges()].set("broken", true)
+	var ring := portals.keys()
+	ring.sort()
+	if ring.size() >= 2:
+		for i in ring.size():
+			portals[ring[i]].set("destination", portals[ring[(i + 1) % ring.size()]])
 
 	_spawn_doors_and_switches(level_root, meta)
 
@@ -614,6 +698,12 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 ## de abajo y, dentro de cada piso, de izquierda a derecha.
 func _terminal_order() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
+	if _by_columns:
+		for x in _width:
+			for y in range(_height - 1, -1, -1):
+				if _at(x, y) == "N":
+					cells.append(Vector2i(x, y))
+		return cells
 	for y in range(_height - 1, -1, -1):
 		for x in _width:
 			if _at(x, y) == "N":
@@ -672,6 +762,14 @@ func _spawn_doors_and_switches(level_root: Node, meta: Dictionary) -> void:
 			for door_name: String in doors.get(ch.to_lower(), []):
 				paths.append(NodePath("../" + door_name))
 			switch.set("doors", paths)
+
+
+## Distancia del origen de un enemigo a la base de su colisión con el terreno.
+func _feet(node: Node) -> float:
+	var collider := node.get_node_or_null("TerrainCollision") as CollisionShape2D
+	if collider == null or collider.shape == null:
+		return TILE * 0.5
+	return collider.position.y + collider.shape.get_rect().end.y * collider.scale.y
 
 
 func _make_socket(level_root: Node, socket_name: String, center: Vector2) -> Area2D:
