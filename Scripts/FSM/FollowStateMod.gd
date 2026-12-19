@@ -414,6 +414,9 @@ func _platform_top(body: CharacterBody2D, x: float, feet_y: float, target_y: flo
 
 ## Salta con la fuerza justa para quedar por encima de [param top].
 func _jump_onto(body: CharacterBody2D, top: float, feet_y: float) -> void:
+	# Un guardia atado a su plataforma no la deja para subir a otra
+	if velocity_comp.has_method("is_bound") and velocity_comp.is_bound():
+		return
 	var needed := sqrt(2.0 * velocity_comp.gravity * (feet_y - top + 12.0))
 	body.velocity.y = -maxf(needed, absf(velocity_comp.jump_velocity))
 

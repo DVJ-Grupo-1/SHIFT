@@ -6,7 +6,8 @@ extends ExitTerminal
 ##
 ## Poseerla no arranca el nivel: el virus se queda dentro (remolino azul) hasta
 ## que se confirma con [constant ENTER_ACTION]. Moverse lo saca otra vez, como
-## de la terminal de pared del principio. Al volver de un nivel al lobby se
+## de la terminal de pared del principio, y el salto de posesión también: sale
+## apuntando y salta al soltar. Al volver de un nivel al lobby se
 ## aparece ya dentro de la terminal de ese nivel ([method claim]).
 ##
 ## Muestra encima el número del nivel: verde si se puede entrar, rojo si no.
@@ -15,6 +16,14 @@ const GROUP := &"level_terminals"
 const ENTER_ACTION := &"atacar"
 ## Moverse con cualquiera de estas saca al virus de la terminal.
 const LEAVE_ACTIONS: Array[StringName] = [&"izquierda", &"derecha", &"arriba", &"abajo", &"saltar"]
+## El salto de posesión también saca de la terminal, ya apuntando.
+const DASH_ACTION := &"poseer"
+const REDOCK_BLOCK := 0.5
+## Medio ancho de la terminal: la marca se escribe a partir de ahí.
+const WIDTH_HALF := 12.0
+## Contorno de las terminales de niveles ya superados (el dorado del récord).
+const BEATEN_COLOR := Color(1.0, 0.82, 0.3)
+const OPTIONAL_COLOR := Color(0.45, 0.8, 1.0)
 const DOCK_COLOR := Color(0.35, 0.75, 1.0)
 
 ## Posición del nivel en Niveles/secuencia_niveles.tres (0 = el primero).
@@ -30,9 +39,14 @@ static var arriving_from: String = ""
 var _docked: Node2D
 var _dock_time: float = 0.0
 var _leave_held: float = 0.0
+## Tras salir con el salto, un momento sin volver a entrar: el salto arranca
+## desde dentro de la terminal y la tocaría al instante.
+var _redock_in: float = 0.0
 var _dock_swirl: CPUParticles2D
 var _dock_sparks: CPUParticles2D
 var _prompt: EnterPrompt
+## Tu mejor marca del nivel, al lado de la terminal (oculta si aún no hay).
+var _best: BestTime
 
 
 func _ready() -> void:
@@ -61,7 +75,7 @@ func is_docked() -> bool:
 
 ## Poseerla no entra al nivel: deja al virus dentro, a la espera de confirmar.
 func try_enter(player: Node2D) -> bool:
-	if is_completed or is_docked():
+	if is_completed or is_docked() or _redock_in > 0.0:
 		return false
 	if not is_unlocked:
 		return super.try_enter(player)
@@ -71,6 +85,7 @@ func try_enter(player: Node2D) -> bool:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	_redock_in = maxf(_redock_in - delta, 0.0)
 	if not is_docked() or is_completed:
 		return
 	_docked.global_position = _dock_point()
@@ -82,6 +97,9 @@ func _physics_process(delta: float) -> void:
 		_undock_effects()
 		_docked = null
 		_complete(player)
+		return
+	if Input.is_action_just_pressed(DASH_ACTION):
+		_release_aiming()
 		return
 	var moving := false
 	for action in LEAVE_ACTIONS:
@@ -143,11 +161,23 @@ func _undock_effects() -> void:
 	if is_instance_valid(_prompt):
 		_prompt.queue_free()
 	_prompt = null
-	(_outline.material as ShaderMaterial).set_shader_parameter("outline_color", READY_COLOR)
+	(_outline.material as ShaderMaterial).set_shader_parameter("outline_color", _outline_color())
 	if _swirl:
 		_swirl.emitting = true
 	if _light:
 		_light.color = READY_COLOR
+
+
+## Sale con el salto de posesión: aparece delante de la terminal ya apuntando
+## (con el salto listo) y salta al soltar la tecla, como en cualquier otro sitio.
+func _release_aiming() -> void:
+	var player := _docked
+	_release()
+	_redock_in = REDOCK_BLOCK
+	var possession := PossessionComponent.of(player)
+	if possession:
+		possession.recharge_dash()
+		possession.begin_aim()
 
 
 ## El virus sale de la terminal de un brinco, como de la de pared al empezar.
@@ -176,6 +206,22 @@ func level_path() -> String:
 	return LevelSequence.normalize(sequence.levels[level_index])
 
 
+## ¿Se ha ganado ya este nivel? (Ganarlo desbloquea el siguiente.)
+func is_beaten() -> bool:
+	return not level_path().is_empty() and GameProgress.is_beaten(level_index)
+
+
+## ¿Es un nivel que se puede saltar? Su número va en azul en vez de verde.
+func is_optional() -> bool:
+	var sequence := LevelSequence.load_default()
+	return sequence != null and sequence.is_optional(level_index)
+
+
+## Color del contorno en reposo: dorado si el nivel ya está superado.
+func _outline_color() -> Color:
+	return BEATEN_COLOR if is_beaten() else (OPTIONAL_COLOR if is_optional() else READY_COLOR)
+
+
 func is_available() -> bool:
 	return not level_path().is_empty() and GameProgress.is_unlocked(level_index)
 
@@ -192,6 +238,8 @@ func objective_text() -> String:
 		return "NIVEL %d · BLOQUEADO" % (level_index + 1)
 	# Cómo entrar lo dicen el aviso sobre la terminal y el icono del HUD
 	var text := "NIVEL %d · %s" % [level_index + 1, LevelSequence.title_of(path).to_upper()]
+	if is_optional():
+		text += " · OPCIONAL"
 	var best := GameProgress.best_time(path)
 	return text + " · " + LevelFlow.format_time(best) if best > 0.0 else text
 
@@ -201,8 +249,17 @@ func _refresh() -> void:
 		_set_unlocked(true, true)
 	# El contador de la terminal hace aquí de rótulo con el número del nivel
 	_counter.text = str(level_index + 1)
-	_counter.color = READY_COLOR if is_unlocked else LOCKED_COLOR
+	_counter.color = LOCKED_COLOR if not is_unlocked else _outline_color()
 	_counter.visible = true
+	if not is_docked():
+		(_outline.material as ShaderMaterial).set_shader_parameter("outline_color", _outline_color())
+	if _best == null:
+		_best = BestTime.new()
+		_best.position = Vector2(roundf(WIDTH_HALF), roundf(-HEIGHT * 0.5))
+		add_child(_best)
+	var best := GameProgress.best_time(level_path()) if is_unlocked else 0.0
+	_best.text = LevelFlow.format_time(best) if best > 0.0 else ""
+	_best.visible = best > 0.0
 
 
 ## En vez de la pantalla de victoria, la transferencia al nivel elegido.
@@ -232,10 +289,42 @@ class EnterPrompt extends Node2D:
 
 	func _draw() -> void:
 		var font := PixelFont.get_font()
+		# Con el clic izquierdo, el dibujo del ratón; reasignado, el nombre de la tecla
+		var with_mouse := KeyBindings.is_left_click(LevelTerminal.ENTER_ACTION)
+		var key := "" if with_mouse else KeyBindings.label(LevelTerminal.ENTER_ACTION)
+		var lead := 7.0 if with_mouse else font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE).x
 		var text_size := font.get_string_size(TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE)
-		var width := 7.0 + 4.0 + text_size.x
+		var width := lead + 4.0 + text_size.x
 		var left := roundf(-width * 0.5)
 		draw_rect(Rect2(left - 3.0, -8.0, width + 6.0, 16.0), Color(0.0, 0.02, 0.06, 0.8))
 		draw_rect(Rect2(left - 3.0, -8.0, width + 6.0, 16.0), Color(LevelTerminal.DOCK_COLOR, 0.7), false, 1.0)
-		AbilityIcon.draw_mouse(self, Vector2(left + 3.5, 0.0), 1.0, Color.WHITE, LevelTerminal.DOCK_COLOR)
-		draw_string(font, Vector2(left + 11.0, 4.0), TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, Color.WHITE)
+		if with_mouse:
+			AbilityIcon.draw_mouse(self, Vector2(left + 3.5, 0.0), 1.0, Color.WHITE, LevelTerminal.DOCK_COLOR)
+		else:
+			draw_string(font, Vector2(left, 4.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, LevelTerminal.DOCK_COLOR)
+		draw_string(font, Vector2(left + lead + 4.0, 4.0), TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, Color.WHITE)
+
+
+## Tu mejor marca del nivel, en dorado, a la derecha de la terminal.
+class BestTime extends Node2D:
+	var text: String = "":
+		set(value):
+			text = value
+			queue_redraw()
+
+	func _ready() -> void:
+		z_index = ParticleFX.Z_INDEX
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# Sin luces: la luz verde de la terminal lo teñiría y dejaría de ser dorado
+		var unlit := CanvasItemMaterial.new()
+		unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = unlit
+
+	func _draw() -> void:
+		if text.is_empty():
+			return
+		var font := PixelFont.get_font()
+		# Borde oscuro para que se lea sobre cualquier fondo
+		for offset: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			draw_string(font, Vector2(0.0, 3.0) + offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, Color(0.0, 0.02, 0.06, 0.9))
+		draw_string(font, Vector2(0.0, 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, LevelFlow.TIME_RECORD)

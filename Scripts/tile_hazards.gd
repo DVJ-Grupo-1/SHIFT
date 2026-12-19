@@ -21,7 +21,13 @@ const SPIKE_IMMUNE_GROUP := &"spike_immune"
 ## Textura del atlas cuyos tiles se consideran trampas.
 const HAZARD_TEXTURE := "tileset.png"
 
-enum Kind { NONE, SPIKES, LASER }
+enum Kind { NONE, SPIKES, LASER, DRY_SPIKES }
+
+## Los pinchos pintados en una capa cuyo nombre empiece así no llevan corriente:
+## al virus suelto no le hacen nada (no tiene cuerpo que pinchar), pero sí al
+## cuerpo que posea y a los enemigos. No chisporrotean, y así se distinguen.
+const DRY_LAYER := "PinchosSecos"
+const DRY_COLOR := Color(0.75, 0.78, 0.85)
 
 ## Zona dañina dentro de la celda (16 px, origen en su centro). Algo más
 ## pequeña que el dibujo para que rozar el tile de al lado no cuente.
@@ -268,6 +274,7 @@ func _find_hazard(body: CharacterBody2D) -> Dictionary:
 	# 2 px de holgura: los pinchos tienen colisión y el cuerpo se queda apoyado encima sin solaparse
 	var body_area := body_rect(body).grow(2.0)
 	var spike_immune := body.is_in_group(SPIKE_IMMUNE_GROUP)
+	var is_virus := body.is_in_group("player")
 	for layer in _layers:
 		var from := layer.local_to_map(layer.to_local(body_area.position))
 		var to := layer.local_to_map(layer.to_local(body_area.end))
@@ -275,10 +282,12 @@ func _find_hazard(body: CharacterBody2D) -> Dictionary:
 			for y in range(from.y, to.y + 1):
 				var cell := Vector2i(x, y)
 				var kind := _kind_at(layer, cell)
-				if kind == Kind.NONE or (kind == Kind.SPIKES and spike_immune):
+				if kind == Kind.NONE or (_is_spikes(kind) and spike_immune):
+					continue
+				if kind == Kind.DRY_SPIKES and is_virus:
 					continue
 				var center := layer.to_global(layer.map_to_local(cell))
-				var area: Rect2 = SPIKES_AREA if kind == Kind.SPIKES else LASER_AREA
+				var area: Rect2 = SPIKES_AREA if _is_spikes(kind) else LASER_AREA
 				if body_area.intersects(Rect2(center + area.position, area.size)):
 					return {"kind": kind, "position": center}
 	return {}
@@ -293,7 +302,7 @@ func _has_hazard_in(area: Rect2, ignore_spikes: bool = false) -> bool:
 		for x in range(from.x, to.x + 1):
 			for y in range(from.y, to.y + 1):
 				var kind := _static_kind(layer, Vector2i(x, y))
-				if kind != Kind.NONE and not (ignore_spikes and kind == Kind.SPIKES):
+				if kind != Kind.NONE and not (ignore_spikes and _is_spikes(kind)):
 					return true
 	return false
 
@@ -336,6 +345,10 @@ func _kind_at(layer: TileMapLayer, cell: Vector2i) -> Kind:
 	return Kind.LASER if column >= 13 else Kind.NONE
 
 
+static func _is_spikes(kind: Kind) -> bool:
+	return kind == Kind.SPIKES or kind == Kind.DRY_SPIKES
+
+
 ## Tipo de trampa según el tile pintado, sin tener en cuenta la animación.
 func _static_kind(layer: TileMapLayer, cell: Vector2i) -> Kind:
 	if layer.tile_set == null:
@@ -348,7 +361,7 @@ func _static_kind(layer: TileMapLayer, cell: Vector2i) -> Kind:
 		return Kind.NONE
 	var coords := layer.get_cell_atlas_coords(cell)
 	if coords.y == 3 and coords.x >= 12:
-		return Kind.SPIKES
+		return Kind.DRY_SPIKES if String(layer.name).begins_with(DRY_LAYER) else Kind.SPIKES
 	if coords.x >= 12 and coords.x <= 15 and coords.y >= 5 and coords.y <= 7:
 		return Kind.LASER
 	return Kind.NONE
@@ -377,17 +390,17 @@ func _hurt(body: CharacterBody2D, hit: Dictionary) -> void:
 	var kind: Kind = hit["kind"]
 	var hazard_position: Vector2 = hit["position"]
 	var health := body.get_node("HealthComponent") as HealthComponent
-	health.take_damage(spikes_damage if kind == Kind.SPIKES else laser_damage)
+	health.take_damage(spikes_damage if _is_spikes(kind) else laser_damage)
 
 	# Aparta al cuerpo: los pinchos lo lanzan hacia arriba, el láser hacia el lado por el que venía
-	if kind == Kind.SPIKES:
+	if _is_spikes(kind):
 		# Hacia arriba y hacia el lado por el que venía, para no volver a caer encima
 		var side := signf(body.global_position.x - hazard_position.x)
 		Knockback.apply(body, Vector2(side * knockback * 0.5, -knockback))
 	else:
 		Knockback.apply(body, Knockback.away_from(body, hazard_position, knockback))
 
-	var color := SPIKE_COLOR if kind == Kind.SPIKES else LASER_COLOR
+	var color := SPIKE_COLOR if kind == Kind.SPIKES else (DRY_COLOR if kind == Kind.DRY_SPIKES else LASER_COLOR)
 	ParticleFX.burst(self, ParticleFX.Kind.HIT, body.global_position, Vector2.UP, color)
 	if kind == Kind.SPIKES:
 		# Descarga: destello y chasquido eléctrico

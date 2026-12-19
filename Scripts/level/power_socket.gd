@@ -7,7 +7,8 @@ extends Area2D
 ## derecho) lo lleva por el cableado al enchufe enlazado en [member destination].
 ##
 ## Para usarlo, instancia dos Scenes/enchufe.tscn y arrastra cada uno al
-## [member destination] del otro.
+## [member destination] del otro. Con más de dos, enlázalos en anillo (cada uno
+## con el siguiente y el último con el primero): el clic derecho los va recorriendo.
 
 const GROUP := &"power_sockets"
 
@@ -25,15 +26,22 @@ const ZAP_TIME := 0.3
 @export var exit_offset: Vector2 = Vector2.ZERO
 ## Segundos que el virus puede estar dentro antes de que lo expulse. Pasar al
 ## enchufe enlazado no los renueva, pero se puede ir y volver cuanto se quiera.
+## 0 = sin límite: no expulsa nunca (los del lobby).
 @export var stay_time: float = 4.0
 ## Segundos que tarda en volver a admitir al virus después de que salga.
 @export var reentry_cooldown: float = 5.0
 ## Segundos entre dos cambios de enchufe.
 @export var hop_cooldown: float = 0.6
+## Averiado: no admite al virus ni entra en el recorrido del clic derecho hasta
+## que el virus lo toca con el salto de posesión. Arreglado se queda arreglado
+## (se guarda en el progreso): es el premio de llegar hasta él.
+@export var broken: bool = false
 ## Dibuja un conducto desde la caja hasta el suelo que tenga debajo.
 @export var draw_conduit: bool = true
 
 const OFF_TINT := Color(0.45, 0.45, 0.5)
+const BROKEN_TINT := Color(0.5, 0.3, 0.3)
+const REPAIR_COLOR := Color(0.35, 1.0, 0.6)
 const INSIDE_TINT := Color(0.6, 0.9, 1.4)
 
 var _sprite: AnimatedSprite2D
@@ -44,6 +52,11 @@ var _occupant: PossessionComponent
 var _blocked_for: float = 0.0
 var _inside_fx: CPUParticles2D
 var _hop: SocketHop
+var _broken_spark: float = 0.0
+## Segundos en los que, recién salido el virus, no lo vuelve a tragar. Sin esto,
+## un enchufe sin espera (los del lobby) lo recogía en el mismo salto de salida.
+const REARM_TIME := 0.5
+var _rearm_in: float = 0.0
 
 
 ## Habilidad secundaria del enchufe: pasar al enlazado. El HUD la muestra sola.
@@ -76,9 +89,20 @@ func _ready() -> void:
 	add_child(_light)
 	if draw_conduit:
 		_add_conduit.call_deferred()
+	if broken and GameProgress.is_repaired(_repair_key()):
+		broken = false
+	_set_look()
 
 
 func _physics_process(delta: float) -> void:
+	if broken:
+		# Chisporrotea de vez en cuando: se ve de lejos que ahí hay algo que arreglar
+		_broken_spark -= delta
+		if _broken_spark <= 0.0:
+			_broken_spark = randf_range(1.2, 3.5)
+			ParticleFX.burst(self, ParticleFX.Kind.SPARKS, global_position, Vector2.UP, PossessionOutline.BLOCKED_COLOR)
+		return
+	_rearm_in = maxf(_rearm_in - delta, 0.0)
 	if _blocked_for > 0.0:
 		_blocked_for -= delta
 		if _blocked_for <= 0.0:
@@ -99,7 +123,47 @@ func is_occupied() -> bool:
 
 ## ¿Admite ahora al virus? No mientras está ocupado o en espera.
 func can_enter() -> bool:
-	return not is_occupied() and _blocked_for <= 0.0
+	return not broken and not is_occupied() and _blocked_for <= 0.0
+
+
+## Recién abandonado: el salto de salida lo atraviesa sin entrar ni chispazo.
+func is_rearming() -> bool:
+	return _rearm_in > 0.0
+
+
+func is_broken() -> bool:
+	return broken
+
+
+## El virus lo arregla al tocarlo: desde ahora es un enchufe más de la red.
+func repair() -> void:
+	if not broken:
+		return
+	broken = false
+	GameProgress.repair(_repair_key())
+	_set_look()
+	discharge()
+	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, global_position, Vector2.ZERO, REPAIR_COLOR)
+	if not GameSettings.reduce_flashes():
+		GlowLight.flash(self, global_position, REPAIR_COLOR, 110.0, 0.5)
+	Sfx.play(self, Sfx.Id.PORTAL, global_position)
+
+
+func _repair_key() -> String:
+	var scene := owner.scene_file_path.get_file() if owner else ""
+	return "%s/%s" % [scene, name]
+
+
+## El siguiente enchufe del anillo que funciona (los averiados se saltan).
+func next_socket() -> PowerSocket:
+	var other := destination
+	var guard := 0
+	while is_instance_valid(other) and other != self and guard < 32:
+		if not other.broken:
+			return other
+		other = other.destination
+		guard += 1
+	return null
 
 
 ## Segundos que faltan para que vuelva a admitir al virus.
@@ -132,9 +196,16 @@ func release(hopping: bool = false) -> void:
 		return
 	_occupant = null
 	if not hopping:
+		_rearm_in = REARM_TIME
 		_block()
-		if is_instance_valid(destination) and not destination.is_occupied():
-			destination._block()
+		# Toda la red enlazada, sea una pareja o un anillo de varios
+		var other := destination
+		var guard := 0
+		while is_instance_valid(other) and other != self and guard < 32:
+			if not other.is_occupied():
+				other._block()
+			other = other.destination
+			guard += 1
 	_set_look()
 
 
@@ -150,7 +221,8 @@ func refuse() -> void:
 
 
 func can_hop() -> bool:
-	return is_occupied() and is_instance_valid(destination) and destination.can_enter()
+	var target := next_socket()
+	return is_occupied() and target != null and target.can_enter()
 
 
 ## Pasa al virus por el cable al enchufe enlazado. Devuelve false si no puede.
@@ -158,12 +230,15 @@ func hop() -> bool:
 	if not can_hop():
 		return false
 	var possession := _occupant
+	var target := next_socket()
 	discharge()
-	_zap(global_position, destination.global_position)
-	Sfx.play(self, Sfx.Id.PORTAL, destination.global_position)
+	_zap(global_position, target.global_position)
+	Sfx.play(self, Sfx.Id.PORTAL, target.global_position)
 	release(true)
-	possession.move_to_socket(destination)
-	destination.occupy(possession)
+	possession.move_to_socket(target)
+	target.occupy(possession)
+	# El de llegada también espera: si no, con el mismo clic lo devolvería al instante
+	target._hop._ready_in = hop_cooldown
 	return true
 
 
@@ -171,9 +246,9 @@ func hop() -> bool:
 ## espera, apagado; libre, su luz ámbar de siempre.
 func _set_look() -> void:
 	var inside := is_occupied()
-	var off := not inside and _blocked_for > 0.0
+	var off := not inside and (_blocked_for > 0.0 or broken)
 	if _sprite:
-		_sprite.modulate = INSIDE_TINT if inside else (OFF_TINT if off else Color.WHITE)
+		_sprite.modulate = INSIDE_TINT if inside else (BROKEN_TINT if broken else (OFF_TINT if off else Color.WHITE))
 		if off:
 			_sprite.stop()
 			_sprite.frame = 0

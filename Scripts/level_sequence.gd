@@ -11,6 +11,9 @@ const DEFAULT_PATH := "res://Niveles/secuencia_niveles.tres"
 
 ## Escenas de nivel, en el orden en que se juegan.
 @export_file("*.tscn") var levels: Array[String] = []
+## Niveles que se pueden saltar: ganar un nivel abre todos los que van detrás
+## hasta el primer obligatorio (incluido), así que un opcional nunca corta el paso.
+@export_file("*.tscn") var optional: Array[String] = []
 ## Al terminar el último nivel se vuelve al primero. Si es false, se repite el último.
 @export var loop: bool = true
 
@@ -34,6 +37,17 @@ func next_after(scene_path: String) -> String:
 	if index + 1 < levels.size():
 		return normalize(levels[index + 1])
 	return normalize(levels[0]) if loop and not levels.is_empty() else ""
+
+
+## ¿Se puede saltar el nivel número [param index]?
+func is_optional(index: int) -> bool:
+	if index < 0 or index >= levels.size():
+		return false
+	var wanted := normalize(levels[index])
+	for path in optional:
+		if normalize(path) == wanted:
+			return true
+	return false
 
 
 func index_of(scene_path: String) -> int:

@@ -69,11 +69,18 @@ var _aim_line: AimLine
 
 var _ignored_host: Node2D = null
 var _ignore_timer: float = 0.0
+## Enchufe del que acaba de salir: el salto de salida lo ignora hasta que acaba.
+var _exited_socket: PowerSocket = null
 ## Último enemigo poseído (id de instancia): no se le puede volver a poseer
 ## hasta haber poseído a otro.
 var _last_host_id: int = 0
 ## Enemigos vivos en el fotograma anterior (para notar cuándo cae el último).
 var _alive_before: int = 0
+
+## Remate del último enemigo: cuánto se frena el tiempo y durante cuánto (real).
+const FINISHER_SLOW := 0.15
+const FINISHER_TIME := 0.35
+const FINISHER_GLOW := Color(1.0, 0.8, 0.25)
 
 ## Componente de posesión del jugador de la escena (o null si no hay jugador).
 static func find(context: Node) -> PossessionComponent:
@@ -290,17 +297,26 @@ func dash_ready_ratio() -> float:
 func possession_time_left() -> float:
 	if not is_instance_valid(current_host):
 		return 0.0
-	return maxf(_host_time_limit - _possession_time, 0.0)
+	if has_time_limit():
+		return maxf(_host_time_limit - _possession_time, 0.0)
+	return INF
+
+
+## ¿El huésped actual tiene tiempo límite? Un enchufe con `stay_time` 0 no lo tiene.
+func has_time_limit() -> bool:
+	return _host_time_limit > 0.0
 
 
 ## Tiempo de posesión que queda, de 1 (recién poseído) a 0 (expulsión).
 func possession_ratio() -> float:
+	if not has_time_limit():
+		return 1.0
 	return possession_time_left() / maxf(_host_time_limit, 0.01)
 
 
 ## El cuerpo actual ya no aguanta más: toca salir a la fuerza.
 func possession_expired() -> bool:
-	return is_instance_valid(current_host) and _possession_time >= _host_time_limit
+	return is_instance_valid(current_host) and has_time_limit() and _possession_time >= _host_time_limit
 
 
 ## Segundos que aguanta [param enemy] poseído; lo define el `possession_time` de su PossessedState.
@@ -352,8 +368,16 @@ func _physics_process(delta: float) -> void:
 	_dash_ready_in = maxf(_dash_ready_in - delta, 0.0)
 	# Al caer el último enemigo, el salto se recarga al instante
 	var alive := Enemies.alive(self).size()
-	if alive == 0 and _alive_before > 0:
-		recharge_dash()
+	if last_enemy_rule():
+		if alive == 0 and _alive_before > 0:
+			recharge_dash()
+			for outline in get_tree().get_nodes_in_group(PossessionOutline.LAST_GROUP):
+				outline.queue_free()
+		elif alive == 1 and _alive_before != 1:
+			# Queda uno: se marca, y salir de él lo detonará
+			PossessionOutline.mark_last(self)
+			if _alive_before > 1:
+				Sfx.play(self, Sfx.Id.UNLOCK, null, 1.3, -8.0)
 	_alive_before = alive
 	if is_instance_valid(current_host):
 		_possession_time += delta
@@ -373,6 +397,7 @@ func start_seeking() -> void:
 			break
 
 func stop_seeking() -> void:
+	_exited_socket = null
 	is_seeking_host = false
 
 func _on_area_entered(area: Area2D) -> void:
@@ -394,6 +419,13 @@ func _on_area_entered(area: Area2D) -> void:
 	# Los enchufes también se poseen: dentro, el virus está a salvo un rato
 	if area is PowerSocket:
 		var socket := area as PowerSocket
+		# Averiado: tocarlo lo arregla, y ya se entra en él
+		if socket.is_broken():
+			socket.repair()
+		# El salto con el que sale de un enchufe no vuelve a meterlo en él (sigue
+		# buscando huésped hasta tocar el suelo, y solía caer otra vez encima)
+		if socket == _exited_socket or socket.is_rearming():
+			return
 		if socket.can_enter():
 			_enter_socket(socket)
 		elif socket != _ignored_host:
@@ -478,8 +510,7 @@ func eject_from_host() -> Vector2:
 	# Si era el último enemigo que quedaba, no sobrevive a la salida del jugador
 	var doomed: HealthComponent = null
 	if is_instance_valid(current_host):
-		var alive := Enemies.alive(self)
-		if alive.size() == 1 and alive[0] == current_host:
+		if finisher_ready():
 			doomed = host_health
 		var eject_marker := current_host.get_node_or_null("EjectPoint") as Marker2D
 		if eject_marker:
@@ -491,6 +522,7 @@ func eject_from_host() -> Vector2:
 		_ignore_timer = eject_ignore_time
 		if current_host is PowerSocket:
 			eject_pos = (current_host as PowerSocket).exit_position()
+			_exited_socket = current_host as PowerSocket
 			(current_host as PowerSocket).release()
 
 		# El huésped vuelve a vigilar, pero aturdido un momento: salir de él no te delata al instante
@@ -509,8 +541,44 @@ func eject_from_host() -> Vector2:
 	Sfx.play(self, Sfx.Id.EJECT, eject_pos)
 	# Ya desligado del jugador: su muerte no le arrastra
 	if is_instance_valid(doomed) and not doomed.is_dead:
-		doomed.take_damage(999999.0)
+		_finisher(doomed, eject_pos)
 	return eject_pos
+
+
+## ¿Vale aquí la regla del último enemigo? En el menú principal no: su prota
+## va suelto (standalone) y los drones siguen llegando.
+func last_enemy_rule() -> bool:
+	return not bool(get_parent().get("standalone"))
+
+
+## ¿Va el virus dentro del último enemigo vivo? Entonces salir lo detona.
+func finisher_ready() -> bool:
+	if not last_enemy_rule() or not is_instance_valid(current_host) or current_host is PowerSocket:
+		return false
+	var alive := Enemies.alive(self)
+	return alive.size() == 1 and alive[0] == current_host
+
+
+## Remate: el último enemigo no sobrevive a la salida del virus. Un instante de
+## cámara lenta, sobrecarga y explosión grande.
+func _finisher(victim: HealthComponent, at: Vector2) -> void:
+	var body := victim.get_parent() as Node2D
+	var team := ParticleFX.team_color(body.get_node_or_null("TeamComponent") as TeamComponent) if body else FINISHER_GLOW
+	ParticleFX.burst(self, ParticleFX.Kind.ELECTRIC, at, Vector2.ZERO, FINISHER_GLOW)
+	ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, at, Vector2.UP, ParticleFX.PLAYER_COLOR)
+	ParticleFX.burst(self, ParticleFX.Kind.EXPLOSION, at, Vector2.DOWN, team)
+	GlowLight.flash(self, at, FINISHER_GLOW, 200.0, 0.5)
+	Sfx.play(self, Sfx.Id.DISCHARGE, at)
+	AlertDirector.shake_camera(self, 10.0)
+	ScreenFX.kick(self, ScreenFX.Kick.FINISHER)
+	victim.take_damage(999999.0)
+	if is_aiming:
+		return # ya está a cámara lenta apuntando otro salto: no se pisa
+	Engine.time_scale = FINISHER_SLOW
+	# Temporizador en tiempo real, y que corra aunque se pause
+	await get_tree().create_timer(FINISHER_TIME, true, false, true).timeout
+	if not is_aiming and is_equal_approx(Engine.time_scale, FINISHER_SLOW):
+		Engine.time_scale = 1.0
 
 func _on_host_died() -> void:
 	current_host = null

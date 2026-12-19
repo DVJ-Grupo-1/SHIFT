@@ -213,7 +213,7 @@ size = Vector2(67, 8)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
 size = Vector2(11, 17)
 
-[node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node") groups=["GroundEnemy"]]
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node") groups=["GroundEnemy", "spike_immune"]]
 collision_layer = 4
 script = ExtResource("1_f5q1v")
 animation_comp = NodePath("AnimationComponent")
@@ -264,6 +264,7 @@ anim_comp = NodePath("../../AnimationComponent")
 role = "FRANCOTIRADOR"
 possessed_speed = 190.0
 possession_time = 7.0
+possessed_attack_range = 60.0
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
 script = ExtResource("7_pa2v2")
@@ -290,7 +291,7 @@ shape = SubResource("CapsuleShape2D_fdnlq")
 script = ExtResource("11_kxhd3")
 laser = NodePath("ArcbitBeam2D")
 hitbox_shape = NodePath("ArcbitBeam2D/HitboxComponent/CollisionShape2D")
-attack_range = 60.0
+attack_range = 130.0
 pierce_walls = true
 chargeable = true
 charge_time = 1.2

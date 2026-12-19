@@ -6,6 +6,10 @@ extends Node2D
 @onready var _light: GlowLight = get_node_or_null("GlowLight") as GlowLight
 @onready var _sparks: CPUParticles2D = get_node_or_null("Sparks") as CPUParticles2D
 
+## Desfase del ciclo, de 0 a 1: con valores distintos, dos barreras vecinas se
+## encienden a destiempo.
+@export_range(0.0, 1.0) var phase: float = 0.0
+
 var _was_active: bool = false
 var _shimmer: CPUParticles2D
 
@@ -31,6 +35,14 @@ func _ready() -> void:
 	_light.position = _hitbox_shape.position
 	add_child(_light)
 	_apply(false)
+	if phase > 0.0:
+		_offset_cycle.call_deferred()
+
+
+func _offset_cycle() -> void:
+	var player := get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if player and player.is_playing():
+		player.seek(phase * player.current_animation_length, true)
 
 
 func _process(_delta: float) -> void:
@@ -50,6 +62,9 @@ func _process(_delta: float) -> void:
 func danger_rect() -> Rect2:
 	var rect := _hitbox_shape.shape as RectangleShape2D
 	var size := rect.size if rect else Vector2(8.0, 48.0)
+	# Tumbada (girada un cuarto de vuelta) ocupa a lo ancho
+	if absf(sin(global_rotation)) > 0.7:
+		size = Vector2(size.y, size.x)
 	return Rect2(_hitbox_shape.global_position - size * 0.5, size)
 
 

@@ -15,6 +15,11 @@ const GROUP := &"level_flow"
 const MAIN_MENU := "res://Scenes/UI/main_menu.tscn"
 const LOBBY := "res://Niveles/lobby.tscn"
 const LOBBY_GROUP := &"lobby"
+## Colores del crono en la victoria: marca nueva, y la diferencia según mejore o no.
+const TIME_RECORD := Color(1.0, 0.82, 0.3)
+const TIME_RECORD_DARK := Color(0.72, 0.55, 0.16)
+const TIME_FASTER := UITheme.SUCCESS
+const TIME_SLOWER := Color(1.0, 0.35, 0.35)
 ## Acciones que ponen el nivel en marcha.
 const START_ACTIONS: Array[StringName] = [&"izquierda", &"derecha", &"arriba", &"abajo", &"saltar", &"poseer", &"atacar"]
 ## Segundos entre la muerte del jugador y la pantalla de derrota (deja ver la explosión).
@@ -33,9 +38,16 @@ var _border: SpinBorder
 var _title: Label
 var _subtitle: Label
 var _first_button: Button
+var _next_button: Button
+var _next_path: String = ""
 var _watched_health: HealthComponent
 var _time_label: Label
+var _record_label: Label
+var _gap_label: Label
+var _best_label: Label
+var _record_row: HBoxContainer
 var _in_lobby: bool = false
+var _lobby_button: Button
 
 ## Crono de cada nivel (ruta de escena -> segundos jugados). Es estático para
 ## que sobreviva a una recarga de la escena; se pone a cero al reiniciar el
@@ -206,12 +218,16 @@ func _show_result(result: Phase) -> void:
 
 	var won := result == Phase.VICTORY
 	_time_label.visible = false
+	_record_row.visible = false
 	if won and get_tree().current_scene:
 		var path := get_tree().current_scene.scene_file_path
 		GameProgress.complete(path)
 		_show_time(path)
 	var color := UITheme.SUCCESS if won else UITheme.DANGER
 	_title.text = "VICTORIA" if won else "CONEXIÓN PERDIDA"
+	# En el lobby también se muere (los pistones): se reaparece allí mismo
+	_first_button.text = "Reaparecer" if _in_lobby else "Reiniciar nivel"
+	_lobby_button.visible = not _in_lobby
 	_title.add_theme_color_override("font_color", color)
 	var scene := get_tree().current_scene
 	_subtitle.text = LevelSequence.title_of(scene.scene_file_path).to_upper() if scene and not scene.scene_file_path.is_empty() else ""
@@ -228,7 +244,12 @@ func _show_result(result: Phase) -> void:
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.3)
-	_first_button.grab_focus()
+	_next_path = _next_level() if won else ""
+	_next_button.visible = not _next_path.is_empty()
+	if _next_button.visible:
+		_next_button.grab_focus()
+	else:
+		_first_button.grab_focus()
 
 
 ## Tiempo de la partida ganada, comparado con la mejor marca guardada.
@@ -237,15 +258,62 @@ func _show_time(scene_path: String) -> void:
 	if time <= 0.0:
 		return
 	var best := GameProgress.best_time(scene_path)
-	var text := "TIEMPO " + format_time(time)
-	if GameProgress.record_time(scene_path, time):
-		text += "\n¡NUEVO RÉCORD!" if best > 0.0 else "\nPRIMERA MARCA"
-		_time_label.add_theme_color_override("font_color", UITheme.SUCCESS)
-	else:
-		text += "\nRÉCORD %s (+%.2f)" % [format_time(best), time - best]
-		_time_label.add_theme_color_override("font_color", UITheme.TEXT)
-	_time_label.text = text
+	GameProgress.record_time(scene_path, time)
+	# Tu tiempo va en blanco, o en dorado si la marca es nueva. «RÉCORD» va en
+	# dorado y su tiempo en dorado oscuro. Lo que cambia de color es la
+	# diferencia entre paréntesis: verde si has tardado
+	# menos, rojo si más, blanco si igual.
+	var gap := time - best
+	var beaten := best <= 0.0 or gap <= -0.005
+	var color := TIME_RECORD if beaten else UITheme.TEXT
+	_time_label.text = "TIEMPO " + format_time(time)
+	_time_label.add_theme_color_override("font_color", color)
 	_time_label.visible = true
+	_best_label.text = ""
+	if best <= 0.0:
+		_record_label.text = "PRIMERA MARCA"
+		_gap_label.text = ""
+	else:
+		# La palabra en dorado y, si no la has batido, su tiempo en dorado oscuro
+		_record_label.text = "¡NUEVO RÉCORD!" if beaten else "RÉCORD"
+		_best_label.text = "" if beaten else format_time(best)
+		var gap_color := UITheme.TEXT
+		if gap <= -0.005:
+			gap_color = TIME_FASTER
+		elif gap >= 0.005:
+			gap_color = TIME_SLOWER
+		_gap_label.text = "(%+.2f)" % (gap if absf(gap) >= 0.005 else 0.0)
+		_gap_label.add_theme_color_override("font_color", gap_color)
+	_best_label.visible = not _best_label.text.is_empty()
+	_gap_label.visible = not _gap_label.text.is_empty()
+	_record_row.visible = true
+
+
+## Escena del nivel que va detrás del actual, o "" si este es el último.
+func _next_level() -> String:
+	var scene := get_tree().current_scene
+	var sequence := LevelSequence.load_default()
+	if scene == null or sequence == null:
+		return ""
+	var index := sequence.index_of(scene.scene_file_path)
+	if index < 0 or index + 1 >= sequence.levels.size():
+		return ""
+	var path := LevelSequence.normalize(sequence.levels[index + 1])
+	return path if ResourceLoader.exists(path) else ""
+
+
+## Pasa directo al siguiente nivel con la transición de transferencia.
+func _go_to_next() -> void:
+	if _next_path.is_empty():
+		return
+	_next_button.disabled = true
+	clear_time(get_tree().current_scene.scene_file_path)
+	var from := get_viewport().get_visible_rect().size * 0.5
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player:
+		from = player.global_position
+	# Sigue congelado hasta que la transición cambia de escena (ver _exit_tree)
+	LevelTransition.go(self, _next_path, from, ParticleFX.PLAYER_COLOR)
 
 
 func _restart() -> void:
@@ -318,9 +386,24 @@ func _build() -> void:
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time_label.visible = false
 	column.add_child(_time_label)
+	# La marca y, al lado, la diferencia con ella (cada una con su color)
+	_record_row = HBoxContainer.new()
+	_record_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_record_row.add_theme_constant_override("separation", 8)
+	_record_row.visible = false
+	column.add_child(_record_row)
+	_record_label = UITheme.label("", UITheme.SIZE_SMALL, TIME_RECORD)
+	_record_row.add_child(_record_label)
+	_best_label = UITheme.label("", UITheme.SIZE_SMALL, TIME_RECORD_DARK)
+	_record_row.add_child(_best_label)
+	_gap_label = UITheme.label("", UITheme.SIZE_SMALL, UITheme.TEXT)
+	_record_row.add_child(_gap_label)
 
+	# Solo en la victoria, y si hay un nivel detrás en la secuencia
+	_next_button = _add_button(column, "Siguiente nivel", _go_to_next)
+	_next_button.visible = false
 	_first_button = _add_button(column, "Reiniciar nivel", _restart)
-	_add_button(column, "Volver al lobby", _go_to_levels)
+	_lobby_button = _add_button(column, "Volver al lobby", _go_to_levels)
 
 
 func _add_button(parent: Node, text: String, action: Callable) -> Button:

@@ -69,6 +69,11 @@ func enter(msg: Dictionary = {}) -> void:
 		_has_home = true
 		_home = body.global_position if body else Vector2.ZERO
 		if vision_node and is_instance_valid(vision_node.follow_node):
+			# Torreta colocada mirando a la izquierda (`t` en los mapas)
+			# (no tiene componente de movimiento: su cuerpo lo da el nodo de visión)
+			var placed: Node = body if body else vision_node.robot_body
+			if placed and placed.has_meta(&"faces_left"):
+				vision_node.follow_node.rotation = PI
 			_home_rotation = vision_node.follow_node.rotation
 		if sprite:
 			_home_flip = sprite.flip_h
