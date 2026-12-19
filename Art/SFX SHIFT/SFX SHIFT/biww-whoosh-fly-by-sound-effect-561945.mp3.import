@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://c4o6630kqnv7p"
+path="res://.godot/imported/biww-whoosh-fly-by-sound-effect-561945.mp3-b47ea98259b5f8409d265bb0f4b91d7f.mp3str"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/biww-whoosh-fly-by-sound-effect-561945.mp3"
+dest_files=["res://.godot/imported/biww-whoosh-fly-by-sound-effect-561945.mp3-b47ea98259b5f8409d265bb0f4b91d7f.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

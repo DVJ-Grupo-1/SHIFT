@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bwyghi3h06mam"
+path="res://.godot/imported/mixkit-robotic-glitch-1035.wav-c99bd06efd50482482c893ef8eadd6e8.sample"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/mixkit-robotic-glitch-1035.wav"
+dest_files=["res://.godot/imported/mixkit-robotic-glitch-1035.wav-c99bd06efd50482482c893ef8eadd6e8.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

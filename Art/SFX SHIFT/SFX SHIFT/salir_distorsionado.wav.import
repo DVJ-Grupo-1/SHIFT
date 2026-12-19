@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dlecs2460dogh"
+path="res://.godot/imported/salir_distorsionado.wav-d243e7f1f2a247717de326910195f86b.sample"
+
+[deps]
+
+source_file="res://Art/SFX SHIFT/SFX SHIFT/salir_distorsionado.wav"
+dest_files=["res://.godot/imported/salir_distorsionado.wav-d243e7f1f2a247717de326910195f86b.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2
