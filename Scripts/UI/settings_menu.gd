@@ -13,9 +13,15 @@ const ROW_WIDTH := 600.0
 ## Ancho de la columna del valor («100%», «SI»), a la derecha del control
 const VALUE_WIDTH := 78.0
 const CONTROL_WIDTH := 144.0
+const TAB_WIDTH := 144.0
+## Filas de la subsección más larga: fija el alto del panel.
+const PAGE_ROWS := 3
 
 var _was_paused: bool = false
 var _first: Control
+var _controls_button: Button
+var _tabs: Array[Button] = []
+var _pages: Array[VBoxContainer] = []
 ## clave -> función que vuelve a pintar su control (para «Restablecer»)
 var _refresh: Array[Callable] = []
 
@@ -44,9 +50,12 @@ func _ready() -> void:
 	get_tree().paused = true
 	_build()
 	_first.grab_focus()
+	_show_page(0)
 
 
 func _input(event: InputEvent) -> void:
+	if ControlsMenu.is_open(self):
+		return # el panel de controles está encima y se lleva el Esc
 	if event.is_action_pressed("ui_cancel"):
 		# Que el Esc no llegue al menú de pausa de debajo
 		get_viewport().set_input_as_handled()
@@ -85,35 +94,86 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 
-	_section(column, "SONIDO")
-	_first = _slider(column, "Volumen general", "master")
-	_slider(column, "Música", "music")
-	_slider(column, "Efectos", "sfx")
+	# Pestañas: una subsección a la vista cada vez, para que el panel sea pequeño
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 6)
+	column.add_child(tabs)
+	var line := ColorRect.new()
+	line.color = UITheme.PANEL_BORDER
+	line.custom_minimum_size.y = UITheme.PIXEL
+	column.add_child(line)
+	# Las páginas se apilan en el mismo hueco: el panel mide lo que la más alta
+	var pages := Control.new()
+	pages.custom_minimum_size = Vector2(ROW_WIDTH, PAGE_ROWS * 36.0 + (PAGE_ROWS - 1) * 9.0)
+	column.add_child(pages)
 
-	_section(column, "PANTALLA")
-	_toggle(column, "Pantalla completa", "fullscreen")
+	var sound := _page(tabs, pages, "Sonido")
+	_slider(sound, "Volumen general", "master")
+	_slider(sound, "Música", "music")
+	_slider(sound, "Efectos", "sfx")
 
-	_section(column, "JUEGO")
-	_toggle(column, "Mostrar crono", "show_timer")
+	var game := _page(tabs, pages, "Juego")
+	_toggle(game, "Pantalla completa", "fullscreen")
+	_toggle(game, "Mostrar crono", "show_timer")
+	_choice(game, "Efecto de pantalla", "screen_fx", GameSettings.SCREEN_FX_NAMES)
 
-	_section(column, "ACCESIBILIDAD")
-	_slider(column, "Temblor de cámara", "shake")
-	_toggle(column, "Reducir destellos", "reduce_flashes")
-	_choice(column, "Tiempo de apuntado", "aim_time", GameSettings.AIM_TIME_NAMES)
+	var access := _page(tabs, pages, "Accesibilidad")
+	_slider(access, "Temblor de cámara", "shake")
+	_toggle(access, "Reducir destellos", "reduce_flashes")
+	_choice(access, "Tiempo de apuntado", "aim_time", GameSettings.AIM_TIME_NAMES)
+
+	# «Controles» va como una pestaña más, pero abre su propio panel encima
+	_controls_button = UITheme.button("Controles", TAB_WIDTH)
+	_controls_button.pressed.connect(func() -> void: ControlsMenu.open(self))
+	tabs.add_child(_controls_button)
+
+	_first = _tabs[0]
+	_show_page(0)
 
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 9.0
+	gap.custom_minimum_size.y = 6.0
 	column.add_child(gap)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 18)
+	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
-	var reset := UITheme.button("Restablecer", 240.0)
+	var reset := UITheme.button("Restablecer", 190.0)
 	reset.pressed.connect(_on_reset)
 	buttons.add_child(reset)
-	var back := UITheme.button("Volver", 240.0)
+	var back := UITheme.button("Volver", 190.0)
 	back.pressed.connect(close)
 	buttons.add_child(back)
+
+
+## Añade una subsección: su pestaña arriba y su página (vacía) en el hueco común.
+func _page(tabs: Node, pages: Node, text: String) -> VBoxContainer:
+	var index := _tabs.size()
+	var tab := UITheme.button(text, TAB_WIDTH)
+	tab.pressed.connect(_show_page.bind(index))
+	# Con teclado o mando basta con pasar por la pestaña para ver su página
+	tab.focus_entered.connect(_show_page.bind(index))
+	tabs.add_child(tab)
+	_tabs.append(tab)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 9)
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pages.add_child(page)
+	_pages.append(page)
+	return page
+
+
+func _show_page(index: int) -> void:
+	for i in _pages.size():
+		_pages[i].visible = i == index
+		# La pestaña abierta queda marcada aunque el foco baje a sus ajustes
+		_tabs[i].add_theme_color_override("font_color", UITheme.ACCENT if i == index else UITheme.TEXT_DIM)
+
+
+## Devuelve el foco al botón «Controles» (al cerrar su panel).
+func focus_controls() -> void:
+	if is_instance_valid(_controls_button):
+		_controls_button.grab_focus()
 
 
 func _section(parent: Node, text: String) -> void:

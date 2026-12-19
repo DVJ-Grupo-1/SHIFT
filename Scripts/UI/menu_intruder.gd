@@ -165,6 +165,10 @@ func _spawn_drone() -> void:
 	var left := randf() < 0.5
 	drone.position = Vector2(-16.0 if left else size.x + 16.0, randf_range(size.y * 0.2, size.y * 0.6))
 	drone.set_meta(&"from_left", left)
+	# En el menú entran drones sin parar: los muertos no se quedan, o se amontonarían
+	var health := drone.get_node_or_null("HealthComponent") as HealthComponent
+	if health:
+		health.leave_corpse = false
 	add_child(drone)
 	var vision := drone.get_node_or_null("VisionNode") as VisionNode
 	if vision:

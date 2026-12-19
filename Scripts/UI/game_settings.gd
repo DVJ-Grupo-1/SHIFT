@@ -1,17 +1,22 @@
 class_name GameSettings
 extends RefCounted
 ## Ajustes del jugador (sonido, pantalla y accesibilidad). Se guardan en
-## [constant PATH] y valen para todas las partidas.
+## [member path] y valen para todas las partidas. En el mismo fichero, en otra
+## sección, van los controles reasignados ([KeyBindings]).
 ##
 ## Leer: [code]GameSettings.shake_scale()[/code], etc. Cambiar:
 ## [method set_value], que aplica y guarda. El menú es [SettingsMenu].
 
-const PATH := "user://ajustes.cfg"
+## Fichero de ajustes. Es variable para que las pruebas puedan usar otro.
+static var path: String = "user://ajustes.cfg"
 const SECTION := "ajustes"
 
 ## Opciones de [code]aim_time[/code]: cuánto dura el apuntado a cámara lenta.
 const AIM_TIME_NAMES: PackedStringArray = ["Normal", "Doble", "Sin límite"]
 const AIM_TIME_FACTORS: Array[float] = [1.0, 2.0, INF]
+
+## Opciones de [code]screen_fx[/code]: el efecto de monitor CRT (ver ScreenFX).
+const SCREEN_FX_NAMES: PackedStringArray = ["Apagado", "Suave", "Completo"]
 
 const DEFAULTS := {
 	"master": 1.0,          # volumen general (0-1)
@@ -22,6 +27,7 @@ const DEFAULTS := {
 	"reduce_flashes": false, # sin destellos ni parpadeo de alarma
 	"aim_time": 0,          # índice de AIM_TIME_NAMES
 	"show_timer": false,    # crono a la vista mientras se juega
+	"screen_fx": 1,         # índice de SCREEN_FX_NAMES
 }
 
 static var _values: Dictionary = {}
@@ -97,8 +103,10 @@ static func _load() -> void:
 		return
 	_loaded = true
 	_values = DEFAULTS.duplicate()
+	# Los controles reasignados van en el mismo fichero y se aplican a la vez
+	KeyBindings.load_saved()
 	var file := ConfigFile.new()
-	if file.load(PATH) != OK:
+	if file.load(path) != OK:
 		return
 	for key: String in DEFAULTS:
 		var stored: Variant = file.get_value(SECTION, key, DEFAULTS[key])
@@ -109,6 +117,7 @@ static func _load() -> void:
 
 static func _save() -> void:
 	var file := ConfigFile.new()
+	file.load(path) # conserva las demás secciones (los controles)
 	for key: String in _values:
 		file.set_value(SECTION, key, _values[key])
-	file.save(PATH)
+	file.save(path)

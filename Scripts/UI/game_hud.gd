@@ -16,6 +16,7 @@ var _possession: PossessionComponent
 var _terminal: ExitTerminal
 
 var _health_title: Label
+var _zone: Label
 var _health_bar: SpriteBar
 var _disguise: Label
 var _link_title: Label
@@ -27,6 +28,9 @@ var _host_ability_label: Label
 ## Huésped del que se sacó la silueta del icono de habilidad.
 var _host_icon_id: int = 0
 var _alert: Label
+var _dash_key: Label
+var _keys_revision: int = -1
+var _finisher_shown: bool = false
 var _objective: Label
 var _aim_bar: SpriteBar
 var _banner: Label
@@ -129,12 +133,13 @@ func _update_disguise() -> void:
 	_link_title.visible = in_host
 	_link_bar.visible = in_host
 	if not in_host:
+		_finisher_shown = false
 		return
 
 	# Tiempo que aguanta el cuerpo: al agotarse te expulsa
 	var left := _possession.possession_time_left()
 	_link_bar.value = _possession.possession_ratio() * 100.0
-	_link_title.text = "ENLACE  %.1f s" % left
+	_link_title.text = ("ENLACE  %.1f s" % left) if _possession.has_time_limit() else "ENLACE  SIN LÍMITE"
 	# Parpadea en el último segundo y medio
 	var urgent := left <= 1.5
 	var tint := UITheme.ACCENT
@@ -146,7 +151,16 @@ func _update_disguise() -> void:
 	# Papel del huésped (lo define su PossessedState) y si te han descubierto
 	var state := _possession.current_host.get_node_or_null("StateMachine/PossessedState")
 	var role := String(state.get("role")) if state and state.get("role") != null else "HUÉSPED"
-	if _possession.is_disguised():
+	var finisher := _possession.finisher_ready()
+	if finisher and not _finisher_shown:
+		_flash(_disguise)
+	_finisher_shown = finisher
+	if finisher:
+		# Último enemigo de la sala: salir de él lo detona
+		_disguise.text = "SOBRECARGA LISTA · SAL PARA DETONAR"
+		var lit := int(Time.get_ticks_msec() / 250) % 2 == 0
+		_disguise.add_theme_color_override("font_color", PossessionOutline.FINISHER_COLOR if lit else Color.WHITE)
+	elif _possession.is_disguised():
 		_disguise.text = "%s · OCULTO" % role
 		_disguise.add_theme_color_override("font_color", UITheme.ACCENT)
 	else:
@@ -187,6 +201,9 @@ func _update_aim() -> void:
 
 
 func _update_dash_icon() -> void:
+	# La tecla del salto, por si se ha reasignado en ajustes
+	if _dash_key and _dash_key.text != KeyBindings.label(&"poseer"):
+		_dash_key.text = KeyBindings.label(&"poseer")
 	if _possession == null:
 		_dash_icon.visible = false
 		return
@@ -207,11 +224,11 @@ func _update_dash_icon() -> void:
 func _update_host_ability() -> void:
 	# Dentro de una terminal del lobby el hueco enseña cómo entrar al nivel
 	var docked := _docked_terminal()
-	_host_ability_icon.mouse_left = docked != null
+	_host_ability_icon.mouse_left = docked != null and KeyBindings.is_left_click(LevelTerminal.ENTER_ACTION)
 	if docked:
 		_host_ability_box.visible = true
 		_host_icon_id = 0
-		_host_ability_label.text = "CLIC IZQ · ENTRAR\nMOVERSE · SALIR"
+		_host_ability_label.text = "%s · ENTRAR\nMOVERSE O %s · SALIR" % [KeyBindings.label(LevelTerminal.ENTER_ACTION), KeyBindings.label(LevelTerminal.DASH_ACTION)]
 		_host_ability_icon.set_state(AbilityIcon.Mode.READY, 1.0)
 		return
 	var host: Node = _possession.current_host if _possession else null
@@ -219,10 +236,11 @@ func _update_host_ability() -> void:
 	_host_ability_box.visible = ability != null
 	if ability == null:
 		return
-	if host.get_instance_id() != _host_icon_id:
+	if host.get_instance_id() != _host_icon_id or _keys_revision != KeyBindings.revision:
+		_keys_revision = KeyBindings.revision
 		_host_icon_id = host.get_instance_id()
 		_host_ability_icon.set_source(_frame_of(host))
-		_host_ability_label.text = "CLIC DER · %s" % ability.ability_name
+		_host_ability_label.text = "%s · %s" % [KeyBindings.label(&"habilidad"), ability.ability_name]
 	if ability.is_active():
 		_host_ability_icon.set_state(AbilityIcon.Mode.ACTIVE, 1.0)
 	elif ability.can_use():
@@ -259,11 +277,14 @@ func _show_level_banner() -> void:
 	var scene := get_tree().current_scene
 	if scene == null or scene.scene_file_path.is_empty():
 		_banner.visible = false
+		_zone.visible = false
 		return
 	var title := LevelSequence.title_of(scene.scene_file_path).to_upper()
 	var sequence := LevelSequence.load_default()
 	var index := sequence.index_of(scene.scene_file_path) if sequence else -1
 	_banner.text = "NIVEL %d · %s" % [index + 1, title] if index >= 0 else title
+	_zone.text = _banner.text
+	_zone.visible = not _zone.text.is_empty()
 
 	_banner.modulate.a = 0.0
 	var tween := create_tween()
@@ -301,15 +322,18 @@ func _build() -> void:
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_theme_constant_override("separation", 3)
 	margin.add_child(left)
+	# Nombre de la zona, siempre a la vista (el rótulo grande solo sale al entrar)
+	_zone = UITheme.label("", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
+	left.add_child(_zone)
 	_health_title = UITheme.label("VIDA", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
 	left.add_child(_health_title)
-	_health_bar = _make_bar(56.0)
+	_health_bar = _make_bar(64.0)
 	left.add_child(_health_bar)
 	_disguise = UITheme.label("OCULTO", UITheme.SIZE_SMALL, UITheme.ACCENT)
 	left.add_child(_disguise)
 	_link_title = UITheme.label("ENLACE", UITheme.SIZE_SMALL, UITheme.ACCENT)
 	left.add_child(_link_title)
-	_link_bar = _make_bar(56.0)
+	_link_bar = _make_bar(64.0)
 	left.add_child(_link_bar)
 	# Solo se ven dentro de un huésped (el nivel arranca congelado, antes del primer _process)
 	for item: Control in [_disguise, _link_title, _link_bar]:
@@ -339,9 +363,9 @@ func _build() -> void:
 	_host_ability_box.add_child(_host_ability_label)
 	_dash_icon = AbilityIcon.new()
 	ability.add_child(_dash_icon)
-	var key := UITheme.label("SHIFT", UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
-	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ability.add_child(key)
+	_dash_key = UITheme.label(KeyBindings.label(&"poseer"), UITheme.SIZE_SMALL, UITheme.TEXT_DIM)
+	_dash_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ability.add_child(_dash_key)
 
 	# Arriba en el centro: estado de alerta
 	_alert = UITheme.label("CALMA", UITheme.SIZE_NORMAL, UITheme.TEXT_DIM)
@@ -379,5 +403,7 @@ func _make_bar(length: float, framed: bool = true) -> SpriteBar:
 	var bar := SpriteBar.new()
 	bar.length = length
 	bar.framed = framed
+	# Barras inclinadas con degradado; si falta su hoja, vuelve a la hexagonal
+	bar.slanted = true
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return bar

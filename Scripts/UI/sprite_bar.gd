@@ -21,6 +21,12 @@ var framed: bool = true:
 	set(v):
 		framed = v
 		_resize()
+## Estilo de barra inclinada con degradado (las del HUD) en vez de la hexagonal.
+## Trae su propio contorno, así que no usa marco.
+var slanted: bool = false:
+	set(v):
+		slanted = v
+		_resize()
 ## Color del relleno: se usa el sprite que más se le parece. Blanco = destello.
 var tint: Color = UITheme.ACCENT:
 	set(v):
@@ -38,7 +44,15 @@ func _init() -> void:
 	_resize()
 
 
+func _use_slant() -> bool:
+	return slanted and UISprites.slant_sheet() != null
+
+
 func _resize() -> void:
+	if _use_slant():
+		custom_minimum_size = Vector2(maxf(length, UISprites.SLANT_CAP * 2.0 + 1.0), UISprites.SLANT_SIZE.y) * pixel_scale
+		queue_redraw()
+		return
 	var margin := _margin()
 	custom_minimum_size = (Vector2(length, UISprites.BAR_EMPTY.size.y) + margin * 2.0) * pixel_scale
 	queue_redraw()
@@ -53,6 +67,9 @@ func _margin() -> Vector2:
 
 func _draw() -> void:
 	var ratio := clampf(inverse_lerp(min_value, max_value, value), 0.0, 1.0) if max_value > min_value else 0.0
+	if _use_slant():
+		_draw_slanted(ratio)
+		return
 	var margin := _margin()
 	var sheet := UISprites.sheet()
 	if sheet == null:
@@ -68,6 +85,20 @@ func _draw() -> void:
 		var flash := tint.r > 0.9 and tint.g > 0.9 and tint.b > 0.9
 		var fill := UISprites.bar_fill(UITheme.ACCENT if flash else tint)
 		_draw_sliced(sheet, fill, margin, length, UISprites.BAR_CAP, roundf(length * ratio), Color(3.0, 3.0, 3.0) if flash else Color.WHITE)
+
+
+## Barra inclinada: el contorno vacío del color y, encima, la llena cortada al valor.
+func _draw_slanted(ratio: float) -> void:
+	var sheet := UISprites.slant_sheet()
+	var width := maxf(length, UISprites.SLANT_CAP * 2.0 + 1.0)
+	var flash := tint.r > 0.9 and tint.g > 0.9 and tint.b > 0.9
+	var color := UITheme.ACCENT if flash else tint
+	var glow := Color(2.2, 2.2, 2.2) if flash else Color.WHITE
+	_draw_sliced(sheet, UISprites.slant_bar(color, true), Vector2.ZERO, width, UISprites.SLANT_CAP, INF, glow)
+	if ratio > 0.0:
+		# Del contorno hacia dentro: que un valor mínimo ya enseñe algo de color
+		var shown := maxf(roundf(width * ratio), 3.0)
+		_draw_sliced(sheet, UISprites.slant_bar(color), Vector2.ZERO, width, UISprites.SLANT_CAP, shown, glow)
 
 
 ## Dibuja [param region] en [param at] alargada hasta [param width] (píxeles

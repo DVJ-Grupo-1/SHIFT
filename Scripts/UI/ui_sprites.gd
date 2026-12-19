@@ -28,6 +28,24 @@ const BAR_COLORS := {
 const BAR_CAP := 4.0
 const BAR_FRAME_CAP := 8.0
 
+# --- Barras inclinadas con degradado (Art/Pixel UI pack 3/06.png): 42x7, con su
+# propio contorno. Columna 0 = llena, columna 4 = vacía; una fila por color.
+const SLANT_SHEET := "res://Art/Pixel UI pack 3/06.png"
+const SLANT_SIZE := Vector2(42, 7)
+const SLANT_FIRST := Vector2(3, 21)
+const SLANT_STEP := Vector2(48, 16)
+const SLANT_EMPTY_COLUMN := 4
+## Píxeles de cada extremo (la punta inclinada) que no se estiran.
+const SLANT_CAP := 9.0
+## Color dominante de cada fila, para elegir la más parecida al pedido.
+const SLANT_COLORS: Array[Color] = [
+	Color8(12, 241, 255),   # cian
+	Color8(90, 197, 79),    # verde
+	Color8(146, 161, 185),  # gris
+	Color8(244, 100, 80),   # rojo anaranjado
+	Color8(212, 110, 179),  # rosa
+]
+
 # --- Marco cuadrado cian animado (4 fotogramas de 24x24)
 const FRAME_SIZE := Vector2(24, 24)
 const FRAME_FIRST := Vector2(324, 100)
@@ -68,6 +86,34 @@ static func sheet() -> Texture2D:
 
 static func available() -> bool:
 	return sheet() != null
+
+
+static var _slant_sheet: Texture2D
+static var _slant_missing: bool = false
+
+
+## La hoja de barras inclinadas, o null si no está en el proyecto.
+static func slant_sheet() -> Texture2D:
+	if _slant_sheet == null and not _slant_missing:
+		if ResourceLoader.exists(SLANT_SHEET):
+			_slant_sheet = load(SLANT_SHEET) as Texture2D
+		_slant_missing = _slant_sheet == null
+	return _slant_sheet
+
+
+## Recorte de la barra inclinada del color más parecido a [param color]:
+## llena o, con [param empty], solo su contorno.
+static func slant_bar(color: Color, empty: bool = false) -> Rect2:
+	var best := 0
+	var best_distance := INF
+	for row in SLANT_COLORS.size():
+		var other := SLANT_COLORS[row]
+		var distance := Vector3(color.r - other.r, color.g - other.g, color.b - other.b).length_squared()
+		if distance < best_distance:
+			best_distance = distance
+			best = row
+	var column := SLANT_EMPTY_COLUMN if empty else 0
+	return Rect2(SLANT_FIRST + Vector2(column, best) * SLANT_STEP, SLANT_SIZE)
 
 
 ## Relleno de barra cuyo color se parece más a [param color].
