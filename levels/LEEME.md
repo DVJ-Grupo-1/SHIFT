@@ -131,7 +131,7 @@ guardado antiguo, que solo traía un contador, se sigue leyendo bien).
   empiece por `PinchosSecos`. Para cambiarlos,
 edita el mapa (la leyenda está al principio de `tools/build_levels.gd`) y regenera:
 
-    godot --headless --path . --script tools/build_levels.gd
+	godot --headless --path . --script tools/build_levels.gd
 
 Regenerar sobrescribe esas escenas, así que no las retoques a mano en el editor.
 
@@ -255,4 +255,3 @@ y picos: tirón al infectar o salir de un cuerpo, barrido marcado y tinte rojo e
 señal al morir, fogonazo en el remate. Para añadir un pico desde otro sitio: `ScreenFX.kick(self, ScreenFX.Kick.X)`.
 Se gradúa en Ajustes → Juego → «Efecto de pantalla» (Apagado / Suave / Completo; por defecto Suave) y «Reducir
 destellos» quita los picos.
-
