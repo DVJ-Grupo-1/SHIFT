@@ -289,10 +289,10 @@ attack_comp = NodePath("../../ProjectileAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 anim_comp = NodePath("../../FlyingAnimationComponent")
-role = "ARTILLERÍA"
-possessed_speed = 70.0
+possessed_speed = 110.0
 attack_speed_multiplier = 1.0
-possession_time = 4.0
+role = "ARTILLERÍA"
+possession_time = 5.0
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=386324018 node_paths=PackedStringArray("velocity_comp", "pathfind_comp", "attack_comp", "anim_comp")]
 script = ExtResource("4_o8vnt")
@@ -317,8 +317,8 @@ script = ExtResource("7_bxncv")
 
 [node name="HitboxComponent" type="Area2D" parent="." unique_id=874066911 node_paths=PackedStringArray("team")]
 script = ExtResource("8_gh7fw")
-team = NodePath("../TeamComponent")
 damage = 0.0
+team = NodePath("../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=2016770372]
 position = Vector2(-0.5, 3.5)
@@ -350,9 +350,6 @@ script = ExtResource("10_kgku2")
 projectile_scene = ExtResource("11_kgku2")
 muzzle = NodePath("../AnimatedSprite2D/Marker2D")
 team_comp = NodePath("../TeamComponent")
-attack_duration = 0.5
-attack_range = 360.0
-move_while_attacking = true
 projectile_speed = 70.0
 fire_interval = 1.5
 homing_turn_speed = 90.0
@@ -361,6 +358,9 @@ possessed_speed_multiplier = 1.4
 possessed_spawn_delay = 0.0
 possessed_fire_interval = 1.0
 possessed_homing_turn_speed = 160.0
+attack_duration = 0.5
+attack_range = 360.0
+move_while_attacking = true
 
 [node name="FlyingAnimationComponent" type="Node" parent="." unique_id=521255294 node_paths=PackedStringArray("state_machine", "sprite", "velocity_comp", "health_comp", "attack_comp")]
 script = ExtResource("15_3qx18")
