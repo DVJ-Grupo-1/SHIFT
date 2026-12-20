@@ -269,6 +269,7 @@ animations = [{
 position = Vector2(2, -1)
 scale = Vector2(0.5, 0.5)
 collision_layer = 4
+collision_mask = 17
 
 [node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_kgku2")
