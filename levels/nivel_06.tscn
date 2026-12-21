@@ -597,12 +597,6 @@ level_bounds = Rect2(0, 0, 2000, 352)
 [node name="Prota" parent="." unique_id=1996198322 instance=ExtResource("7_1yc7l")]
 position = Vector2(40, 296)
 
-[node name="Robocop1" parent="." unique_id=253712158 instance=ExtResource("11_lsyqd")]
-position = Vector2(199, 21)
-
-[node name="Robocop2" parent="." unique_id=909746860 instance=ExtResource("11_lsyqd")]
-position = Vector2(199, 60)
-
 [node name="Robocop3" parent="." unique_id=197673190 instance=ExtResource("11_lsyqd")]
 position = Vector2(730, 224)
 
