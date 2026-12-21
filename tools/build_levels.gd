@@ -100,6 +100,7 @@ const BACKGROUND := Vector2i(0, 4)      # panel de fondo 2x2
 # --- Otros estilos ---------------------------------------------------------------
 const SRC_TECH := 1       # art/tilesets/industrial/1_Industrial_Tileset_1B.png (rojo y azul)
 const SRC_SILHOUETTE := 4 # art/tilesets/industrial/2_Industrial_Tileset_1B_Background.png (siluetas azules)
+const SRC_ORANGE := 13    # art/tilesets/main/plataforma_naranja.png: versión fábrica (naranja) de las plataformas finas
 const SRC_FACTORY := 9    # art/tilesets/objects/spritesheet (1).png (paneles y franjas de aviso)
 const SKY_TEXTURE := "res://art/tilesets/industrial/3_Far_Background_Tile.png"
 # Piezas de los bloques de la fábrica (ver _factory_tile)
@@ -660,7 +661,12 @@ func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 						tile = PLATFORM_LEFT
 					elif left and not right:
 						tile = PLATFORM_RIGHT
-					ground.set_cell(cell, SRC, tile)
+					if _style_at(x) in ["tech", "exterior", "fabrica"]:
+						# Versión fábrica: la misma plataforma con lo verde en naranja,
+						# a juego con los tilesets rojos y de franjas de aviso
+						ground.set_cell(cell, SRC_ORANGE, Vector2i(tile.x, 0))
+					else:
+						ground.set_cell(cell, SRC, tile)
 				"^":
 					ground.set_cell(cell, SRC, SPIKES[(x * 3 + y) % SPIKES.size()])
 				"w":
