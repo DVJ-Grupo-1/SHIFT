@@ -24,23 +24,54 @@ const BELT_FPS := 24.0
 const BELT_NODE := &"CintaAnimada"
 
 
+## Capas de cinta de la escena en curso, para no buscarlas en cada fotograma.
+static var _cached_scene: int = 0
+static var _cached_layers: Array[TileMapLayer] = []
+
+
 ## Sentido de la cinta que pisa [param body]: 1 derecha, -1 izquierda, 0 si no pisa ninguna.
+##
+## Se mira qué tile hay justo bajo los pies, no con qué ha chocado el cuerpo en
+## este fotograma: parado sobre la cinta hay fotogramas sin ningún choque, y en
+## ellos la cinta «soltaba» al cuerpo y el empuje iba a tirones.
 static func direction_under(body: CharacterBody2D) -> float:
 	if body == null or not body.is_on_floor():
 		return 0.0
-	for i in body.get_slide_collision_count():
-		var collision := body.get_slide_collision(i)
-		# Solo cuenta lo que pisa, no una cinta contra la que choca de lado
-		if collision.get_normal().y > -0.7:
+	var layers := _scene_layers(body)
+	if layers.is_empty():
+		return 0.0
+	var rect := TileHazards.body_rect(body)
+	var below := rect.end.y + 3.0
+	var inset := minf(2.0, rect.size.x * 0.25)
+	# Manda lo que hay bajo el centro; con el centro en el aire (asomado al
+	# borde), lo que pise cualquiera de los dos lados
+	var total := 0.0
+	for x: float in [rect.get_center().x, rect.position.x + inset, rect.end.x - inset]:
+		var side := _direction_at(layers, Vector2(x, below))
+		if side != 0.0 and total == 0.0:
+			total = side
+	return total
+
+
+## Sentido de la cinta que ocupa el punto [param point] del mundo (0 = ninguna).
+static func _direction_at(layers: Array[TileMapLayer], point: Vector2) -> float:
+	for layer in layers:
+		if not is_instance_valid(layer) or not layer.enabled:
 			continue
-		var layer := collision.get_collider() as TileMapLayer
-		if layer == null:
+		if layer.get_cell_source_id(layer.local_to_map(layer.to_local(point))) == -1:
 			continue
-		if layer.name == RIGHT or layer.is_in_group(RIGHT):
-			return 1.0
-		if layer.name == LEFT or layer.is_in_group(LEFT):
-			return -1.0
+		return 1.0 if (layer.name == RIGHT or layer.is_in_group(RIGHT)) else -1.0
 	return 0.0
+
+
+static func _scene_layers(context: Node) -> Array[TileMapLayer]:
+	var scene := context.get_tree().current_scene
+	if scene == null:
+		scene = context.get_parent()
+	if scene.get_instance_id() != _cached_scene or _cached_layers.any(func(layer: TileMapLayer) -> bool: return not is_instance_valid(layer)):
+		_cached_scene = scene.get_instance_id()
+		_cached_layers = _layers(scene)
+	return _cached_layers
 
 
 ## Velocidad a la que una cinta lleva a quien la pisa, por cada px/s de empuje
@@ -118,7 +149,12 @@ static func animate(context: Node) -> void:
 			if source == null or source.texture == null:
 				continue
 			var coords := layer.get_cell_atlas_coords(cell)
-			var flipped := (layer.get_cell_alternative_tile(cell) & TileSetAtlasSource.TRANSFORM_FLIP_H) != 0
+			# Un tile puede ir volteado de dos maneras que se anulan entre sí: al
+			# pintarlo (el bit de la celda) y por ser una alternativa volteada del
+			# TileSet. Mirar solo la primera dibujaba al revés los remates de las
+			# cintas hechas a mano
+			var data := layer.get_cell_tile_data(cell)
+			var flipped := ((layer.get_cell_alternative_tile(cell) & TileSetAtlasSource.TRANSFORM_FLIP_H) != 0) != (data != null and data.flip_h)
 			var key := [layer.get_cell_source_id(cell), coords, flipped]
 			if not frames_by_tile.has(key):
 				frames_by_tile[key] = _belt_frames(source, coords, direction, flipped)

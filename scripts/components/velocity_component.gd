@@ -102,6 +102,15 @@ func apply_knockback(impulse: Vector2, duration: float = 0.22) -> void:
 		_knockback_timer = duration
 		_recoil_x = 0.0
 
+## Arrastre de la cinta que pisa. Los que vuelan no pisan nada: si rozaban una
+## cinta se llevaban el empujón puesto y, al no tocar nunca suelo que los
+## frenase, lo arrastraban el resto del nivel.
+func _conveyor_carry(delta: float) -> float:
+	if not use_gravity:
+		return 0.0
+	return Conveyor.carry(body, _carry_x, conveyor_speed, delta)
+
+
 func _physics_process(delta: float) -> void:
 	if not body:
 		return
@@ -125,7 +134,7 @@ func _physics_process(delta: float) -> void:
 				body.velocity.y += gravity * delta
 		else:
 			body.velocity.y = lerpf(body.velocity.y, 0.0, clampf(3.0 * delta, 0.0, 1.0))
-		_carry_x = Conveyor.carry(body, _carry_x, conveyor_speed, delta)
+		_carry_x = _conveyor_carry(delta)
 		body.velocity.x += _carry_x
 		StepClimb.move(body)
 		return
@@ -157,6 +166,6 @@ func _physics_process(delta: float) -> void:
 		body.velocity = body.velocity.lerp(target_velocity, t)
 
 	# Las cintas transportadoras empujan también a los robots que las pisan
-	_carry_x = Conveyor.carry(body, _carry_x, conveyor_speed, delta)
+	_carry_x = _conveyor_carry(delta)
 	body.velocity.x += _carry_x
 	StepClimb.move(body)
