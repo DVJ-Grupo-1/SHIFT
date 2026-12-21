@@ -329,8 +329,8 @@ def lobby():
         m.put(x, 16, "v")
     m.rect(71, 16, 71, 19)
     m.put(70, 19, "4")
-    for x, y in ((57, 19), (63, 25), (70, 25), (77, 25), (82, 19), (84, 25)):
-        m.put(x, y, "N")                         # niveles 6 a 11
+    for x, y in ((56, 25), (57, 19), (63, 25), (70, 25), (77, 25), (82, 19), (84, 25)):
+        m.put(x, y, "N")                         # niveles 6 a 12
     m.put(56, 15, "====")
     m.put(77, 15, "====")
     for x in (56, 74, 82):
@@ -346,11 +346,11 @@ def lobby():
     m.put(104, 14, "=" * 6)
     m.rect(111, 10, 118, 11)
     m.rect(116, 8, 118, 9)
-    # Sitio guardado para «Arena» (nivel 12, sin acabar): cuando exista, cambia esta
+    # Sitio guardado para «Arena» (sin acabar): cuando exista, cambia esta
     # x por N y añade el nivel a secuencia_niveles.tres detrás de NivelH1
     m.put(89, 25, "x")
     for x, y in ((93, 19), (99, 16), (105, 13), (112, 9), (118, 7)):
-        m.put(x, y, "N")                         # niveles 12 a 16, subiendo hasta el último
+        m.put(x, y, "N")                         # niveles 13 a 17, subiendo hasta el último
     m.put(101, 23, "===")
     m.put(108, 21, "===")
     # Cumbre (reto): desde el último nivel, hacia arriba entre barreras láser
