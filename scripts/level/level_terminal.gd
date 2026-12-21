@@ -28,6 +28,9 @@ const DOCK_COLOR := Color(0.35, 0.75, 1.0)
 
 ## Posición del nivel en levels/secuencia_niveles.tres (0 = el primero).
 @export var level_index: int = 0
+## El récord del nivel se escribe a la izquierda de la terminal en vez de a la
+## derecha (para las que tienen una pared u otra pieza pegada a ese lado).
+@export var record_on_left: bool = false
 ## Segundos que hay que mantener el movimiento para salir (evita salidas por un roce).
 @export var leave_hold: float = 0.12
 ## Segundos tras entrar en los que no cuenta ni el clic ni el movimiento.
@@ -255,7 +258,8 @@ func _refresh() -> void:
 		(_outline.material as ShaderMaterial).set_shader_parameter("outline_color", _outline_color())
 	if _best == null:
 		_best = BestTime.new()
-		_best.position = Vector2(roundf(WIDTH_HALF), roundf(-HEIGHT * 0.5))
+		_best.on_left = record_on_left
+		_best.position = Vector2(roundf(-WIDTH_HALF if record_on_left else WIDTH_HALF), roundf(-HEIGHT * 0.5))
 		add_child(_best)
 	var best := GameProgress.best_time(level_path()) if is_unlocked else 0.0
 	_best.text = LevelFlow.format_time(best) if best > 0.0 else ""
@@ -307,6 +311,8 @@ class EnterPrompt extends Node2D:
 
 ## Tu mejor marca del nivel, en dorado, a la derecha de la terminal.
 class BestTime extends Node2D:
+	## El texto acaba en el origen en vez de empezar en él.
+	var on_left: bool = false
 	var text: String = "":
 		set(value):
 			text = value
@@ -324,7 +330,10 @@ class BestTime extends Node2D:
 		if text.is_empty():
 			return
 		var font := PixelFont.get_font()
+		var origin := Vector2(0.0, 3.0)
+		if on_left:
+			origin.x = -font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE).x
 		# Borde oscuro para que se lea sobre cualquier fondo
 		for offset: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-			draw_string(font, Vector2(0.0, 3.0) + offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, Color(0.0, 0.02, 0.06, 0.9))
-		draw_string(font, Vector2(0.0, 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, LevelFlow.TIME_RECORD)
+			draw_string(font, origin + offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, Color(0.0, 0.02, 0.06, 0.9))
+		draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PixelFont.SIZE, LevelFlow.TIME_RECORD)

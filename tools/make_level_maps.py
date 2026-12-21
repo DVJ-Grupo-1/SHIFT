@@ -286,19 +286,26 @@ def lobby():
     m.put(27, 14, "====")
     m.put(1, 25, "1")
     m.put(4, 25, "P")
-    m.put(7, 25, "N")                            # 1 Primer Contacto
-    m.put(13, 25, "N")                           # 2 Paciente Cero
-    m.put(33, 19, "N")                           # 6 El Pozo
+    m.put(6, 25, "N")                            # 1 Primer Contacto
+    m.put(10, 25, "N")                           # 2 Paciente Cero
+    m.put(30, 19, "N")                           # 6 El Pozo
+    # Las terminales van separadas 5 baldosas o más y con 4 libres a su derecha:
+    # ahí se escribe el récord del nivel y tiene que leerse entero.
     # Cámara escondida bajo la terraza alta: se baja por la plataforma del suelo.
-    # Dentro, tres opcionales separados por púas (3 Galería de Tiro, 4 Fuego
-    # Cruzado, 5 Visita Guiada)
+    # Dentro, dos opcionales (4 Fuego Cruzado, 5 Visita Guiada)
     m.rect(24, 22, 33, 25, ".")
-    m.put(24, 20, "==")
-    m.put(24, 21, "..")
-    m.put(24, 23, "==")
-    for x in (26, 29, 32):
+    m.put(32, 20, "==")
+    m.put(32, 21, "..")
+    m.put(32, 23, "==")
+    for x in (24, 29):
         m.put(x, 25, "N")
-    for x, y in ((4, 11), (10, 11), (16, 8), (24, 5), (30, 5)):
+    # Celda escondida en el techo, sobre la terraza media: se sube por una
+    # escalera de plataformas y se entra por la del suelo (3 Galería de Tiro)
+    m.rect(15, 4, 20, 6, ".")
+    for x, y in ((19, 19), (15, 16), (19, 13), (15, 10), (19, 7)):
+        m.put(x, y, "==")
+    m.put(16, 6, "N")
+    for x, y in ((4, 11), (10, 11), (24, 5), (30, 5)):
         m.put(x, y, "L")
     # --- Desván (reto): sobre el techo del arranque, un pasillo de púas que se
     #     cruza de plataforma en plataforma. Se entra desde lo alto del mirador.
@@ -315,7 +322,7 @@ def lobby():
     m.put(34, 16, "d")
     # --- Puente al aire libre: sin techo, con una cinta y un mirador ---
     m.rect(36, 20, 51, 21)
-    m.put(41, 20, ">" * 6)
+    m.put(41, 20, "_" * 6)                       # cinta averiada: parada y con chispas
     m.put(36, 20, "==")
     m.put(36, 21, "..")
     m.put(50, 20, "==")

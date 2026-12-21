@@ -15,6 +15,7 @@ extends SceneTree
 ##   #  pared / suelo macizo          .  aire
 ##   =  plataforma atravesable        ^  púas electrificadas (cortafuegos)
 ##   w  pinchos sin corriente: al virus suelto no le hacen nada; al cuerpo que posee, sí
+##   > <  cinta transportadora (empuja hacia ese lado)    _  cinta averiada: parada y con chispas
 ##   |  rayo láser vertical (fijo)
 ##   !  barrera láser intermitente vertical: la celda marca su extremo de arriba; ocupa 1x3
 ##   ~  barrera láser intermitente tumbada: la celda marca su extremo izquierdo; ocupa 3x1
@@ -539,14 +540,28 @@ func _add_sky(level_root: Node) -> void:
 ## Cintas transportadoras: van en sus propias capas porque el empuje se decide
 ## por el nombre de la capa que pisa el cuerpo (ver scripts/level/conveyor.gd).
 func _add_conveyors(level_root: Node, tile_set: TileSet) -> void:
-	for ch: String in [">", "<"]:
+	var dead := 0
+	for ch: String in [">", "<", "_"]:
 		var layer: TileMapLayer = null
 		for y in _height:
 			for x in _width:
 				if _at(x, y) != ch:
 					continue
 				if layer == null:
-					layer = _add_layer(level_root, "CorredoraDerecha" if ch == ">" else "CorredoraIzquierda", tile_set, -2)
+					# La averiada va en una capa con otro nombre: ni empuja ni se anima
+					var layer_name := "CorredoraApagada" if ch == "_" else ("CorredoraDerecha" if ch == ">" else "CorredoraIzquierda")
+					layer = _add_layer(level_root, layer_name, tile_set, -2)
+					if ch == "_":
+						layer.modulate = Color(0.55, 0.58, 0.68)
+				if ch == "_" and _at(x - 1, y) != ch:
+					# Un nodo por tramo, que suelta chispas a lo largo de la cinta
+					var run := 0
+					while _at(x + run, y) == ch:
+						run += 1
+					dead += 1
+					var sparks := _add_scripted(level_root, "Node2D", "CintaAveriada%d" % dead, "res://scripts/level/dead_conveyor.gd") as Node2D
+					sparks.position = Vector2(x * TILE, y * TILE)
+					sparks.set("length", float(run * TILE))
 				# El tileset solo trae el remate derecho: el izquierdo es el mismo volteado
 				var cell := Vector2i(x, y)
 				if _at(x + 1, y) != ch:
@@ -647,7 +662,7 @@ func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 					_:
 						ground.set_cell(cell, SRC, _wall_tile(x, y))
 				continue
-			if ch == ">" or ch == "<":
+			if ch == ">" or ch == "<" or ch == "_":
 				continue
 
 			_paint_background(background, x, y)
@@ -781,6 +796,13 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
 					level_terminal.set_script(load("res://scripts/level/level_terminal.gd"))
 					level_terminal.set("level_index", index)
+					# El récord se escribe a la derecha; si ahí hay pared u otra pieza, a la izquierda
+					var blocked := false
+					for dx in range(1, 4):
+						if _at(x + dx, y) in ["#", "N", "d", "1", "2", "3", "4", "5", "6", "7", "8", "9"]:
+							blocked = true
+					if blocked:
+						level_terminal.set("record_on_left", true)
 					level_terminal.name = "TerminalNivel%d" % (index + 1)
 					level_terminal.position = Vector2(center.x, (y + 1) * TILE)
 					level_root.add_child(level_terminal)
