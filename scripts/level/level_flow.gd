@@ -40,6 +40,8 @@ var _subtitle: Label
 var _first_button: Button
 var _next_button: Button
 var _next_path: String = ""
+## Terminal que dio la victoria: de ella sale la transición al siguiente nivel.
+var _exit_terminal: ExitTerminal
 var _watched_health: HealthComponent
 var _time_label: Label
 var _record_label: Label
@@ -111,6 +113,7 @@ static func is_showing_result(context: Node) -> bool:
 static func show_victory(context: Node) -> void:
 	var flow := ensure(context)
 	if flow and flow.phase != Phase.DEFEAT:
+		flow._exit_terminal = context as ExitTerminal
 		flow._show_result(Phase.VICTORY)
 
 
@@ -308,12 +311,25 @@ func _go_to_next() -> void:
 		return
 	_next_button.disabled = true
 	clear_time(get_tree().current_scene.scene_file_path)
-	var from := get_viewport().get_visible_rect().size * 0.5
+	# Sigue congelado hasta que la transición cambia de escena (ver _exit_tree)
+	LevelTransition.go(self, _next_path, _exit_point(), ParticleFX.PLAYER_COLOR)
+
+
+## Punto del mundo del que sale la transición: la terminal de salida. El jugador
+## ya está dentro de ella, pero su posición es donde lo pilló el salto, no la del quiosco.
+func _exit_point() -> Vector2:
+	if not is_instance_valid(_exit_terminal):
+		for node in get_tree().current_scene.find_children("*", "Node2D", true, false):
+			var terminal := node as ExitTerminal
+			if terminal and terminal.is_completed:
+				_exit_terminal = terminal
+				break
+	if is_instance_valid(_exit_terminal):
+		return _exit_terminal.screen_center()
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player:
-		from = player.global_position
-	# Sigue congelado hasta que la transición cambia de escena (ver _exit_tree)
-	LevelTransition.go(self, _next_path, from, ParticleFX.PLAYER_COLOR)
+		return player.global_position
+	return get_viewport().get_canvas_transform().affine_inverse() * (get_viewport().get_visible_rect().size * 0.5)
 
 
 func _restart() -> void:

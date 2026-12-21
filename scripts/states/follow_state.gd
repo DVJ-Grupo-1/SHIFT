@@ -5,6 +5,9 @@ extends State
 ## la dirección en la que huía, mirando atrás de vez en cuando. Si no sabe hacia
 ## dónde huyó, registra la zona mirando a ambos lados. Si no lo encuentra,
 ## vuelve a vigilar.
+##
+## Va derecho hacia su objetivo y, si se queda parado contra un muro o un
+## desnivel, le pide una ruta al grafo del nivel y la sigue (ver [method _approach]).
 
 @export var velocity_comp: VelocityComponent
 @export var jump_sensor: JumpSensorComponent
@@ -69,6 +72,21 @@ var _strafe_dir: float = 1.0
 var _strafe_timer: float = 0.0
 var _animation: AnimationComponent
 
+## Segundos parado sin poder avanzar tras los que busca un rodeo.
+const BLOCKED_TIME := 0.35
+## Cada cuánto rehace la ruta mientras la sigue (el objetivo se mueve).
+const ROUTE_REFRESH := 0.6
+## Si en este tiempo no alcanza el siguiente punto de la ruta, la abandona.
+const ROUTE_STALL := 2.5
+
+## Ruta a pie que está siguiendo (vacía = va derecho al objetivo).
+var _route: Array[Vector2] = []
+var _blocked_time: float = 0.0
+var _route_refresh: float = 0.0
+var _route_stall: float = 0.0
+## Segundos hasta que puede volver a pedir una ruta tras quedarse sin ella.
+var _route_wait: float = 0.0
+
 
 func enter(_msg: Dictionary = {}) -> void:
 	player = get_tree().get_first_node_in_group("player")
@@ -80,6 +98,7 @@ func enter(_msg: Dictionary = {}) -> void:
 	_climbing = false
 	_detour_x = NAN
 	_retargeted = false
+	_drop_route()
 	if velocity_comp and velocity_comp.body:
 		for child in velocity_comp.body.get_children():
 			if child is AnimationComponent:
@@ -143,7 +162,7 @@ func _chase(delta: float, body: CharacterBody2D) -> void:
 	var distance := absf(offset_x)
 	if keep_distance_max <= 0.0 or distance > keep_distance_max:
 		_face(0.0)
-		_move_towards(body, player.global_position)
+		_approach(delta, body, player.global_position)
 		return
 
 	# A distancia de tiro: sin dejar de mirar al jugador, retrocede si se le echa
@@ -199,8 +218,9 @@ func _go_to_last_known(delta: float, body: CharacterBody2D) -> void:
 		_stuck_timer = 0.0
 		return
 
-	# Bloqueado por una pared o un desnivel que no puede salvar
-	if absf(body.velocity.x) < 5.0:
+	# Bloqueado por una pared o un desnivel que no puede salvar. Mientras sigue
+	# una ruta no cuenta: subir a una plataforma es saltar sin moverse del sitio
+	if absf(body.velocity.x) < 5.0 and _route.is_empty():
 		_stuck_timer += delta
 	else:
 		_stuck_timer = 0.0
@@ -208,7 +228,7 @@ func _go_to_last_known(delta: float, body: CharacterBody2D) -> void:
 	if arrived or _stuck_timer >= stuck_time:
 		_begin_search(body)
 	else:
-		_move_towards(body, last_known_position)
+		_approach(delta, body, last_known_position)
 
 
 ## Si el jugador desapareció saltando hacia arriba, lo más probable es que se
@@ -229,6 +249,7 @@ func _aim_for_platform(body: CharacterBody2D) -> void:
 
 
 func _begin_search(body: CharacterBody2D) -> void:
+	_drop_route()
 	_searching = true
 	_search_timer = search_time
 	_look_timer = look_interval
@@ -297,6 +318,81 @@ func _trail(delta: float, body: CharacterBody2D) -> void:
 
 	if sprite:
 		sprite.flip_h = facing < 0.0
+
+
+# --- Rodeos ------------------------------------------------------------------
+
+## Va hacia [param target]: derecho mientras avanza y, si se queda parado sin
+## haber llegado (un muro, un hueco, una trampa), por la ruta a pie que le dé el
+## grafo del nivel. Sin ruta posible se comporta como siempre.
+func _approach(delta: float, body: CharacterBody2D, target: Vector2) -> void:
+	# Un guardia atado a su plataforma no la deja para dar un rodeo
+	if velocity_comp.has_method("is_bound") and velocity_comp.is_bound():
+		_move_towards(body, target)
+		return
+
+	_route_wait -= delta
+	if _route.is_empty():
+		if body.is_on_floor() and absf(body.velocity.x) < 5.0:
+			_blocked_time += delta
+		else:
+			_blocked_time = 0.0
+		if _blocked_time >= BLOCKED_TIME and _route_wait <= 0.0:
+			_find_route(body, target)
+		if _route.is_empty():
+			_move_towards(body, target)
+			return
+
+	_route_refresh -= delta
+	if _route_refresh <= 0.0 and body.is_on_floor():
+		_find_route(body, target)
+	_route_stall += delta
+	var feet_y := TileHazards.body_rect(body).end.y
+	# Los puntos son centros de celda: los pies quedan media celda por debajo
+	while not _route.is_empty() and absf(_route[0].x - body.global_position.x) < 7.0 and absf(_route[0].y + 8.0 - feet_y) < 10.0:
+		_route.pop_front()
+		_route_stall = 0.0
+	if _route.is_empty() or _route_stall >= ROUTE_STALL:
+		# Ha llegado al final, o no consigue seguirla: vuelve a ir derecho un rato
+		_drop_route()
+		_route_wait = 1.5
+		_move_towards(body, target)
+		return
+
+	var waypoint := _route[0]
+	var aim := waypoint
+	if waypoint.y + 8.0 > feet_y + 6.0:
+		# Toca dejarse caer: apunta algo más allá del borde para no quedarse en el canto
+		aim.x += signf(waypoint.x - body.global_position.x) * 12.0
+	_move_towards(body, aim)
+	# El sensor de salto no ve todos los escalones: contra uno que la ruta dice que se sube, salta
+	if body.is_on_floor() and body.is_on_wall() and waypoint.y + 8.0 < feet_y - 6.0 \
+			and body.get_wall_normal().x * (waypoint.x - body.global_position.x) < 0.0:
+		velocity_comp.jump()
+
+
+func _find_route(body: CharacterBody2D, target: Vector2) -> void:
+	_route_refresh = ROUTE_REFRESH
+	_route.clear()
+	var graph := FlyingGraph.for_level(self)
+	if graph == null:
+		_route_wait = 1.5
+		return
+	var feet := Vector2(body.global_position.x, TileHazards.body_rect(body).end.y - 4.0)
+	_route = graph.get_ground_path(feet, target)
+	# El primer punto es la celda que ya pisa
+	if not _route.is_empty():
+		_route.pop_front()
+	if _route.is_empty():
+		_route_wait = 1.5
+	_route_stall = 0.0
+
+
+func _drop_route() -> void:
+	_route.clear()
+	_blocked_time = 0.0
+	_route_stall = 0.0
+	_route_wait = 0.0
 
 
 func _move_towards(body: CharacterBody2D, target: Vector2) -> void:

@@ -40,8 +40,11 @@ func physics_update(delta: float) -> void:
 		return
 
 	if is_instance_valid(cannon):
+		# En global: el ángulo al objetivo lo es, y una torreta colgada del techo o
+		# de una pared tiene la base girada. Con la rotación local el cañón quedaba
+		# apuntando al lado contrario y disparaba por la culata.
 		var target_angle := cannon.global_position.angle_to_point(target.global_position)
-		cannon.rotation = lerp_angle(cannon.rotation, target_angle, rotation_speed * delta)
+		cannon.global_rotation = lerp_angle(cannon.global_rotation, target_angle, rotation_speed * delta)
 
 	_timer -= delta
 	if _timer <= 0.0:

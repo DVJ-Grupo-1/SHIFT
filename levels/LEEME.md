@@ -28,6 +28,15 @@ niveles a la lista, añade también una `N` al mapa del lobby y regenera.
 
 No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan solas.
 
+Para no olvidarse del fondo, de las motas de ambiente ni del `FlyingGraph` (sin él los drones no
+rodean los muros), pásale la herramienta de pulido, con la escena cerrada en el editor:
+
+	godot --headless --path . --script tools/polish_levels.gd -- MiNivel
+
+Solo añade lo que falte y no mueve nada, así que se puede repetir. Con `MiNivel=NombreBonito`
+cambia además el nombre de la raíz, que es el título que se ve en el lobby. Después abre la
+escena en el editor y guárdala una vez.
+
 ## Ajustes de juego
 | Qué | Dónde |
 |---|---|
@@ -43,9 +52,11 @@ No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan
 | Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
 | Embestida del dron eléctrico (aviso, longitud, velocidad, espera) | grupo *Swoop* de su `FollowState`: `swoop_windup`, `swoop_distance`, `swoop_speed`, `swoop_cooldown` |
 | Habilidad secundaria con clic derecho (embestida del dron) | nodo `DashAbility` de `scenes/characters/small_drone.tscn`; copia la embestida de su `FollowState` |
+| Volver al puesto tras ser desplazado (cinta, empujón, persecución) | `return_home` del `IdleState` de cada enemigo (activo por defecto). Desactivado, patrulla donde te vio por última vez, salvo que sea una plataforma de menos de `min_zone_width` px: entonces se queda donde está. Para un solo enemigo de un nivel, sin tocar su escena: mételo en el grupo `stay_in_zone` (pestaña Nodo > Grupos); es lo indicado para los que llegan montados en una cinta |
 | Rastreo al perderte (hacia donde huías) | `pursue_distance`, `pursue_speed` y `search_time` del `FollowState` de cada enemigo |
 | Altura de plataforma a la que suben los de a pie para seguirte | `climb_height` del `FollowState` (0 = no suben) |
 | Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
+| Torreta en el techo o en una pared, y hacia dónde vigila | `mount` (Suelo, Techo, Pared izquierda, Pared derecha) y `faces_left` en la raíz de la torreta (`scripts/characters/turret.gd`); no hace falta girarla a mano |
 
 ## Enchufes (escondite y viaje entre dos puntos)
 Los antiguos portales son ahora enchufes de pared que el virus **posee** con el salto de posesión,

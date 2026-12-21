@@ -553,7 +553,7 @@ sources/0 = SubResource("TileSetAtlasSource_tx6st")
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_c5pse"]
 light_mode = 1
 
-[node name="Pared de Cristal" type="Node2D" unique_id=241699574]
+[node name="ParedDeCristal" type="Node2D" unique_id=241699574]
 
 [node name="ParedTech" type="Polygon2D" parent="." unique_id=1550217189]
 z_index = -4

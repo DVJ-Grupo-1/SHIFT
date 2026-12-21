@@ -19,6 +19,9 @@ extends State
 @export var possessed_attack_range: float = 0.0
 ## Nombre del papel de este huésped; lo muestra el HUD.
 @export var role: String = "HUÉSPED"
+## Con el jugador dentro mira siempre hacia el lado del cursor, esté apuntando
+## o no (el robot de la rueda). Si es false, solo lo hace mientras carga el ataque.
+@export var face_cursor: bool = false
 ## Segundos que el jugador puede controlar este cuerpo antes de ser expulsado.
 @export_range(1.0, 10.0, 0.5) var possession_time: float = 6.0
 
@@ -88,6 +91,14 @@ func physics_update(delta: float) -> void:
 		# Sin suavizado: la boca apunta siempre exactamente al cursor
 		anim_comp.aim_at(sprite.get_global_mouse_position() - sprite.global_position)
 
+	# Los que miran siempre al cursor: el sprite se gira ya, sin esperar a que lo
+	# haga la animación, para que la luz de abajo no vaya un fotograma por detrás
+	if face_cursor and anim_comp and not anim_comp.look_at_player and sprite and body:
+		var side := signf(body.get_global_mouse_position().x - body.global_position.x)
+		if side != 0.0:
+			anim_comp.facing_lock = side
+			sprite.flip_h = side < 0.0
+
 	# La luz del huésped acompaña hacia donde mira
 	if vision_node and sprite and not (anim_comp and anim_comp.look_at_player):
 		vision_node.facing_right = not sprite.flip_h
@@ -129,7 +140,7 @@ func _update_attack(delta: float) -> void:
 		var charging := attack_comp.is_charging
 		velocity_comp.charge_slow = attack_comp.charge_move_scale if charging else 1.0
 		# Mientras carga mira hacia donde va a salir el ataque, no hacia donde anda
-		if anim_comp and not anim_comp.look_at_player:
+		if anim_comp and not anim_comp.look_at_player and not face_cursor:
 			anim_comp.facing_lock = signf(aim.x) if charging else 0.0
 	elif pressed and attack_comp.can_attack:
 		attack_comp.try_attack(aim)
