@@ -17,13 +17,64 @@ static var _cache: ConfigFile = null
 static var _cache_path: String = ""
 
 
+## Nombres de archivo que tenían los niveles antes de ordenarlos por su puesto
+## en el lobby. Un guardado anterior los usa como clave: se traducen al leerlo.
+const RENAMED := {
+	"nivel_01.tscn": "01_primer_contacto.tscn",
+	"Nivelprueba.tscn": "02_paciente_cero.tscn",
+	"nivel_02.tscn": "03_galeria_de_tiro.tscn",
+	"nivel_14.tscn": "04_fuego_cruzado.tscn",
+	"level_1.tscn": "05_visita_guiada.tscn",
+	"nivel_03.tscn": "06_el_pozo.tscn",
+	"nivel_04.tscn": "07_el_nucleo.tscn",
+	"nivelpruebillasanti.tscn": "08_calentamiento.tscn",
+	"nivel_06.tscn": "09_prensa_hidraulica.tscn",
+	"nivel_09.tscn": "10_que_no_caiga.tscn",
+	"nivel_11.tscn": "11_dientes_de_sierra.tscn",
+	"NivelH1.tscn": "12_bloque_de_celdas.tscn",
+	"nivel_10.tscn": "13_pared_de_cristal.tscn",
+	"NivelH2.tscn": "14_cintas_gemelas.tscn",
+	"nivel_12.tscn": "15_dolor_de_ruedas.tscn",
+	"NivelH4.tscn": "16_nido_de_torretas.tscn",
+	"NivelH3.tscn": "17_el_avispero.tscn",
+}
+
+
 ## El guardado, leído del disco solo la primera vez (o si cambia [member save_path]).
 static func _read() -> ConfigFile:
 	if _cache == null or _cache_path != save_path:
 		_cache = ConfigFile.new()
 		_cache.load(save_path)
 		_cache_path = save_path
+		_migrate_names(_cache)
 	return _cache
+
+
+## Pasa a los nombres nuevos los niveles ganados y sus tiempos de un guardado
+## hecho con los nombres de archivo antiguos (ver [constant RENAMED]).
+static func _migrate_names(config: ConfigFile) -> void:
+	var changed := false
+	if config.has_section_key(SECTION, BEATEN_KEY):
+		var won := []
+		for file: String in config.get_value(SECTION, BEATEN_KEY, []) as Array:
+			var current: String = RENAMED.get(file, file)
+			changed = changed or current != file
+			if not current in won:
+				won.append(current)
+		if changed:
+			config.set_value(SECTION, BEATEN_KEY, won)
+	if config.has_section(TIMES_SECTION):
+		for file in config.get_section_keys(TIMES_SECTION):
+			if not RENAMED.has(file):
+				continue
+			var seconds := float(config.get_value(TIMES_SECTION, file, -1.0))
+			var kept := float(config.get_value(TIMES_SECTION, RENAMED[file], -1.0))
+			if kept <= 0.0 or (seconds > 0.0 and seconds < kept):
+				config.set_value(TIMES_SECTION, RENAMED[file], seconds)
+			config.erase_section_key(TIMES_SECTION, file)
+			changed = true
+	if changed:
+		config.save(save_path)
 
 
 ## Olvida lo leído: la próxima consulta vuelve al disco. (No se llama `reload`:

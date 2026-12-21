@@ -80,6 +80,12 @@ static func burst(
 	configure(particles, kind, dir, tint)
 	particles.one_shot = true
 	particles.emitting = false
+	if context.get_tree().paused:
+		# Con el juego en pausa solo pide ráfagas quien sigue vivo (la terminal
+		# de inicio mientras el nivel espera la primera acción). Si la ráfaga se
+		# quedara congelada con el resto del mundo, se irían amontonando y
+		# saltarían todas a la vez al reanudar.
+		particles.process_mode = Node.PROCESS_MODE_ALWAYS
 	host.add_child(particles)
 	particles.global_position = pos
 	particles.finished.connect(particles.queue_free)

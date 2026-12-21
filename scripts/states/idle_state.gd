@@ -38,10 +38,13 @@ extends State
 @export var patrol_pause: float = 1.0
 
 @export_group("Turret Sweep")
-## Ángulo que barre el cañón a cada lado de su orientación inicial. 0 = no barre.
-@export var sweep_angle_degrees: float = 30.0
-## Velocidad del barrido (ciclos por segundo aproximados).
+## Ángulo que barre el cañón a cada lado de la perpendicular a su base: con 85
+## va casi de horizonte a horizonte. 0 = no barre.
+@export var sweep_angle_degrees: float = 85.0
+## Velocidad del barrido (idas y vueltas por segundo, sin contar las pausas).
 @export var sweep_speed: float = 0.15
+## Segundos que se queda quieto en cada extremo antes de volver.
+@export var sweep_pause: float = 0.5
 
 ## Grupo del enemigo que no vuelve a su puesto (equivale a desactivar [member return_home]).
 const STAY_GROUP := &"stay_in_zone"
@@ -56,13 +59,17 @@ var _spark_timer: float = 0.0
 
 var _has_home: bool = false
 var _home: Vector2
-var _home_rotation: float = 0.0
 var _home_flip: bool = false
 var _returning: bool = false
 var _patrol_dir: float = 1.0
 var _pause_timer: float = 0.0
 var _stuck_timer: float = 0.0
-var _sweep_time: float = 0.0
+## Barrido del cañón: avance 0..1 del recorrido en curso, sentido (+1/-1),
+## pausa pendiente en el extremo y última rotación que le puso el barrido.
+var _sweep_t: float = 0.0
+var _sweep_dir: float = 1.0
+var _sweep_wait: float = 0.0
+var _sweep_last: float = INF
 var _path: Array[Vector2] = []
 var _path_timer: float = 0.0
 
@@ -89,7 +96,6 @@ func enter(msg: Dictionary = {}) -> void:
 			# (opción «Faces Left» de la torreta, o el meta que pone el generador)
 			if placed and (placed.has_meta(&"faces_left") or placed.get(&"faces_left") == true):
 				vision_node.follow_node.rotation = PI
-			_home_rotation = vision_node.follow_node.rotation
 		if sprite:
 			_home_flip = sprite.flip_h
 			_patrol_dir = -1.0 if sprite.flip_h else 1.0
@@ -312,17 +318,63 @@ func _next_flight_point(delta: float, body: CharacterBody2D) -> Vector2:
 	return _path[0] if not _path.is_empty() else _home
 
 
-## Enemigo fijo: barre con el cañón alrededor de su orientación inicial.
+## Perpendicular a la base de un enemigo fijo, en la rotación local de su cañón.
+const SWEEP_CENTER := -PI * 0.5
+
+## Enemigo fijo: el cañón vigila como una cámara de seguridad. Barre de un
+## extremo al otro de la zona abierta frente a su base, frenando al llegar y
+## parándose un momento antes de volver. Si empieza a notar al jugador deja el
+## barrido y se gira hacia él; cuando lo pierde, retoma el barrido desde donde
+## quedó apuntando.
 func _sweep(delta: float) -> void:
 	if vision_node == null or sweep_angle_degrees <= 0.0:
 		return
 	var cannon := vision_node.follow_node
 	if not is_instance_valid(cannon):
 		return
-	_sweep_time += delta
-	var target := _home_rotation + sin(_sweep_time * sweep_speed * TAU) * deg_to_rad(sweep_angle_degrees)
-	# lerp_angle: tras un ataque vuelve suavemente a la zona de barrido
-	cannon.rotation = lerp_angle(cannon.rotation, target, clampf(4.0 * delta, 0.0, 1.0))
+	if vision_node.awareness == VisionNode.Awareness.SUSPICIOUS and is_instance_valid(player):
+		var toward := cannon.global_position.angle_to_point(player.global_position)
+		cannon.global_rotation = lerp_angle(cannon.global_rotation, toward, clampf(5.0 * delta, 0.0, 1.0))
+		return
+
+	var reach := deg_to_rad(sweep_angle_degrees)
+	if _sweep_last == INF or absf(angle_difference(cannon.rotation, _sweep_last)) > 0.01:
+		# Alguien más ha movido el cañón (un ataque, la sospecha, su postura
+		# inicial): el barrido sigue desde ahí, hacia el extremo más lejano
+		var offset := clampf(angle_difference(SWEEP_CENTER, cannon.rotation) / reach, -1.0, 1.0)
+		_sweep_dir = -1.0 if offset > 0.0 else 1.0
+		_sweep_t = _sweep_progress_at(offset * _sweep_dir)
+		_sweep_wait = 0.0
+
+	if _sweep_wait > 0.0:
+		_sweep_wait -= delta
+	else:
+		# Un recorrido es media ida y vuelta
+		_sweep_t += delta * sweep_speed * 2.0
+		if _sweep_t >= 1.0:
+			_sweep_t = 0.0
+			_sweep_dir = -_sweep_dir
+			_sweep_wait = sweep_pause
+	# Cada recorrido va de -1 a 1 en su sentido, con arranque y frenada suaves
+	var along := -1.0 + 2.0 * smoothstep(0.0, 1.0, _sweep_t)
+	var target := SWEEP_CENTER + along * _sweep_dir * reach
+	# lerp_angle: si viene de fuera de la zona de barrido, entra sin saltos
+	cannon.rotation = lerp_angle(cannon.rotation, target, clampf(6.0 * delta, 0.0, 1.0))
+	_sweep_last = cannon.rotation
+
+
+## Avance (0..1) del recorrido en el que el cañón está en [param along] (-1..1).
+func _sweep_progress_at(along: float) -> float:
+	var wanted := (clampf(along, -1.0, 1.0) + 1.0) * 0.5
+	var low := 0.0
+	var high := 1.0
+	for i in 16:
+		var middle := (low + high) * 0.5
+		if smoothstep(0.0, 1.0, middle) < wanted:
+			low = middle
+		else:
+			high = middle
+	return (low + high) * 0.5
 
 
 func _body() -> CharacterBody2D:
