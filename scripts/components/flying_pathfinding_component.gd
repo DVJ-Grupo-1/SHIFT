@@ -1,5 +1,6 @@
 class_name FlyingPathfindComponent
 extends Node
+## Busca el camino de un enemigo volador por el grafo de vuelo del nivel.
 
 var flying_graph: FlyingGraph
 
@@ -8,11 +9,12 @@ func _ready() -> void:
 
 func _connect_to_level_graph() -> void:
 	await get_tree().process_frame
-	flying_graph = get_tree().get_first_node_in_group("flying_graph") as FlyingGraph
+	flying_graph = FlyingGraph.for_level(self)
 
 func get_path_astar(start_pos: Vector2, target_pos: Vector2) -> Array[Vector2]:
 	if not is_instance_valid(flying_graph):
-		flying_graph = get_tree().get_first_node_in_group("flying_graph") as FlyingGraph
+		# Un nivel sin nodo FlyingGraph: se crea a partir de sus tiles
+		flying_graph = FlyingGraph.for_level(self)
 	if not flying_graph:
 		# Sin grafo de vuelo (el menú no tiene tiles): en línea recta
 		return [target_pos]

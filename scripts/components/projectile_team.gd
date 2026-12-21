@@ -7,6 +7,9 @@ extends RefCounted
 ## liberado rompía el juego), o cambiar de bando al ser poseído (y la bala
 ## cambiaba de bando en pleno vuelo). Cada proyectil lleva su propia copia.
 
+## Capa de colisión del escenario («World»): lo que tapa la vista de un proyectil.
+const WORLD_MASK := 1
+
 
 ## Crea en [param projectile] un TeamComponent con el bando actual de [param shooter_team].
 static func copy_for(projectile: Node, shooter_team: TeamComponent) -> TeamComponent:
@@ -22,7 +25,9 @@ static func copy_for(projectile: Node, shooter_team: TeamComponent) -> TeamCompo
 ## Rival vivo más cercano a [param from] para un proyectil del bando [param team].
 ## Para el bando enemigo es el jugador (o el cuerpo que lleve puesto); para el
 ## del jugador, el enemigo más cercano que no sea su propio huésped.
-static func nearest_rival(from: Node2D, team: TeamComponent, max_distance: float) -> Node2D:
+## Con [param needs_sight] solo cuentan los que tiene a la vista: los que quedan
+## al otro lado de una pared se descartan aunque estén más cerca.
+static func nearest_rival(from: Node2D, team: TeamComponent, max_distance: float, needs_sight: bool = false) -> Node2D:
 	if team == null or not from.is_inside_tree():
 		return null
 	var tree := from.get_tree()
@@ -34,18 +39,46 @@ static func nearest_rival(from: Node2D, team: TeamComponent, max_distance: float
 		var victim: Node2D = host if host else player
 		if not is_instance_valid(victim) or _is_dead(victim):
 			return null
-		return victim if from.global_position.distance_to(victim.global_position) <= max_distance else null
+		if from.global_position.distance_to(victim.global_position) > max_distance:
+			return null
+		if needs_sight and not has_clear_line(from, aim_point(victim)):
+			return null
+		return victim
 
 	var best: Node2D = null
 	var best_distance := max_distance
 	for enemy in Enemies.alive(from):
 		if enemy == host:
 			continue
-		var distance := from.global_position.distance_to(aim_point(enemy))
-		if distance <= best_distance:
+		var point := aim_point(enemy)
+		var distance := from.global_position.distance_to(point)
+		# La vista se mira lo último: es un rayo, y solo hace falta para los que mejoran la marca
+		if distance <= best_distance and (not needs_sight or has_clear_line(from, point)):
 			best_distance = distance
 			best = enemy
 	return best
+
+
+## ¿Hay línea recta sin muros entre [param from] y [param to]? Las plataformas
+## atravesables no cuentan cuando el punto queda más arriba: un proyectil las
+## cruza desde abajo (ver OneWayPlatforms.projectile_hits_tiles).
+static func has_clear_line(from: Node2D, to: Vector2) -> bool:
+	var space := from.get_world_2d().direct_space_state
+	var origin := from.global_position
+	var going_up := to.y < origin.y
+	var start := origin
+	# Límite de plataformas seguidas que puede cruzar un mismo rayo
+	for i in 6:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(start, to, WORLD_MASK))
+		if hit.is_empty():
+			return true
+		if not (going_up and OneWayPlatforms.is_one_way_at(hit["collider"] as TileMapLayer, hit["position"], hit["normal"])):
+			return false
+		# Sigue desde el otro lado de la plataforma
+		start = hit["position"] + (to - origin).normalized() * 12.0
+		if (to - start).dot(to - origin) <= 0.0:
+			return true
+	return false
 
 
 ## Punto al que apuntar de [param target]: el centro de su hurtbox (el origen de

@@ -6,8 +6,9 @@ extends Area2D
 ## aunque ese robot muera, se libere o cambie de manos por una posesión.
 ##
 ## Con [member turn_speed] > 0 es teledirigido: gira poco a poco hacia el rival
-## más cercano (el jugador si lo dispara un enemigo; un enemigo si lo dispara el
-## jugador), sin pasar de esa velocidad de giro.
+## más cercano que tenga a la vista (el jugador si lo dispara un enemigo; un
+## enemigo si lo dispara el jugador), sin pasar de esa velocidad de giro. Si no
+## ve a ninguno dentro de [member homing_range], sigue recto.
 
 var direction: Vector2 = Vector2.RIGHT
 var speed: float = 50.0
@@ -16,7 +17,7 @@ var speed: float = 50.0
 @export var lifetime: float = 3.0
 ## Velocidad de giro hacia el objetivo, en grados por segundo. 0 = va recto.
 @export var turn_speed: float = 0.0
-## Distancia máxima a la que busca objetivo.
+## Distancia máxima a la que busca objetivo (tiene que verlo: una pared lo tapa).
 @export var homing_range: float = 400.0
 
 @onready var _hitbox: HitboxComponent = get_node_or_null("HitboxComponent") as HitboxComponent
@@ -58,7 +59,8 @@ func _steer(delta: float) -> void:
 	_retarget_in -= delta
 	if _retarget_in <= 0.0 or not is_instance_valid(_target):
 		_retarget_in = 0.25
-		_target = ProjectileTeam.nearest_rival(self, _team(), homing_range)
+		# Solo a quien tiene a la vista: si no, se iba contra la pared que los separa
+		_target = ProjectileTeam.nearest_rival(self, _team(), homing_range, true)
 	if not is_instance_valid(_target):
 		return
 	var wanted := (ProjectileTeam.aim_point(_target) - global_position).angle()
