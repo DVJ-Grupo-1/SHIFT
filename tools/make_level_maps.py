@@ -451,6 +451,8 @@ def lobby():
         ("name", "Lobby"), ("lobby", "true"), ("terminal_order", "columns"),
         ("terminals", " ".join("%d,%d" % c for c in order)),
         ("zones", "42:base, 58:exterior, 94:fabrica, 999:rp2"),
+        # El desván, sobre el arranque, va con el tileset RP1 (marcos naranjas)
+        ("regions", "0,0,42,13:rp1"),
         ("broken_sockets", "2,3,4,5,6"),
     ])
 

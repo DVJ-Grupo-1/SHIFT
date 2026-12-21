@@ -44,7 +44,10 @@ extends SceneTree
 ##   # zones: 20:base, 40:fabrica, 99:tech
 ##                                    mezcla de tilesets por columnas: hasta la columna 20
 ##                                    estilo base, hasta la 40 fabrica, etc.
-##                                    Estilos: base | tech | fabrica | exterior | rp2
+##                                    Estilos: base | tech | fabrica | exterior | rp2 | rp1
+##   # regions: 0,0,42,13:rp1         un rectángulo de celdas (x0,y0,x1,y1, contando desde la
+##                                    primera fila del mapa) con otro estilo que el de su zona;
+##                                    varios, separados por ";"
 ##   # sign 12,5: TEXTO               cartel flotante centrado en la celda (columna, fila)
 ##   # piston_damage: 0               daño de los pistones del mapa (0 = solo chafan)
 ##   # terminals: 6,37 13,37 ...      orden explícito de las terminales de nivel (columna,fila
@@ -135,7 +138,21 @@ const RP2_BG_PILLAR := Vector2i(7, 22)          # 3x5
 const RP2_BG_PIPE := Vector2i(11, 22)           # 6x1
 const RP2_BG_TANK := Vector2i(11, 28)           # 6x3
 const RP2_BG_PERIOD := 9                        # 3 de pilar y 6 de hueco
-const STYLES := ["base", "tech", "fabrica", "exterior", "rp2"]
+const SRC_RP1 := 11       # art/tilesets/rp1/TileSet_RP1_Free (16x16).png (marcos naranjas y azules)
+# Piezas del RP1 (ver _rp1_tile). El marco naranja es una pieza de 9x4 (columnas
+# 8 a 16, filas 5 a 8): esquinas, cantos de arriba y de abajo y dos cantos laterales
+const RP1_FILL := Vector2i(12, 6)               # interior oscuro del marco
+const RP1_ORB := Vector2i(4, 1)                 # cara naranja de 2x2
+const RP1_LENS := Vector2i(14, 1)               # lente azul y naranja de 2x2
+const RP1_SLAB := Vector2i(1, 5)                # losa de 1 de grosor: izquierda, centro, derecha
+const RP1_GEM := Vector2i(5, 5)                 # bloque suelto
+const RP1_PILLAR := Vector2i(7, 1)              # tabique de 1 de ancho (dos modelos): arriba, centro, abajo
+const RP1_PLATFORM := Vector2i(1, 7)            # plataforma fina: izquierda, centro, derecha
+# Fondo: chapas oscuras remachadas de 5x3 (dos modelos) y columnas finas de 2 de ancho
+const RP1_BG_PLATE := Vector2i(21, 28)
+const RP1_BG_PILLAR := Vector2i(5, 27)          # 2x7: capitel (2), collar, fuste (2), basa (2)
+const RP1_BG_PERIOD := 12                       # 2 de columna y 10 de chapas
+const STYLES := ["base", "tech", "fabrica", "exterior", "rp2", "rp1"]
 
 const SCENES := {
 	"P": "res://scenes/characters/player.tscn",
@@ -164,6 +181,8 @@ var _width: int
 var _height: int
 ## [[última columna, estilo], ...] ordenado; ver la cabecera "zones".
 var _zones: Array = []
+## Rectángulos con un estilo propio, por encima del de su zona: [Rect2i, estilo].
+var _regions: Array = []
 ## Cabecera "terminal_order: columns".
 var _by_columns: bool = false
 ## Cabecera "terminals: x,y x,y ...": orden explícito de las terminales de nivel
@@ -244,6 +263,7 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	if has_sky:
 		_add_sky(level_root)
 	_add_dark_walls(level_root)
+	_add_rp1_walls(level_root)
 	var background := _add_layer(level_root, "Fondo", tile_set, -3)
 	# El fondo es solo decorado: así puede usar tiles que en el TileSet tienen colisión
 	background.collision_enabled = false
@@ -357,9 +377,23 @@ func _read_zones(meta: Dictionary) -> void:
 		else:
 			push_error("zona mal escrita: '%s' (formato columna:estilo)" % entry)
 	_zones.append([1 << 30, default_style if _zones.is_empty() else _zones[-1][1]])
+	_regions = []
+	for entry in String(meta.get("regions", "")).split(";", false):
+		var parts := entry.strip_edges().split(":")
+		var box := parts[0].split(",") if parts.size() == 2 else PackedStringArray()
+		if box.size() == 4 and parts[1].strip_edges() in STYLES:
+			var from := Vector2i(int(box[0]), int(box[1]))
+			var to := Vector2i(int(box[2]), int(box[3]))
+			_regions.append([Rect2i(from, to - from + Vector2i.ONE), parts[1].strip_edges()])
+		else:
+			push_error("región mal escrita: '%s' (formato x0,y0,x1,y1:estilo)" % entry)
 
 
-func _style_at(x: int) -> String:
+func _style_at(x: int, y: int = -1) -> String:
+	if y >= 0:
+		for region: Array in _regions:
+			if (region[0] as Rect2i).has_point(Vector2i(x, y)):
+				return region[1]
 	for zone: Array in _zones:
 		if x <= zone[0]:
 			return zone[1]
@@ -367,8 +401,8 @@ func _style_at(x: int) -> String:
 
 
 ## Familia de bloques de una columna: los estilos que comparten tileset.
-func _family_at(x: int) -> String:
-	var style := _style_at(clampi(x, 0, _width - 1))
+func _family_at(x: int, y: int = -1) -> String:
+	var style := _style_at(clampi(x, 0, _width - 1), y)
 	return "tech" if style == "exterior" else style
 
 
@@ -376,7 +410,7 @@ func _family_at(x: int) -> String:
 ## [param from_x]? En el cambio de zona cada material cierra su propio borde,
 ## en vez de fundirse con el del tileset vecino (las piezas no casan).
 func _joined(from_x: int, x: int, y: int) -> bool:
-	return _solid(x, y) and _family_at(x) == _family_at(from_x)
+	return _solid(x, y) and _family_at(x, y) == _family_at(from_x, y)
 
 
 ## Número fijo y de aspecto aleatorio para la celda (x, y): reparte variantes
@@ -456,7 +490,7 @@ func _rp2_edge_column(x: int, y: int) -> int:
 
 ## ¿Es (x, y) una celda del canto de arriba o de abajo que no es esquina?
 func _rp2_is_edge(x: int, y: int) -> bool:
-	if not _solid(x, y) or _style_at(clampi(x, 0, _width - 1)) != "rp2":
+	if not _solid(x, y) or _style_at(clampi(x, 0, _width - 1), y) != "rp2":
 		return false
 	var up := not _solid(x, y - 1)
 	var down := not _solid(x, y + 1)
@@ -470,7 +504,7 @@ func _rp2_side(from_x: int, x: int, y: int) -> bool:
 
 ## ¿Queda (x, y) dentro de una masa de bloques RP2, sin tocar el aire?
 func _rp2_is_inner(x: int, y: int) -> bool:
-	if x < 0 or y < 0 or x >= _width or y >= _height or _at(x, y) != "#" or _style_at(x) != "rp2":
+	if x < 0 or y < 0 or x >= _width or y >= _height or _at(x, y) != "#" or _style_at(x, y) != "rp2":
 		return false
 	return _solid(x, y - 1) and _solid(x, y + 1) and _rp2_side(x, x - 1, y) and _rp2_side(x, x + 1, y)
 
@@ -514,6 +548,197 @@ func _rp2_background(x: int, y: int) -> Vector2i:
 	if roll >= 3 and roll < 5 and row >= 2 and row <= 4:
 		return RP2_BG_TANK + Vector2i(inside - 3, row - 2)
 	return Vector2i(-1, -1)
+
+
+# --- RP1: marcos naranjas y azules ------------------------------------------------
+
+## ¿Hay en (x, y) un bloque del estilo RP1? Fuera de su región (y del mapa) no:
+## así el marco de cada masa se cierra también donde la región se acaba.
+func _rp1_at(x: int, y: int) -> bool:
+	if x < 0 or y < 0 or x >= _width or y >= _height:
+		return false
+	return _rows[y][x] == "#" and _style_at(x, y) == "rp1"
+
+
+## Bloques del tileset RP1: un marco naranja y azul rodea cada masa de bloques
+## y dentro va relleno oscuro con alguna pieza de 2x2, siempre entera. Los
+## cantos de arriba y de abajo se componen pieza a pieza para que casen (ver
+## _rp1_top y _rp1_bottom). Lo que solo tiene 1 de grosor usa sus propias
+## piezas: losa, tabique o bloque suelto.
+func _rp1_tile(x: int, y: int) -> Vector2i:
+	var up := not _rp1_at(x, y - 1)
+	var down := not _rp1_at(x, y + 1)
+	var left := not _rp1_at(x - 1, y)
+	var right := not _rp1_at(x + 1, y)
+	if up and down:
+		if left and right:
+			return RP1_GEM
+		return RP1_SLAB + Vector2i(0 if left else (2 if right else 1), 0)
+	if left and right:
+		# Tabique: cada tramo de 3 celdas es un modelo entero (arriba, centro, abajo)
+		var top := y
+		while _rp1_at(x, top - 1) and not _rp1_at(x - 1, top - 1) and not _rp1_at(x + 1, top - 1):
+			top -= 1
+		var model := _noise(x, top + (y - top) / 3) % 2
+		var part := (y - top) % 3
+		if down:
+			part = 2
+		elif up:
+			part = 0
+		return RP1_PILLAR + Vector2i(model, part)
+	if up or down:
+		var row := 5 if up else 8
+		if left:
+			return Vector2i(8, row)
+		if right:
+			return Vector2i(16, row)
+		return Vector2i(_rp1_top(x, y) if up else _rp1_bottom(x, y), row)
+	if left or right:
+		return Vector2i(8 if left else 16, 6 + _noise(x, y) % 2)
+	return _rp1_inner(x, y)
+
+
+## ¿Es (x, y) una celda del canto de arriba (o de abajo) que no es esquina?
+func _rp1_is_edge(x: int, y: int, top: bool) -> bool:
+	if not _rp1_at(x, y) or not _rp1_at(x - 1, y) or not _rp1_at(x + 1, y):
+		return false
+	var up := not _rp1_at(x, y - 1)
+	var down := not _rp1_at(x, y + 1)
+	return up != down and up == top
+
+
+## Columna del atlas para una celda del canto de arriba. Sus piezas alternan
+## tramos naranjas y azules: cada una empieza en un color y acaba en otro, así
+## que se encadenan de izquierda a derecha respetándolo, y el tramo siempre
+## llega a la esquina en naranja, como la espera.
+##   9: naranja con remache · 10 y 13: de naranja a azul · 11 y 14: azul · 12 y 15: de azul a naranja
+func _rp1_top(x: int, y: int) -> int:
+	var start := x
+	while _rp1_is_edge(start - 1, y, true):
+		start -= 1
+	var end := x
+	while _rp1_is_edge(end + 1, y, true):
+		end += 1
+	var blue := false
+	var column := 9
+	for at in range(start, x + 1):
+		var left_over := end - at          # celdas que quedan después de esta
+		var roll := _noise(at, y * 13 + 5) % 100
+		if not blue:
+			# El remache, de tarde en tarde: lo normal es abrir otro tramo azul
+			if left_over >= 1 and roll < 90:
+				column = 10 if roll % 2 == 0 else 13
+				blue = true
+			else:
+				column = 9
+		elif left_over == 0 or roll < 38:
+			column = 12 if roll % 2 == 0 else 15
+			blue = false
+		else:
+			column = 11 if roll % 3 == 0 else 14
+	return column
+
+
+## Columna del atlas para una celda del canto de abajo. A la izquierda de su
+## remache el filo es azul oscuro y a la derecha azul claro, así que cada tramo
+## lleva un único remache (11): antes de él, barras rojas (9 y 10); después,
+## barra roja (12) o la losa azul clara, que se abre (13), sigue (14) y se cierra (15).
+func _rp1_bottom(x: int, y: int) -> int:
+	var start := x
+	while _rp1_is_edge(start - 1, y, false):
+		start -= 1
+	var end := x
+	while _rp1_is_edge(end + 1, y, false):
+		end += 1
+	var stud := start + _noise(start, y * 11 + 7) % mini(end - start + 1, 5)
+	if x < stud:
+		return 9 if _noise(x, y * 5 + 1) % 3 > 0 else 10
+	if x == stud:
+		return 11
+	var slab := false
+	var column := 12
+	for at in range(stud + 1, x + 1):
+		var left_over := end - at
+		var roll := _noise(at, y * 17 + 3) % 100
+		if not slab:
+			if left_over >= 1 and roll < 45:
+				column = 13
+				slab = true
+			else:
+				column = 12
+		elif left_over == 0 or roll < 40:
+			column = 15
+			slab = false
+		else:
+			column = 14
+	return column
+
+
+## ¿Queda (x, y) dentro de una masa de bloques RP1, sin tocar el aire?
+func _rp1_is_inner(x: int, y: int) -> bool:
+	return _rp1_at(x, y) and _rp1_at(x, y - 1) and _rp1_at(x, y + 1) and _rp1_at(x - 1, y) and _rp1_at(x + 1, y)
+
+
+## Interior de una masa de bloques: casillas de 2x2 que casi siempre son
+## relleno oscuro y, de vez en cuando, una cara naranja o una lente. Una casilla
+## que no cabe entera dentro se queda de relleno: ninguna pieza sale cortada.
+func _rp1_inner(x: int, y: int) -> Vector2i:
+	var top := y
+	while _rp1_is_inner(x, top - 1):
+		top -= 1
+	var ax := x - (x & 1)
+	var ay := y - ((y - top) & 1)
+	for dx in 2:
+		for dy in 2:
+			if not _rp1_is_inner(ax + dx, ay + dy):
+				return RP1_FILL
+	# De cada cuatro casillas seguidas solo una puede llevar pieza: salen espaciadas
+	if (ax >> 1) % 4 != _noise(ay, 3) % 4:
+		return RP1_FILL
+	var roll := _noise(ax, ay) % 100
+	if roll < 45:
+		return RP1_ORB + Vector2i(x - ax, y - ay)
+	if roll < 80:
+		return RP1_LENS + Vector2i(x - ax, y - ay)
+	return RP1_FILL
+
+
+## Fondo de las regiones RP1: columnas finas cada 12 celdas, de techo a suelo,
+## y entre ellas chapas oscuras de 5x3 colgadas desde el techo. Donde no cabe
+## una chapa entera se ve el paño liso. Devuelve (-1, -1) si no hay pieza.
+func _rp1_background(x: int, y: int) -> Vector2i:
+	var above := 0                      # celdas de aire que tiene encima
+	while _at(x, y - above - 1) != "#" and _style_at(x, y - above - 1) == "rp1":
+		above += 1
+	var below := 0
+	while _at(x, y + below + 1) != "#" and _style_at(x, y + below + 1) == "rp1":
+		below += 1
+	var height := above + below + 1
+	var inside := posmod(x - 4, RP1_BG_PERIOD)
+	if inside < 2:
+		# Columna: solo si a su compañera le pasa lo mismo de arriba abajo
+		var mate := x + (1 if inside == 0 else -1)
+		if height < 5 or _at(mate, y - above - 1) != "#" or _at(mate, y + below + 1) != "#" or _at(mate, y) == "#":
+			return Vector2i(-1, -1)
+		var row := 3 + (above & 1)
+		if above < 3:
+			row = above
+		elif below < 2:
+			row = 6 - below
+		return RP1_BG_PILLAR + Vector2i(inside, row)
+	var column := (inside - 2) % 5
+	var band := above / 3
+	if (band + 1) * 3 > height:
+		return Vector2i(-1, -1)
+	# La chapa entera tiene que caber a lo ancho, con el mismo techo en sus 5 celdas
+	var first := x - column
+	for dx in 5:
+		if _at(first + dx, y) == "#" or _style_at(first + dx, y) != "rp1" or _at(first + dx, y - above - 1) != "#" or _at(first + dx, y - above) == "#":
+			return Vector2i(-1, -1)
+	var pick := _noise(first, y - above + band * 3) % 10
+	if pick < 2:
+		return Vector2i(-1, -1)          # hueco: alguna chapa falta
+	return RP1_BG_PLATE + Vector2i(column, above % 3 + (3 if pick % 2 == 0 else 0))
 
 
 ## Bloques del tileset industrial rojo y azul: borde superior rojo, maquinaria
@@ -580,7 +805,7 @@ func _factory_tile(x: int, y: int) -> Vector2i:
 ## Qué le toca a la celda (x, y) dentro de su bloque de fábrica:
 ## (clase de pieza, fila dentro de la pieza). (-1, 0) si no es de la fábrica.
 func _factory_slot(x: int, y: int) -> Vector2i:
-	if not _solid(x, y) or _family_at(x) != "fabrica":
+	if not _solid(x, y) or _family_at(x, y) != "fabrica":
 		return Vector2i(-1, 0)
 	var depth := _depth(x, y)
 	var below := 0
@@ -599,7 +824,11 @@ func _factory_slot(x: int, y: int) -> Vector2i:
 ## Fondo de una celda de aire según el estilo de su zona.
 func _paint_background(background: TileMapLayer, x: int, y: int) -> void:
 	var cell := Vector2i(x, y)
-	match _style_at(x):
+	match _style_at(x, y):
+		"rp1":
+			var tile := _rp1_background(x, y)
+			if tile.x >= 0:
+				background.set_cell(cell, SRC_RP1, tile)
 		"exterior":
 			var tile := _silhouette_tile(x, y)
 			if tile.x >= 0:
@@ -666,6 +895,23 @@ func _add_dark_walls(level_root: Node) -> void:
 			level_root.add_child(wall)
 			wall.owner = level_root
 		start = end + 1
+
+
+## Paño de fondo de las regiones RP1: el azul casi negro de sus chapas.
+func _add_rp1_walls(level_root: Node) -> void:
+	for region: Array in _regions:
+		if region[1] != "rp1":
+			continue
+		var box := region[0] as Rect2i
+		var panel := Polygon2D.new()
+		panel.name = "ParedRP1"
+		panel.color = Color8(0, 0, 29)
+		panel.z_index = -4
+		var from := Vector2(box.position * TILE)
+		var to := Vector2(box.end * TILE)
+		panel.polygon = PackedVector2Array([from, Vector2(to.x, from.y), to, Vector2(from.x, to.y)])
+		level_root.add_child(panel)
+		panel.owner = level_root
 
 
 ## Cielo: la baldosa de fondo lejano repetida por todo el nivel (y un margen).
@@ -803,7 +1049,9 @@ func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 			var cell := Vector2i(x, y)
 			var ch := _at(x, y)
 			if ch == "#":
-				match _style_at(x):
+				match _style_at(x, y):
+					"rp1":
+						ground.set_cell(cell, SRC_RP1, _rp1_tile(x, y))
 					"tech", "exterior":
 						ground.set_cell(cell, SRC_TECH, _tech_tile(x, y))
 					"fabrica":
@@ -827,10 +1075,13 @@ func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 						tile = PLATFORM_LEFT
 					elif left and not right:
 						tile = PLATFORM_RIGHT
-					if _style_at(x) == "rp2":
+					if _style_at(x, y) == "rp1":
+						# La plataforma naranja y azul del propio RP1
+						ground.set_cell(cell, SRC_RP1, RP1_PLATFORM + Vector2i(tile.x if tile.x < 2 else 2, 0))
+					elif _style_at(x, y) == "rp2":
 						# La plataforma verde y azul del propio RP2
 						ground.set_cell(cell, SRC_RP2, RP2_PLATFORM + Vector2i(tile.x if tile.x < 2 else 2, 0))
-					elif _style_at(x) in ["tech", "exterior", "fabrica"]:
+					elif _style_at(x, y) in ["tech", "exterior", "fabrica"]:
 						# Versión fábrica: la misma plataforma con lo verde en naranja,
 						# a juego con los tilesets rojos y de franjas de aviso
 						ground.set_cell(cell, SRC_ORANGE, Vector2i(tile.x, 0))
