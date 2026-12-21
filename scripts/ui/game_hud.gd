@@ -195,7 +195,12 @@ func _update_objective() -> void:
 		_objective.text = ""
 		return
 	_objective.text = _terminal.objective_text()
-	_objective.add_theme_color_override("font_color", UITheme.SUCCESS if _terminal.is_unlocked else UITheme.TEXT)
+	var color := UITheme.SUCCESS if _terminal.is_unlocked else UITheme.TEXT
+	# En el lobby el rótulo va del color de la terminal a la que se refiere
+	# (dorado si está superada, azul si es opcional, etc.)
+	if _terminal.has_method("objective_color"):
+		color = _terminal.objective_color()
+	_objective.add_theme_color_override("font_color", color)
 
 
 func _update_aim() -> void:

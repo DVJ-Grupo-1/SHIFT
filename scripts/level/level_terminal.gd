@@ -233,6 +233,11 @@ func remaining() -> int:
 	return 0 if is_available() else 1
 
 
+## Color del rótulo del HUD: el mismo que el número y el borde de la terminal.
+func objective_color() -> Color:
+	return LOCKED_COLOR if not is_unlocked else _outline_color()
+
+
 func objective_text() -> String:
 	var path := level_path()
 	if path.is_empty():
