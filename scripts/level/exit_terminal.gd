@@ -195,6 +195,11 @@ func _complete(player: Node2D) -> void:
 	_finish()
 
 
+## Centro de la pantalla del quiosco: ahí convergen las partículas de la transición.
+func screen_center() -> Vector2:
+	return _sprite.global_position if _sprite else global_position
+
+
 ## Lo que pasa una vez absorbido el jugador: aquí, la pantalla de victoria.
 func _finish() -> void:
 	# Un instante para ver cómo la terminal absorbe al jugador antes del resultado

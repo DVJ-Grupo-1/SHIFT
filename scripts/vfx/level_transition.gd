@@ -19,6 +19,13 @@ static var _busy: bool = false
 
 var _fade: ColorRect
 var _color: Color
+## Emisor que se mantiene clavado en un punto del mundo, y ese punto. La cámara
+## aún puede moverse durante la transición (temblor de la victoria, vista
+## adelantada hacia el ratón): sin esto las partículas se quedaban en el sitio de
+## la pantalla donde estaba la terminal al empezar.
+var _pinned: CPUParticles2D
+var _pin_world: Vector2
+var _pin_node: Node2D
 
 
 ## Cambia a [param scene_path] con la animación de transferencia.
@@ -32,6 +39,7 @@ static func go(context: Node, scene_path: String, from_world: Vector2, color: Co
 	var transition := LevelTransition.new()
 	transition._color = color
 	context.get_tree().root.add_child(transition)
+	transition._pin_world = from_world
 	transition._run(scene_path, context.get_viewport().get_canvas_transform() * from_world)
 
 
@@ -57,6 +65,23 @@ static func restart(context: Node) -> void:
 
 func _exit_tree() -> void:
 	_busy = false
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_pinned):
+		return
+	if is_instance_valid(_pin_node):
+		_pin_world = _pin_node.global_position
+	_pinned.position = get_viewport().get_canvas_transform() * _pin_world
+
+
+## Punto del mundo donde aparece el virus al llegar a un nivel: la terminal de
+## pared en la que nace escondido o, si no hay (lobby), él mismo.
+func _arrival_anchor() -> Node2D:
+	var spawn := get_tree().get_first_node_in_group(SpawnTerminal.GROUP) as Node2D
+	if spawn:
+		return spawn
+	return get_tree().get_first_node_in_group("player") as Node2D
 
 
 func _run_restart(screen_point: Vector2) -> void:
@@ -88,10 +113,12 @@ func _run_restart(screen_point: Vector2) -> void:
 	await get_tree().process_frame
 
 	var arrival := screen * 0.5
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player:
-		arrival = get_viewport().get_canvas_transform() * player.global_position
+	_pin_node = _arrival_anchor()
+	if _pin_node:
+		arrival = get_viewport().get_canvas_transform() * _pin_node.global_position
 	var outward := _particles(ParticleFX.Kind.EJECT, arrival)
+	if _pin_node:
+		_pinned = outward
 	outward.amount = 60
 	outward.lifetime = RESTART_IN
 	outward.initial_velocity_min = screen.length() * 0.2
@@ -133,11 +160,13 @@ func _run(scene_path: String, screen_point: Vector2) -> void:
 	inward.scale_amount_min = 3.0
 	inward.scale_amount_max = 7.0
 	inward.emitting = true
+	_pinned = inward
 
 	var tween := create_tween()
 	tween.tween_interval(OUT_TIME * 0.35)
 	tween.tween_property(_fade, "color:a", 1.0, OUT_TIME * 0.65)
 	await tween.finished
+	_pinned = null
 	inward.queue_free()
 
 	# --- Cambio de escena a pantalla negra ---
@@ -148,11 +177,13 @@ func _run(scene_path: String, screen_point: Vector2) -> void:
 
 	# --- Llegada: el jugador se materializa ---
 	var arrival := get_viewport().get_visible_rect().size * 0.5
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player:
-		arrival = get_viewport().get_canvas_transform() * player.global_position
+	_pin_node = _arrival_anchor()
+	if _pin_node:
+		arrival = get_viewport().get_canvas_transform() * _pin_node.global_position
 
 	var outward := _particles(ParticleFX.Kind.EJECT, arrival)
+	if _pin_node:
+		_pinned = outward
 	outward.amount = 140
 	outward.lifetime = IN_TIME
 	outward.initial_velocity_min = screen.length() * 0.25
