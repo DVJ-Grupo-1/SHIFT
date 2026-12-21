@@ -28,6 +28,15 @@ niveles a la lista, añade también una `N` al mapa del lobby y regenera.
 
 No hace falta nada más: trampas, alarma, HUD y pantallas de resultado funcionan solas.
 
+Para no olvidarse del fondo, de las motas de ambiente ni del `FlyingGraph` (sin él los drones no
+rodean los muros), pásale la herramienta de pulido, con la escena cerrada en el editor:
+
+	godot --headless --path . --script tools/polish_levels.gd -- MiNivel
+
+Solo añade lo que falte y no mueve nada, así que se puede repetir. Con `MiNivel=NombreBonito`
+cambia además el nombre de la raíz, que es el título que se ve en el lobby. Después abre la
+escena en el editor y guárdala una vez.
+
 ## Ajustes de juego
 | Qué | Dónde |
 |---|---|

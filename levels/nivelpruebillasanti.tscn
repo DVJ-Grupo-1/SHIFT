@@ -3,12 +3,12 @@
 [ext_resource type="TileSet" uid="uid://brgneuermelgc" path="res://levels/tileset_niveles.tres" id="1_w762d"]
 [ext_resource type="Script" uid="uid://tw2nous2ao5b" path="res://scripts/vfx/level_lighting.gd" id="2_hebgy"]
 [ext_resource type="Script" uid="uid://djl6f7evkm83c" path="res://scripts/level/level_camera.gd" id="3_sbyvs"]
-[ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://Scenes/characters/wheel_robot.tscn" id="4_nkmai"]
-[ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://Scenes/characters/player.tscn" id="5_dn3oc"]
-[ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://Scenes/characters/big_drone.tscn" id="6_w7f5w"]
-[ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://Scenes/characters/turret.tscn" id="7_r608b"]
-[ext_resource type="PackedScene" uid="uid://cdh1rn10bqht8" path="res://Scenes/characters/small_drone.tscn" id="8_kw33a"]
-[ext_resource type="PackedScene" path="res://Scenes/level/exit_terminal.tscn" id="9_jmvir"]
+[ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://scenes/characters/wheel_robot.tscn" id="4_nkmai"]
+[ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://scenes/characters/player.tscn" id="5_dn3oc"]
+[ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://scenes/characters/big_drone.tscn" id="6_w7f5w"]
+[ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://scenes/characters/turret.tscn" id="7_r608b"]
+[ext_resource type="PackedScene" uid="uid://cdh1rn10bqht8" path="res://scenes/characters/small_drone.tscn" id="8_kw33a"]
+[ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="9_jmvir"]
 
 [node name="NivelPruebilla" type="Node2D" unique_id=1153660589]
 
