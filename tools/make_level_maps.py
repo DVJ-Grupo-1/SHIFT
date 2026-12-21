@@ -450,7 +450,7 @@ def lobby():
     m.save("lobby", [
         ("name", "Lobby"), ("lobby", "true"), ("terminal_order", "columns"),
         ("terminals", " ".join("%d,%d" % c for c in order)),
-        ("zones", "42:base, 58:exterior, 94:fabrica, 999:tech"),
+        ("zones", "42:base, 58:exterior, 94:fabrica, 999:rp2"),
         ("broken_sockets", "2,3,4,5,6"),
     ])
 
