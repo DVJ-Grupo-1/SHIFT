@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cambia el estilo (tileset) de niveles ya hechos sin tocar por dónde se pisa.
 
-    python3 tools/restyle_levels.py nivel_04=fabrica NivelH2=rp2 nivel_06=fabrica:bloques
+    python3 tools/restyle_levels.py 07_el_nucleo=fabrica 14_cintas_gemelas=rp2 09_prensa_hidraulica=fabrica:bloques
 
 Estilos: base | fabrica | tech | rp1 | rp2 (los del generador). Con ":bloques"
 el fondo se deja como está. Llama a tools/build_levels.gd en modo --restyle,

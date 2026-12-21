@@ -5,7 +5,7 @@ Los mapas grandes se escriben mejor con rectángulos que a mano: aquí está la
 «receta» de cada uno. Tras ejecutarlo hay que regenerar las escenas:
 
     python3 tools/make_level_maps.py
-    godot --headless --path . --script tools/build_levels.gd -- lobby nivel_08 nivel_09 nivel_10 nivel_11 nivel_12
+    godot --headless --path . --script tools/build_levels.gd -- lobby nivel_08 10_que_no_caiga 13_pared_de_cristal 11_dientes_de_sierra 15_dolor_de_ruedas
 
 La leyenda de los caracteres está al principio de tools/build_levels.gd.
 """
@@ -106,7 +106,7 @@ def dolor_de_ruedas():
     m.put(27, 30, "P")
     m.put(34, 30, "X")
     m.border()
-    m.save("nivel_12", [("name", "Dolor de ruedas"), ("zones", "999:rp2"), ("zoom", "2.1")])
+    m.save("15_dolor_de_ruedas", [("name", "Dolor de ruedas"), ("zones", "999:rp2"), ("zoom", "2.1")])
 
 
 def que_no_caiga():
@@ -137,7 +137,7 @@ def que_no_caiga():
     m.put(6, 1, "L")
     m.put(51, 1, "L")
     m.border()
-    m.save("nivel_09", [("name", "Que no caiga"), ("regions", "0,0,57,31:rp1"), ("zoom", "2.1"), ("sign 5,6", "NO MIRES ABAJO")])
+    m.save("10_que_no_caiga", [("name", "Que no caiga"), ("regions", "0,0,57,31:rp1"), ("zoom", "2.1"), ("sign 5,6", "NO MIRES ABAJO")])
 
 
 def cadena_de_montaje():
@@ -226,7 +226,7 @@ def cortocircuito():
         m.put(17, y, "!")
         m.put(52, y, "!")
     m.border()
-    m.save("nivel_10", [("name", "Cortocircuito"), ("zones", "999:rp2"),
+    m.save("13_pared_de_cristal", [("name", "Cortocircuito"), ("zones", "999:rp2"),
                         ("sign 29,3", "CORTAFUEGOS")])
 
 
@@ -266,7 +266,7 @@ def dientes_de_sierra():
     for x in (2, 10, 26, 42, 58):
         m.put(x, 1, "L")
     m.border()
-    m.save("nivel_11", [("name", "Dientes de sierra"), ("zones", "999:fabrica"), ("sign 30,3", "CUIDADO CON LA CABEZA")])
+    m.save("11_dientes_de_sierra", [("name", "Dientes de sierra"), ("zones", "999:fabrica"), ("sign 30,3", "CUIDADO CON LA CABEZA")])
 
 
 def lobby():
@@ -403,7 +403,7 @@ def lobby():
     m.rect(111, 10, 118, 11)
     m.rect(116, 8, 118, 9)
     # Sitio guardado para «Arena» (sin acabar): cuando exista, cambia esta
-    # x por N y añade el nivel a secuencia_niveles.tres detrás de NivelH1
+    # x por N y añade el nivel a secuencia_niveles.tres detrás de 12_bloque_de_celdas
     m.put(89, 25, "x")
     m.put(92, 19, "N")                           # 13 Pared de Cristal
     m.put(106, 13, "N")                          # 15 Dolor de Ruedas
@@ -457,73 +457,7 @@ def lobby():
     ])
 
 
-def torre():
-    """Nivel vertical: se sube de abajo arriba por cuatro tramos (repisas con
-    guardias, pozo de drones, cinta con prensas y barreras láser)."""
-    m = Map(30, 70)
-    m.rect(0, 68, 29, 69)
-    # Tramo 1: repisas alternas con guardias y peldaños en el centro
-    m.rect(1, 62, 11, 63)
-    m.rect(18, 57, 28, 58)
-    m.rect(1, 52, 11, 53)
-    for y in (65, 60, 55):
-        m.put(13, y, "====")
-    m.put(3, 67, "P")
-    m.put(22, 67, "r")
-    m.put(6, 61, "G")
-    m.put(23, 56, "G")
-    m.put(6, 51, "G")
-    # Tramo 2: pozo de púas que se cruza por arriba, de dron en dron
-    m.rect(1, 48, 28, 49)
-    m.put(13, 48, "====")
-    m.put(13, 49, "....")
-    m.put(1, 47, "w" * 10)
-    m.put(19, 47, "w" * 10)
-    m.put(21, 44, "==")
-    m.put(8, 41, "==")
-    m.put(20, 38, "==")
-    m.put(6, 43, "D")
-    m.put(23, 40, "D")
-    m.put(13, 37, "D")
-    m.put(24, 45, "B")
-    # Tramo 3: cinta bajo dos prensas
-    m.rect(1, 34, 28, 35)
-    m.put(2, 34, "====")
-    m.put(2, 35, "....")
-    m.put(3, 31, "==")
-    m.rect(8, 28, 24, 29)
-    m.put(8, 28, ">" * 17)
-    m.rect(10, 21, 22, 23)
-    m.put(12, 24, "v")
-    m.put(19, 24, "v")
-    m.put(26, 25, "==")
-    m.put(26, 22, "==")
-    m.put(22, 33, "C")
-    m.put(5, 24, "D")
-    # Tramo 4: repisas en zigzag cerradas por barreras a destiempo
-    m.rect(1, 18, 28, 19)
-    m.put(24, 18, "====")
-    m.put(24, 19, "....")
-    m.put(13, 14, "=" * 9)
-    m.put(3, 10, "=" * 8)
-    m.put(14, 6, "=" * 10)
-    for y in (11, 12, 13):
-        m.put(16, y, "!")
-    for y in (7, 8, 9):
-        m.put(8, y, "!")
-    m.put(5, 9, "G")
-    m.put(22, 5, "t")
-    m.put(25, 10, "D")
-    m.put(1, 4, "=" * 8)
-    m.put(3, 3, "X")
-    for x, y in ((14, 50), (2, 36), (26, 36), (14, 20), (26, 1), (12, 1)):
-        m.put(x, y, "L")
-    m.border()
-    m.save("nivel_13", [("name", "Torre"), ("zones", "999:fabrica")])
-
-
 if __name__ == "__main__":
-    torre()
     cadena_de_montaje()
     que_no_caiga()
     cortocircuito()

@@ -92,7 +92,7 @@ En los mapas de `tools/levels/` (leyenda completa en `tools/build_levels.gd`):
 - `# zones: 25:base, 51:fabrica, 99:tech` mezcla tilesets por columnas (así está hecho el lobby). El estilo `rp2` (marcos verdes y paneles azul marino del tileset RP2) es el del núcleo del lobby.
 - `v` pistón aplastador (2x4, cuelga del techo), `d` puerta automática (2x4), `>` `<` cintas.
 - `# sign columna,fila: TEXTO` pone un cartel; `# piston_damage: 0` deja los pistones inofensivos.
-- Para regenerar solo algunos mapas: `godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05`.
+- Para regenerar solo algunos mapas: `godot --headless --path . --script tools/build_levels.gd -- lobby 07_el_nucleo`.
   Así no se pisa un nivel generado que hayas retocado a mano en el editor.
 
 El virus empieza siempre escondido en una terminal de pared (`scripts/level/spawn_terminal.gd`) y sale con la primera acción.
@@ -120,8 +120,11 @@ Ningún nivel las usa ahora mismo (el objetivo es siempre eliminar a todos), per
   escudo cae.
 
 ## Niveles generados desde texto
-`nivel_01` a `nivel_04`, `zona_01` y `lobby` salen de los mapas de `tools/levels/*.txt`.
-`nivel_08` a `nivel_13` y el `lobby` se dibujan además con código (rectángulos en vez de teclear el
+Los niveles se llaman `NN_nombre.tscn`, con `NN` su puesto en el lobby (`01_primer_contacto`,
+`02_paciente_cero`…). Los que tienen mapa en `tools/levels/*.txt` (mismo nombre) salen de él, igual
+que el `lobby`. `nivel_08` (Cadena de montaje) es el único que no está en el lobby.
+`10_que_no_caiga`, `11_dientes_de_sierra`, `13_pared_de_cristal`, `15_dolor_de_ruedas`, `nivel_08`
+y el `lobby` se dibujan además con código (rectángulos en vez de teclear el
 mapa): la receta de cada uno está en `tools/make_level_maps.py`, que escribe sus `.txt`. Para
 retocarlos, cambia la receta y ejecuta `python3 tools/make_level_maps.py` antes de regenerar.
 
@@ -144,7 +147,7 @@ RP1 (naranja y azul) el del desván, fábrica (paneles y franjas de aviso) los d
 (marcos verdes y tuberías azules) los del núcleo. Para cambiar el estilo de un nivel ya hecho, sea
 generado o dibujado a mano, sin tocar por dónde se pisa:
 
-	GODOT=/ruta/a/godot python3 tools/restyle_levels.py NivelH2=rp2 nivel_04=fabrica nivel_06=fabrica:bloques
+	GODOT=/ruta/a/godot python3 tools/restyle_levels.py 14_cintas_gemelas=rp2 07_el_nucleo=fabrica 09_prensa_hidraulica=fabrica:bloques
 
 Estilos: `base`, `fabrica`, `tech`, `rp1`, `rp2`. Con `:bloques` solo se repintan bloques y
 plataformas y el fondo se queda como está. La forma del nivel se lee de las colisiones, así que

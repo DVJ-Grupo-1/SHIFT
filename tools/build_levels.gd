@@ -3,7 +3,7 @@ extends SceneTree
 ##
 ## Uso (con el editor cerrado o sin esas escenas abiertas):
 ##   godot --headless --path . --script tools/build_levels.gd
-##   godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05
+##   godot --headless --path . --script tools/build_levels.gd -- lobby 07_el_nucleo
 ## Sin nombres regenera todos los mapas; con nombres, solo esos (así no se pisa
 ## un nivel generado que luego se haya retocado a mano en el editor).
 ##
@@ -75,7 +75,7 @@ const LEVELS_DIR := "res://tools/levels"
 const OUTPUT_DIR := "res://levels"
 const TILESET_PATH := "res://levels/tileset_niveles.tres"
 ## Nivel del que se toma el TileSet la primera vez (se guarda como recurso compartido).
-const TILESET_DONOR := "res://levels/Nivelprueba.tscn"
+const TILESET_DONOR := "res://levels/02_paciente_cero.tscn"
 
 const TILE := 16
 ## Fuente del atlas art/tilesets/main/tileset.png dentro del TileSet.
@@ -268,9 +268,9 @@ const RESTYLE_SKIP := ["Fondo", "FondoDesvan", "PinchosSecos", "Damage", "Spikes
 ## (generado o dibujado a mano) con el estilo [param style], sin cambiar por
 ## dónde se pisa: la forma del nivel se lee de las colisiones de sus capas.
 ##
-##   godot --headless --path . --script tools/build_levels.gd -- --restyle nivel_04=fabrica NivelH2=rp2
+##   godot --headless --path . --script tools/build_levels.gd -- --restyle 07_el_nucleo=fabrica 14_cintas_gemelas=rp2
 ##
-## Con "estilo:bloques" (nivel_06=fabrica:bloques) el fondo se deja como está.
+## Con "estilo:bloques" (09_prensa_hidraulica=fabrica:bloques) el fondo se deja como está.
 ## El resultado se guarda en RESTYLE_TMP; tools/restyle_levels.py traslada al
 ## nivel solo las capas cambiadas (guardar la escena entera desde aquí incrusta
 ## valores de las instancias y pierde los uid).
