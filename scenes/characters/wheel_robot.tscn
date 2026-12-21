@@ -262,6 +262,7 @@ sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 anim_comp = NodePath("../../AnimationComponent")
 role = "FRANCOTIRADOR"
+face_cursor = true
 possessed_speed = 190.0
 possession_time = 7.0
 possessed_attack_range = 60.0
