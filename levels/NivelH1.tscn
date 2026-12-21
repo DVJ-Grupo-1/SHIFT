@@ -2,7 +2,6 @@
 
 [ext_resource type="PackedScene" uid="uid://dphnxyaoeko0l" path="res://scenes/characters/player.tscn" id="1_slesx"]
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="2_reou3"]
-[ext_resource type="Script" uid="uid://8vghg07166vc" path="res://scripts/level/level_terminal.gd" id="3_qlt8x"]
 [ext_resource type="Script" uid="uid://tw2nous2ao5b" path="res://scripts/vfx/level_lighting.gd" id="3_ry7kf"]
 [ext_resource type="PackedScene" uid="uid://cc5j01hgscre8" path="res://scenes/level/laser_barrier.tscn" id="4_nlmpi"]
 [ext_resource type="Texture2D" uid="uid://cgy4wcnt71d5" path="res://art/tilesets/main/tileset.png" id="5_reou3"]
@@ -123,10 +122,6 @@ position = Vector2(90, 73)
 
 [node name="ExitTerminal" parent="." unique_id=1795423594 instance=ExtResource("2_reou3")]
 position = Vector2(383, 114)
-script = ExtResource("3_qlt8x")
-level_index = 0
-leave_hold = 0.12
-settle_time = 0.2
 
 [node name="Node" type="Node" parent="." unique_id=1911466774]
 script = ExtResource("3_ry7kf")
@@ -161,7 +156,7 @@ floor_max_angle = 0.0
 [node name="TurretEnemy2" parent="." unique_id=235925099 instance=ExtResource("6_ry7kf")]
 position = Vector2(262, 225)
 rotation = 1.5707964
-up_direction = Vector2(0.70710677, -0.70710677)
+up_direction = Vector2(0.7071068, -0.7071068)
 
 [node name="TurretEnemy3" parent="." unique_id=300932183 instance=ExtResource("6_ry7kf")]
 position = Vector2(506, 224)
