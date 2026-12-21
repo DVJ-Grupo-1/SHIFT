@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://scenes/components/vision_node.tscn" id="11_msqwh"]
 [ext_resource type="Texture2D" uid="uid://d3mnoo245kjwh" path="res://art/characters/turret/Up_turret.png" id="13_arj7c"]
 [ext_resource type="Texture2D" uid="uid://llbf8lan34ox" path="res://art/characters/turret/Down_turret.png" id="14_452pc"]
+[ext_resource type="Script" path="res://scripts/characters/turret.gd" id="15_turret"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_t818d"]
 size = Vector2(31.5, 27.75)
@@ -20,6 +21,7 @@ size = Vector2(31.5, 27.75)
 
 [node name="TurretEnemy" type="CharacterBody2D" unique_id=1996198322 groups=["TurretEnemy"]]
 collision_layer = 4
+script = ExtResource("15_turret")
 
 [node name="StateMachine" type="Node" parent="." unique_id=764825526 node_paths=PackedStringArray("initial_state")]
 script = ExtResource("1_34gg1")

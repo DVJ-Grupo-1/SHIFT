@@ -72,7 +72,8 @@ func enter(msg: Dictionary = {}) -> void:
 			# Torreta colocada mirando a la izquierda (`t` en los mapas)
 			# (no tiene componente de movimiento: su cuerpo lo da el nodo de visión)
 			var placed: Node = body if body else vision_node.robot_body
-			if placed and placed.has_meta(&"faces_left"):
+			# (opción «Faces Left» de la torreta, o el meta que pone el generador)
+			if placed and (placed.has_meta(&"faces_left") or placed.get(&"faces_left") == true):
 				vision_node.follow_node.rotation = PI
 			_home_rotation = vision_node.follow_node.rotation
 		if sprite:

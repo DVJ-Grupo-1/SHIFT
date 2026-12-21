@@ -55,6 +55,7 @@ escena en el editor y guárdala una vez.
 | Rastreo al perderte (hacia donde huías) | `pursue_distance`, `pursue_speed` y `search_time` del `FollowState` de cada enemigo |
 | Altura de plataforma a la que suben los de a pie para seguirte | `climb_height` del `FollowState` (0 = no suben) |
 | Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
+| Torreta en el techo o en una pared, y hacia dónde vigila | `mount` (Suelo, Techo, Pared izquierda, Pared derecha) y `faces_left` en la raíz de la torreta (`scripts/characters/turret.gd`); no hace falta girarla a mano |
 
 ## Enchufes (escondite y viaje entre dos puntos)
 Los antiguos portales son ahora enchufes de pared que el virus **posee** con el salto de posesión,
