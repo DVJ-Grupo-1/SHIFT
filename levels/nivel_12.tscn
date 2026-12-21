@@ -10,7 +10,6 @@
 [ext_resource type="PackedScene" uid="uid://b7jkawofhaytk" path="res://scenes/characters/robocop.tscn" id="9_u8gr6"]
 [ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://scenes/characters/wheel_robot.tscn" id="10_4ry2i"]
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="12_g7igx"]
-[ext_resource type="Script" uid="uid://dwforijqlu62v" path="res://scripts/level/level_switch.gd" id="14_snpmy"]
 
 [node name="DolorDeRuedas" type="Node2D" unique_id=197284785]
 
@@ -100,18 +99,3 @@ facing_right = false
 [node name="TerminalSalida" parent="." unique_id=1611655419 instance=ExtResource("12_g7igx")]
 position = Vector2(552, 496)
 
-[node name="Interruptor_G" type="Area2D" parent="." unique_id=1929942856]
-position = Vector2(216, 120)
-script = ExtResource("14_snpmy")
-
-[node name="@Area2D@3" type="Area2D" parent="." unique_id=1883852137]
-position = Vector2(776, 120)
-script = ExtResource("14_snpmy")
-
-[node name="@Area2D@4" type="Area2D" parent="." unique_id=166369159]
-position = Vector2(104, 248)
-script = ExtResource("14_snpmy")
-
-[node name="@Area2D@5" type="Area2D" parent="." unique_id=2090793677]
-position = Vector2(888, 248)
-script = ExtResource("14_snpmy")

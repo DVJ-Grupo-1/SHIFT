@@ -30,7 +30,7 @@ extends SceneTree
 ##   n  nodo de la red    s  punto de guardado
 ##   z  sello: compuerta que se abre al activar todos los nodos
 ##   a e f g h  compuertas (las celdas contiguas forman una sola)
-##   A E F G H  interruptor de la compuerta con la misma letra
+##   A E F H    interruptor de la compuerta con la misma letra (la G no: es un robocop)
 ##
 ## CABECERAS OPCIONALES
 ##   # lobby: true                    es el lobby: sin arranque en quieto ni pantalla de resultado
@@ -166,8 +166,10 @@ const SCENES := {
 	"B": "res://scenes/characters/big_drone.tscn",
 	"X": "res://scenes/level/exit_terminal.tscn",
 }
-const DOOR_CHARS := "aefghz"
-const SWITCH_CHARS := "AEFGH"
+const DOOR_CHARS := "aefhz"
+# Sin la G, que ya es el robocop atado a su plataforma: con ella cada uno de
+# esos robocops nacía con un interruptor sin compuerta encima
+const SWITCH_CHARS := "AEFH"
 const LEVEL_SCRIPTS := {
 	"door": "res://scripts/level/level_door.gd",
 	"switch": "res://scripts/level/level_switch.gd",

@@ -15,7 +15,6 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/big_drone.tscn" id="13_hegpt"]
 [ext_resource type="PackedScene" path="res://scenes/characters/wheel_robot.tscn" id="14_bt2n4"]
 [ext_resource type="Script" path="res://scripts/characters/wheel_robot.gd" id="15_1n4xx"]
-[ext_resource type="Script" path="res://scripts/level/level_switch.gd" id="16_m0mu6"]
 [ext_resource type="PackedScene" path="res://scenes/level/laser_barrier.tscn" id="17_u156o"]
 [ext_resource type="Script" path="res://scripts/level/laser_barrier.gd" id="18_t4dxa"]
 [ext_resource type="Script" path="res://scripts/level/piston_trap.gd" id="19_gica4"]
@@ -132,22 +131,6 @@ script = ExtResource("15_1n4xx")
 facing_right = false
 animation_comp = NodePath("AnimationComponent")
 vision_node = NodePath("VisionNode")
-
-[node name="Interruptor_G" type="Area2D" parent="." unique_id=1834319370]
-position = Vector2(88, 152)
-script = ExtResource("16_m0mu6")
-
-[node name="@Area2D@2" type="Area2D" parent="." unique_id=1954802794]
-position = Vector2(104, 824)
-script = ExtResource("16_m0mu6")
-
-[node name="@Area2D@3" type="Area2D" parent="." unique_id=1170062576]
-position = Vector2(376, 904)
-script = ExtResource("16_m0mu6")
-
-[node name="@Area2D@4" type="Area2D" parent="." unique_id=1731780949]
-position = Vector2(104, 984)
-script = ExtResource("16_m0mu6")
 
 [node name="BarreraLaser1" type="Node2D" parent="." unique_id=1531372700 instance=ExtResource("17_u156o")]
 position = Vector2(136, 136)

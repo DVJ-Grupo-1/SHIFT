@@ -15,7 +15,6 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/wheel_robot.tscn" id="13_hyolb"]
 [ext_resource type="Script" path="res://scripts/characters/wheel_robot.gd" id="14_w43bt"]
 [ext_resource type="PackedScene" path="res://scenes/characters/robocop.tscn" id="15_n3dmo"]
-[ext_resource type="Script" path="res://scripts/level/level_switch.gd" id="16_66ulv"]
 [ext_resource type="Script" path="res://scripts/level/piston_trap.gd" id="17_hluqd"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_g85mh"]
@@ -119,10 +118,6 @@ collision_layer = 4
 script = ExtResource("14_w43bt")
 animation_comp = NodePath("AnimationComponent")
 vision_node = NodePath("VisionNode")
-
-[node name="Interruptor_G" type="Area2D" parent="." unique_id=334283474]
-position = Vector2(760, 264)
-script = ExtResource("16_66ulv")
 
 [node name="Piston1" type="Node2D" parent="." unique_id=120241850]
 position = Vector2(368, 176)

@@ -14,7 +14,6 @@
 [ext_resource type="PackedScene" uid="uid://cvmah8tyv0a3u" path="res://scenes/characters/wheel_robot.tscn" id="13_dcfvq"]
 [ext_resource type="PackedScene" uid="uid://b7jkawofhaytk" path="res://scenes/characters/robocop.tscn" id="15_xi2cw"]
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="16_el1p8"]
-[ext_resource type="Script" uid="uid://dwforijqlu62v" path="res://scripts/level/level_switch.gd" id="18_sjmre"]
 [ext_resource type="PackedScene" uid="uid://cc5j01hgscre8" path="res://scenes/level/laser_barrier.tscn" id="19_sqdx2"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_tx6st"]
@@ -639,10 +638,6 @@ position = Vector2(545, 348)
 
 [node name="TerminalSalida" parent="." unique_id=2126961090 instance=ExtResource("16_el1p8")]
 position = Vector2(567, 109)
-
-[node name="Interruptor_G" type="Area2D" parent="." unique_id=728727676]
-position = Vector2(584, 264)
-script = ExtResource("18_sjmre")
 
 [node name="BarreraLaser1" parent="." unique_id=1531372700 instance=ExtResource("19_sqdx2")]
 position = Vector2(471, 231)

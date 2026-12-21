@@ -11,7 +11,6 @@
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="10_n7g1m"]
 [ext_resource type="PackedScene" uid="uid://ben0p55kauaot" path="res://scenes/characters/turret.tscn" id="12_jesqd"]
 [ext_resource type="PackedScene" uid="uid://ck5efbbgtacqs" path="res://scenes/characters/big_drone.tscn" id="13_xjiqq"]
-[ext_resource type="Script" uid="uid://dwforijqlu62v" path="res://scripts/level/level_switch.gd" id="14_lksll"]
 [ext_resource type="PackedScene" uid="uid://cc5j01hgscre8" path="res://scenes/level/laser_barrier.tscn" id="15_gfsts"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_8q1qy"]
@@ -86,10 +85,6 @@ position = Vector2(320, 413)
 
 [node name="DronGrande2" parent="." unique_id=1424014070 instance=ExtResource("13_xjiqq")]
 position = Vector2(516, 91)
-
-[node name="Interruptor_G" type="Area2D" parent="." unique_id=1629201536]
-position = Vector2(808, 168)
-script = ExtResource("14_lksll")
 
 [node name="BarreraLaser1" parent="." unique_id=1531372700 instance=ExtResource("15_gfsts")]
 position = Vector2(504, 232)

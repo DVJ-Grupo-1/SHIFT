@@ -15,7 +15,6 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/turret.tscn" id="13_e1883"]
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="14_2nf5p"]
 [ext_resource type="Script" path="res://scripts/level/exit_terminal.gd" id="15_ym1re"]
-[ext_resource type="Script" path="res://scripts/level/level_switch.gd" id="16_xafm3"]
 [ext_resource type="PackedScene" path="res://scenes/level/laser_barrier.tscn" id="17_j5p2o"]
 [ext_resource type="Script" path="res://scripts/level/laser_barrier.gd" id="18_0sdh1"]
 
@@ -111,14 +110,6 @@ collision_layer = 4
 [node name="TerminalSalida" type="Area2D" parent="." unique_id=508326519 instance=ExtResource("14_2nf5p")]
 position = Vector2(952, 352)
 script = ExtResource("15_ym1re")
-
-[node name="Interruptor_G" type="Area2D" parent="." unique_id=352975130]
-position = Vector2(536, 248)
-script = ExtResource("16_xafm3")
-
-[node name="@Area2D@2" type="Area2D" parent="." unique_id=105345381]
-position = Vector2(200, 280)
-script = ExtResource("16_xafm3")
 
 [node name="BarreraLaser1" type="Node2D" parent="." unique_id=1531372700 instance=ExtResource("17_j5p2o")]
 position = Vector2(360, 280)
