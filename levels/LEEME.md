@@ -17,6 +17,10 @@ El orden está en `secuencia_niveles.tres`. Ábrelo en el inspector y edita la l
 El lobby (`lobby.tscn`, generado desde `tools/levels/lobby.txt`) tiene una terminal por nivel:
 la primera `N` del mapa lleva al primer nivel de la lista, la segunda al segundo, etc. Si añades
 niveles a la lista, añade también una `N` al mapa del lobby y regenera.
+Las terminales de los niveles obligatorios están a la vista, en el camino; las de los opcionales están
+escondidas (cámaras a las que se entra por una plataforma atravesable del suelo o del techo) o detrás de
+púas y prensas. Al añadir o mover una, recuerda que se numeran de izquierda a derecha; la del desván
+(Que No Caiga) es la excepción y por eso la receta escribe el orden entero en la cabecera `terminals`.
 
 ## Añadir un nivel hecho a mano
 1. Crea la escena con un `Prota` y los enemigos que quieras (sin enemigos, la terminal está
@@ -52,7 +56,8 @@ escena en el editor y guárdala una vez.
 | Distancia que mantiene el robocop | `keep_distance_min` / `keep_distance_max` de su `FollowState` |
 | Embestida del dron eléctrico (aviso, longitud, velocidad, espera) | grupo *Swoop* de su `FollowState`: `swoop_windup`, `swoop_distance`, `swoop_speed`, `swoop_cooldown` |
 | Habilidad secundaria con clic derecho (embestida del dron) | nodo `DashAbility` de `scenes/characters/small_drone.tscn`; copia la embestida de su `FollowState` |
-| Volver al puesto tras ser desplazado (cinta, empujón, persecución) | `return_home` del `IdleState` de cada enemigo (activo por defecto). Desactivado, patrulla donde te vio por última vez, salvo que sea una plataforma de menos de `min_zone_width` px: entonces se queda donde está. Para un solo enemigo de un nivel, sin tocar su escena: mételo en el grupo `stay_in_zone` (pestaña Nodo > Grupos); es lo indicado para los que llegan montados en una cinta |
+| Volver al puesto tras ser desplazado (cinta, empujón, persecución) | `return_home` del `IdleState` de cada enemigo (activo por defecto). Desactivado, patrulla donde te vio por última vez, salvo que sea una plataforma de menos de `min_zone_width` px: entonces se queda donde está. Para un solo enemigo de un nivel, sin tocar su escena: mételo en el grupo `stay_in_zone` (pestaña Nodo > Grupos); es lo indicado para los que llegan montados en una cinta Para un nivel entero: añade un nodo `LevelSettings` a la escena del nivel y desmarca `enemies_return_home`. |
+| Caja de metal pesada | Instancia `scenes/level/metal_crate.tscn` en el nivel. Las cintas la llevan, empuja a quien encuentra, se puede subir encima y, si cae desde `crush_height` píxeles o más (48 por defecto), aplasta y mata lo que tenga debajo. `rides_conveyors` desactivado = las cintas no la mueven. |
 | Rastreo al perderte (hacia donde huías) | `pursue_distance`, `pursue_speed` y `search_time` del `FollowState` de cada enemigo |
 | Altura de plataforma a la que suben los de a pie para seguirte | `climb_height` del `FollowState` (0 = no suben) |
 | Ráfagas de la torreta | `burst_size`, `burst_interval`, `fire_cooldown`, `bullet_speed` de su `TurretAttackState` |
@@ -84,7 +89,7 @@ persiguen: se les puede llevar hasta ellas.
 ## Niveles abiertos, pistones, puertas y cintas
 En los mapas de `tools/levels/` (leyenda completa en `tools/build_levels.gd`):
 - `# theme: exterior` hace el nivel al aire libre: cielo, siluetas de edificios y bloques del tileset industrial.
-- `# zones: 25:base, 51:fabrica, 99:tech` mezcla tilesets por columnas (así está hecho el lobby).
+- `# zones: 25:base, 51:fabrica, 99:tech` mezcla tilesets por columnas (así está hecho el lobby). El estilo `rp2` (marcos verdes y paneles azul marino del tileset RP2) es el del núcleo del lobby.
 - `v` pistón aplastador (2x4, cuelga del techo), `d` puerta automática (2x4), `>` `<` cintas.
 - `# sign columna,fila: TEXTO` pone un cartel; `# piston_damage: 0` deja los pistones inofensivos.
 - Para regenerar solo algunos mapas: `godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05`.
