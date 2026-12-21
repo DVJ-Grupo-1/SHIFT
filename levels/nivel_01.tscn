@@ -58,7 +58,7 @@ position = Vector2(424, 80)
 script = ExtResource("10_dfw0c")
 
 [node name="RobotLaser1" type="CharacterBody2D" parent="." unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node") groups=["GroundEnemy"] instance=ExtResource("11_m174c")]
-position = Vector2(200, 216)
+position = Vector2(280, 216)
 collision_layer = 4
 script = ExtResource("12_hfjka")
 animation_comp = NodePath("AnimationComponent")
