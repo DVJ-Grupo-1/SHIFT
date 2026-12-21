@@ -28,6 +28,27 @@ var recalc_timer: float = 0.0
 ## Segundos entre embestidas.
 @export var swoop_cooldown: float = 2.0
 
+@export_group("Smart")
+## Probabilidad de que este dron salga «listo». Uno listo, en vez de la descarga
+## corta de siempre, se para a cargarla (el anillo crece a la vista) y entonces
+## se lanza encima del jugador para soltarla allí. 0 = ninguno, 1 = todos.
+@export_range(0.0, 1.0) var smart_chance: float = 0.35
+## Distancia a la que empieza a cargar.
+@export var smart_trigger: float = 130.0
+## Segundos que carga antes de lanzarse.
+@export var smart_charge_time: float = 0.9
+## Cuánto de la carga máxima alcanza (1 = el área más grande que puede hacer el jugador).
+@export_range(0.0, 1.0) var smart_charge_ratio: float = 0.75
+## Longitud máxima del salto encima del jugador, en píxeles.
+@export var smart_dash_max: float = 150.0
+
+## ¿Le ha tocado ser listo? Se decide una vez, al nacer.
+var smart: bool = false
+## Segundos que le quedan cargando (0 = no está cargando).
+var _smart_charge_left: float = 0.0
+## La embestida en curso acaba en descarga cargada.
+var _smart_strike: bool = false
+
 var _lost_time: float = 0.0
 ## Ya ha salido a rastrear en la dirección de huida (solo lo hace una vez).
 var _trailed: bool = false
@@ -46,7 +67,13 @@ var _swoop_left: float = 0.0
 var _swoop_ready_in: float = 0.0
 var _swoop_dir: Vector2 = Vector2.ZERO
 
+func _ready() -> void:
+	smart = randf() < smart_chance
+
+
 func enter(msg: Dictionary = {}) -> void:
+	_smart_charge_left = 0.0
+	_smart_strike = false
 	_swoop_windup_left = 0.0
 	_swoop_left = 0.0
 	_swoop_ready_in = swoop_cooldown * 0.5
@@ -77,6 +104,13 @@ func physics_update(delta: float) -> void:
 		return
 
 	var body := velocity_comp.body
+
+	# Dron listo cargando la descarga: quieto, con el anillo creciendo
+	if _smart_charge_left > 0.0:
+		_update_smart_charge(delta, body)
+		if is_instance_valid(player) and vision_node:
+			vision_node.track(player)
+		return
 
 	# Embestida en curso: parado avisando, o recto hacia donde estaba el jugador
 	if _swoop_windup_left > 0.0 or _swoop_left > 0.0:
@@ -113,7 +147,16 @@ func physics_update(delta: float) -> void:
 			state_machine.transition_to("IdleState")
 			return
 
-	if can_see_player and attack_comp and attack_comp.is_in_range(body.global_position, last_known_position):
+	var drone_attack := attack_comp as DronAttackComponent
+	if smart and can_see_player and drone_attack and _swoop_ready_in <= 0.0 \
+			and body.global_position.distance_to(last_known_position) <= smart_trigger and drone_attack.ai_charge_begin():
+		_smart_charge_left = maxf(smart_charge_time, 0.001)
+		velocity_comp.stop()
+		return
+
+	# Uno listo se guarda la descarga para el salto: no la gasta de cerca
+	var saves_attack := smart and drone_attack != null
+	if can_see_player and attack_comp and not saves_attack and attack_comp.is_in_range(body.global_position, last_known_position):
 		attack_comp.try_attack(last_known_position - body.global_position)
 		if attack_comp.should_lock_movement():
 			velocity_comp.stop()
@@ -121,7 +164,7 @@ func physics_update(delta: float) -> void:
 
 	var dist := body.global_position.distance_to(last_known_position)
 
-	if can_see_player and swoop_trigger > 0.0 and dist <= swoop_trigger and _swoop_ready_in <= 0.0:
+	if not smart and can_see_player and swoop_trigger > 0.0 and dist <= swoop_trigger and _swoop_ready_in <= 0.0:
 		_swoop_windup_left = maxf(swoop_windup, 0.001)
 		Sfx.play(self, Sfx.Id.CHARGE_UP, body.global_position, 1.8, -4.0)
 		_swoop_dir = (player.global_position - body.global_position).normalized()
@@ -157,11 +200,37 @@ func _update_swoop(delta: float, body: CharacterBody2D) -> void:
 	# Termina al recorrer la distancia o si choca con algo
 	if _swoop_left <= 0.0 or body.get_slide_collision_count() > 0:
 		_swoop_left = 0.0
+		if _smart_strike:
+			# Ha caído encima: suelta lo que traía cargado
+			_smart_strike = false
+			var drone_attack := attack_comp as DronAttackComponent
+			if drone_attack:
+				drone_attack.ai_charge_release(smart_charge_ratio)
 		_swoop_ready_in = swoop_cooldown
 		velocity_comp.speed_multiplier = 1.0
 		velocity_comp.stop()
 		current_path.clear()
 		recalc_timer = 0.0
+
+
+## Carga quieto y, al terminar, sale disparado hacia donde esté el jugador en
+## ese momento (o hacia donde lo vio por última vez) para descargar encima.
+func _update_smart_charge(delta: float, body: CharacterBody2D) -> void:
+	velocity_comp.stop()
+	_smart_charge_left -= delta
+	var drone_attack := attack_comp as DronAttackComponent
+	if drone_attack:
+		drone_attack.ai_charge_update((1.0 - _smart_charge_left / maxf(smart_charge_time, 0.001)) * smart_charge_ratio)
+	if _smart_charge_left > 0.0:
+		return
+	_smart_charge_left = 0.0
+	var target := player.global_position if is_instance_valid(player) else last_known_position
+	var offset := target - body.global_position
+	_swoop_dir = offset.normalized() if offset.length() > 1.0 else Vector2.DOWN
+	_swoop_left = clampf(offset.length(), 8.0, smart_dash_max)
+	_smart_strike = true
+	velocity_comp.speed_multiplier = swoop_speed
+	Sfx.play(self, Sfx.Id.DRONE_WHOOSH, body.global_position)
 
 
 func _follow_path(body: CharacterBody2D) -> void:
