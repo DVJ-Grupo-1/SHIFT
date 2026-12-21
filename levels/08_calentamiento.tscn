@@ -27,6 +27,7 @@ tile_set = ExtResource("1_w762d")
 script = ExtResource("2_hebgy")
 
 [node name="LevelCamera" type="Camera2D" parent="." unique_id=1505203177]
+zoom = Vector2(2.4, 2.4)
 script = ExtResource("3_sbyvs")
 metadata/_custom_type_script = "uid://djl6f7evkm83c"
 
