@@ -19,6 +19,16 @@ extends State
 @export var startle_hop: float = 110.0
 
 @export_group("Patrol")
+## Si algo lo saca de su puesto (una cinta, un empujón, una persecución), vuelve
+## a él. Desactivado, se queda a patrullar donde vio al jugador por última vez
+## (o donde ha acabado, si aquello era una plataforma pequeña): es lo que hace
+## falta en los niveles donde los enemigos llegan montados en una cinta.
+## También se desactiva, sin tocar la escena del enemigo, metiéndolo en el grupo
+## [constant STAY_GROUP] (pestaña Nodo > Grupos).
+@export var return_home: bool = true
+## Suelo seguido, en píxeles, que tiene que haber donde vio al jugador para
+## quedarse a patrullar allí. Menos que eso es una plataforma pequeña.
+@export var min_zone_width: float = 96.0
 ## Distancia que se aleja de su puesto a cada lado. 0 = se queda quieto en el puesto.
 @export var patrol_distance: float = 60.0
 ## Velocidad de patrulla respecto a la de persecución.
@@ -31,6 +41,9 @@ extends State
 @export var sweep_angle_degrees: float = 30.0
 ## Velocidad del barrido (ciclos por segundo aproximados).
 @export var sweep_speed: float = 0.15
+
+## Grupo del enemigo que no vuelve a su puesto (equivale a desactivar [member return_home]).
+const STAY_GROUP := &"stay_in_zone"
 
 var player: Node2D
 
@@ -79,6 +92,8 @@ func enter(msg: Dictionary = {}) -> void:
 		if sprite:
 			_home_flip = sprite.flip_h
 			_patrol_dir = -1.0 if sprite.flip_h else 1.0
+	elif body and not _returns_home():
+		_settle_in_last_zone(body)
 	_returning = body != null and _distance_from_home(body) > patrol_distance + 24.0
 
 	if velocity_component:
@@ -146,6 +161,14 @@ func _patrol(delta: float) -> void:
 		_sweep(delta)
 		return
 
+	if not _returning and _distance_from_home(body) > patrol_distance + 24.0:
+		# Algo lo ha sacado de su zona mientras vigilaba (una cinta, un empujón)
+		if _returns_home():
+			_returning = true
+			_stuck_timer = 0.0
+		elif not velocity_component.use_gravity or body.is_on_floor():
+			_home = body.global_position
+
 	if _returning:
 		_return_home(delta, body)
 	elif patrol_distance <= 0.0:
@@ -187,6 +210,50 @@ func _has_floor_ahead(body: CharacterBody2D) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 48.0), body.collision_mask)
 	query.exclude = [body.get_rid()]
 	return not body.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _returns_home() -> bool:
+	var enemy := state_machine.get_parent() if state_machine else null
+	return return_home and not (enemy and enemy.is_in_group(STAY_GROUP))
+
+
+## Sin vuelta al puesto: su zona pasa a ser donde vio al jugador por última vez.
+## Si aquello es una plataforma pequeña (o no hay suelo), se queda donde está.
+func _settle_in_last_zone(body: CharacterBody2D) -> void:
+	_home = body.global_position
+	if vision_node == null or vision_node.last_seen_position == Vector2.ZERO:
+		return
+	var spot := vision_node.last_seen_position
+	if not velocity_component.use_gravity:
+		_home = spot
+		return
+	var floor_y := _floor_below(body, spot, 160.0)
+	if is_nan(floor_y) or _floor_width(body, spot.x, floor_y) < min_zone_width:
+		return
+	_home = Vector2(spot.x, body.global_position.y)
+
+
+## Altura del suelo bajo [param from], o NAN si no hay en [param reach] píxeles.
+func _floor_below(body: CharacterBody2D, from: Vector2, reach: float) -> float:
+	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, reach), 1)
+	query.exclude = [body.get_rid()]
+	var hit := body.get_world_2d().direct_space_state.intersect_ray(query)
+	return NAN if hit.is_empty() else float(hit["position"].y)
+
+
+## Píxeles de suelo seguido, a la misma altura, alrededor de [param x].
+func _floor_width(body: CharacterBody2D, x: float, floor_y: float) -> float:
+	var width := 0.0
+	for side: float in [-1.0, 1.0]:
+		var reached := 0.0
+		while reached < min_zone_width:
+			var probe := Vector2(x + side * (reached + 8.0), floor_y - 6.0)
+			var below := _floor_below(body, probe, 12.0)
+			if is_nan(below) or below < floor_y - 4.0:
+				break # se acaba el suelo, o hay un escalón o una pared
+			reached += 8.0
+		width += reached
+	return width
 
 
 ## Tras investigar: vuelve a su puesto antes de retomar la patrulla.
