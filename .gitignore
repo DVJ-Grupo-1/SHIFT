@@ -24,3 +24,11 @@ mono_crash.*.json
 *.exe
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck
+
+# Local agent/MCP config (contains credentials)
+.mcp.json
+.claude/
+.ai-game-dev/
+
+# Visual Studio
+.vs/

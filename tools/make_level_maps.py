@@ -1,0 +1,460 @@
+#!/usr/bin/env python3
+"""Dibuja los mapas de texto de los niveles nuevos y del lobby (tools/levels/*.txt).
+
+Los mapas grandes se escriben mejor con rectángulos que a mano: aquí está la
+«receta» de cada uno. Tras ejecutarlo hay que regenerar las escenas:
+
+    python3 tools/make_level_maps.py
+    godot --headless --path . --script tools/build_levels.gd -- lobby nivel_08 nivel_09 nivel_10 nivel_11 nivel_12
+
+La leyenda de los caracteres está al principio de tools/build_levels.gd.
+"""
+import os
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "levels")
+
+
+class Map:
+    def __init__(self, width, height, fill="."):
+        self.w, self.h = width, height
+        self.oy = 0  # filas que se suman a todas las coordenadas (deja sitio arriba)
+        self.g = [[fill] * width for _ in range(height)]
+
+    def put(self, x, y, text):
+        y += self.oy
+        for i, ch in enumerate(text):
+            if 0 <= x + i < self.w and 0 <= y < self.h:
+                self.g[y][x + i] = ch
+
+    def rect(self, x0, y0, x1, y1, ch="#"):
+        y0 += self.oy
+        y1 += self.oy
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if 0 <= x < self.w and 0 <= y < self.h:
+                    self.g[y][x] = ch
+
+    def border(self):
+        self.rect(0, 0, self.w - 1, 0)
+        self.rect(0, self.h - 1, self.w - 1, self.h - 1)
+        self.rect(0, 0, 0, self.h - 1)
+        self.rect(self.w - 1, 0, self.w - 1, self.h - 1)
+
+    def mirror(self):
+        """Copia la mitad izquierda sobre la derecha (r/R y </> se voltean)."""
+        swap = {"R": "r", "r": "R", ">": "<", "<": ">"}
+        for row in self.g:
+            for x in range(self.w // 2):
+                ch = row[x]
+                row[self.w - 1 - x] = swap.get(ch, ch)
+
+    def save(self, name, headers):
+        lines = ["# %s: %s" % (k, v) for k, v in headers]
+        lines += ["".join(row) for row in self.g]
+        with open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        print(name, "%dx%d" % (self.w, self.h))
+
+
+def dolor_de_ruedas():
+    """Réplica del nivel de FredMund0: casi todo el suelo son púas y solo el
+    robot de ruedas las pisa. Simétrico; se sube por el hueco central."""
+    m = Map(62, 33)
+    # Suelo en escalones: repisas altas a los lados, tramo medio y foso central
+    m.rect(1, 24, 10, 32)
+    m.rect(11, 28, 23, 32)
+    m.rect(24, 31, 30, 32)
+    # Mole central: bloque alto y un ala escalonada
+    m.rect(22, 8, 29, 22)
+    m.rect(8, 13, 21, 17)
+    m.rect(15, 18, 21, 22)
+    # Púas en todo lo que se pisa
+    m.put(22, 7, "^" * 7)
+    m.put(8, 12, "^" * 14)
+    m.put(1, 23, "^" * 10)
+    m.put(11, 27, "^" * 13)
+    m.put(24, 30, "^^")
+    # Plataformas: las de los guardias y las repisas de la pared
+    m.put(12, 8, "===")
+    m.put(5, 16, "===")
+    m.put(1, 21, "===")
+    # Enemigos
+    m.put(4, 3, "B")
+    m.put(13, 7, "G")
+    m.put(6, 15, "G")
+    m.put(14, 12, "R")
+    m.put(8, 23, "R")
+    m.put(20, 27, "R")
+    m.mirror()
+    # Hueco central: un tobogán de lo alto de la mole al foso de la salida.
+    # Sin peldaños: sin un robot de ruedas no se sube.
+    m.put(30, 8, "==")
+    m.put(33, 7, "r")
+    m.put(27, 30, "P")
+    m.put(34, 30, "X")
+    m.border()
+    m.save("nivel_12", [("name", "Dolor de ruedas"), ("zones", "999:tech"), ("zoom", "2.1")])
+
+
+def que_no_caiga():
+    """Réplica del nivel de FredMund0: un foso de púas que se cruza de dron en
+    dron, con dos pilares colgantes, uno que sube del suelo y dos láseres a destiempo."""
+    m = Map(58, 32)
+    m.rect(0, 11, 10, 31)       # repisa de salida
+    m.rect(47, 11, 57, 31)      # repisa de llegada
+    m.rect(11, 30, 46, 31)      # fondo del foso
+    m.put(11, 29, "^" * 36)
+    m.rect(19, 1, 20, 20)       # pilares colgantes
+    m.rect(36, 1, 37, 20)
+    m.rect(28, 11, 29, 29)      # pilar central, con púas arriba
+    m.put(28, 10, "^^")
+    m.put(30, 14, "~" * 6)      # láseres entre el pilar central y el colgante
+    m.put(30, 19, "~" * 6)
+    m.put(26, 20, "==")         # ménsula de la torreta, pegada al pilar
+    m.put(27, 19, "t")
+    m.put(15, 14, "D")
+    m.put(24, 8, "D")
+    m.put(42, 17, "D")
+    m.put(44, 7, "D")
+    m.put(16, 26, "B")
+    m.put(33, 26, "B")
+    m.put(50, 10, "G")
+    m.put(54, 10, "X")
+    m.put(3, 10, "P")
+    m.put(6, 1, "L")
+    m.put(51, 1, "L")
+    m.border()
+    m.save("nivel_09", [("name", "Que no caiga"), ("zoom", "2.1"), ("sign 5,6", "NO MIRES ABAJO")])
+
+
+def cadena_de_montaje():
+    """Fábrica en zigurat: dos pisos de cintas con prensas y la salida arriba."""
+    m = Map(64, 24)
+    m.rect(0, 0, 63, 1)
+    m.rect(0, 21, 63, 23)
+    # Primer piso: cinta en el suelo y, encima, la viga de la que cuelgan las prensas
+    m.put(12, 21, ">" * 28)
+    m.rect(14, 15, 37, 16)
+    for x in (16, 22, 28, 34):
+        m.put(x, 17, "v")
+    # Segundo piso: cinta sobre la viga y otra viga más corta con sus prensas
+    m.put(20, 15, "<" * 12)
+    m.rect(21, 9, 30, 10)
+    m.put(22, 11, "v")
+    m.put(28, 11, "v")
+    # Peldaños para subir de un piso a otro
+    m.put(10, 18, "==")
+    m.put(39, 18, "==")
+    m.put(17, 12, "==")
+    m.put(33, 12, "==")
+    # Almacén: cajas apiladas a la derecha
+    m.rect(46, 17, 49, 20)
+    m.rect(50, 19, 53, 20)
+    m.rect(57, 14, 60, 20)
+    m.put(52, 11, "====")
+    # Enemigos y salida
+    m.put(3, 20, "P")
+    m.put(15, 14, "C")
+    m.put(36, 14, "r")
+    m.put(23, 8, "T")
+    m.put(29, 8, "X")
+    m.put(47, 16, "G")
+    m.put(58, 13, "r")
+    m.put(43, 20, "R")
+    m.put(8, 7, "D")
+    m.put(42, 6, "D")
+    m.put(54, 6, "B")
+    for x in (5, 40, 61):
+        m.put(x, 2, "L")
+    m.border()
+    m.save("nivel_08", [("name", "Cadena de montaje"), ("zones", "999:fabrica"),
+                        ("sign 26,5", "CADENA DE MONTAJE\\nno apoyarse en la cinta")])
+
+
+def cortocircuito():
+    """Dos cámaras separadas por un muro: solo los enchufes las comunican."""
+    m = Map(60, 26)
+    m.rect(0, 24, 59, 25)
+    m.rect(29, 1, 30, 23)       # el cortafuegos
+    # Cámara izquierda: se sube hasta el enchufe
+    m.rect(6, 18, 14, 19)
+    m.rect(15, 12, 24, 13)
+    m.put(3, 7, "=" * 8)
+    m.put(21, 6, "=" * 7)
+    m.put(14, 15, "==")
+    m.put(12, 10, "==")
+    m.put(27, 5, "1")
+    m.put(19, 9, "!!!")         # vertical: se escribe en columna más abajo
+    m.put(3, 23, "P")
+    m.put(10, 17, "R")
+    m.put(22, 11, "C")
+    m.put(5, 6, "T")
+    m.put(13, 3, "D")
+    m.put(24, 20, "D")
+    # Cámara derecha: se baja hasta la salida
+    m.put(32, 6, "=" * 7)
+    m.rect(40, 11, 50, 12)
+    m.rect(33, 17, 42, 18)
+    m.put(51, 15, "==")
+    m.put(44, 20, "==")
+    m.put(32, 5, "2")
+    m.put(43, 15, "~~~")
+    m.put(48, 10, "r")
+    m.put(36, 16, "G")
+    m.put(53, 4, "B")
+    m.put(55, 19, "D")
+    m.put(47, 23, "T")
+    m.put(56, 23, "X")
+    # Barreras verticales (3 celdas en columna)
+    m.put(19, 9, "...")
+    for y in (9, 10, 11):
+        m.put(19, y, "!")
+    for y in (21, 22, 23):
+        m.put(17, y, "!")
+        m.put(52, y, "!")
+    m.border()
+    m.save("nivel_10", [("name", "Cortocircuito"), ("zones", "999:tech"),
+                        ("sign 29,3", "CORTAFUEGOS")])
+
+
+def dientes_de_sierra():
+    """Pilares que bajan del techo y suben del suelo, alternos: se avanza en zigzag."""
+    m = Map(62, 24)
+    m.rect(0, 22, 61, 23)
+    downs = {6: 13, 22: 15, 38: 12, 54: 14}      # columna -> fila donde acaba
+    ups = {14: 9, 30: 7, 46: 10}                 # columna -> fila donde empieza
+    for x, bottom in downs.items():
+        m.rect(x, 1, x + 1, bottom)
+    for x, top in ups.items():
+        m.rect(x, top, x + 1, 21)
+        m.put(x, top - 1, "^^")
+        # Repisas a los dos lados para trepar
+        for y in range(18, top, -4):
+            m.put(x - 2, y, "==")
+        for y in range(16, top, -4):
+            m.put(x + 2, y, "==")
+    # Barreras bajo el segundo pilar colgante
+    for y in range(16, 22):
+        m.put(22, y, "!")
+    m.put(24, 21, "^^^^")
+    m.put(40, 21, "^^^^")
+    m.put(2, 21, "P")
+    m.put(12, 17, "G")
+    m.put(33, 15, "G")
+    m.put(27, 21, "r")
+    m.put(51, 21, "R")
+    m.put(10, 6, "D")
+    m.put(19, 4, "D")
+    m.put(35, 4, "D")
+    m.put(42, 15, "D")
+    m.put(51, 5, "B")
+    m.put(57, 21, "T")
+    m.put(59, 21, "X")
+    for x in (2, 10, 26, 42, 58):
+        m.put(x, 1, "L")
+    m.border()
+    m.save("nivel_11", [("name", "Dientes de sierra"), ("sign 30,3", "CUIDADO CON LA CABEZA")])
+
+
+def lobby():
+    """Cuatro salas en fila (arranque, puente al aire libre, fábrica y núcleo) y,
+    encima y en los rincones, zonas de parkour y trampas: al fondo de cada una
+    hay un enchufe averiado que, una vez tocado, queda como atajo para siempre."""
+    m = Map(120, 42)
+    m.oy = 12                                    # 12 filas de altura extra por arriba
+    m.rect(0, 26, 119, 29)                       # suelo de todo el lobby
+    # --- Arranque: terrazas que suben hacia la derecha, con el techo a juego ---
+    m.rect(0, 0, 13, 10)
+    m.rect(14, 0, 21, 7)
+    m.rect(22, 0, 35, 4)
+    m.rect(14, 23, 21, 25)
+    m.rect(22, 20, 33, 25)
+    m.put(10, 22, "==")
+    m.put(2, 20, "====")
+    m.put(27, 14, "====")
+    m.put(1, 25, "1")
+    m.put(4, 25, "P")
+    m.put(7, 25, "N")
+    m.put(13, 25, "N")
+    m.put(18, 22, "N")
+    m.put(25, 19, "N")
+    m.put(31, 19, "N")
+    for x, y in ((4, 11), (10, 11), (16, 8), (24, 5), (30, 5)):
+        m.put(x, y, "L")
+    # --- Desván (reto): sobre el techo del arranque, un pasillo de púas que se
+    #     cruza de plataforma en plataforma. Se entra desde lo alto del mirador.
+    m.rect(0, -12, 35, -9)
+    m.put(6, -1, "^" * 25)
+    for x in (27, 22, 17, 12, 7):
+        m.put(x, -3, "==")
+    m.put(2, -1, "3")
+    m.put(2, -8, "L")
+    m.put(20, -8, "L")
+    # --- Muro con puerta hacia el puente ---
+    m.rect(34, 5, 35, 25)
+    m.rect(34, 16, 35, 19, ".")
+    m.put(34, 16, "d")
+    # --- Puente al aire libre: sin techo, con una cinta y un mirador ---
+    m.rect(36, 20, 51, 21)
+    m.put(41, 20, ">" * 6)
+    m.put(37, 20, "==")
+    m.put(37, 21, "..")
+    m.put(49, 20, "==")
+    m.put(49, 21, "..")
+    m.put(37, 23, "==")
+    m.put(49, 23, "==")
+    # Mirador (reto): escalada por plataformas sueltas hasta lo más alto
+    m.put(39, 15, "===")
+    m.put(46, 11, "===")
+    m.put(40, 7, "===")
+    m.put(47, 3, "==")
+    m.put(41, -1, "==")
+    m.put(48, -5, "===")
+    m.put(49, -6, "2")
+    # --- Muro con puerta hacia la fábrica ---
+    m.rect(52, -12, 53, 25)
+    m.rect(52, 16, 53, 19, ".")
+    m.put(52, 16, "d")
+    # --- Fábrica: pasarela arriba, sótano abajo y la cinta de las prensas en medio ---
+    m.rect(54, -12, 87, 3)
+    m.rect(54, 20, 59, 21)
+    m.rect(62, 20, 71, 21)
+    m.put(62, 20, ">" * 10)
+    m.rect(74, 20, 85, 21)
+    m.put(60, 23, "==")
+    m.put(72, 23, "==")
+    # Prensas (reto): la cinta arrastra hacia el enchufe por debajo de las tres
+    m.rect(62, 13, 71, 15)
+    for x in (62, 65, 68):
+        m.put(x, 16, "v")
+    m.rect(71, 16, 71, 19)
+    m.put(70, 19, "4")
+    m.put(57, 19, "N")
+    m.put(63, 25, "N")
+    m.put(70, 25, "N")
+    m.put(77, 25, "N")
+    m.put(82, 19, "N")
+    m.put(56, 15, "====")
+    m.put(77, 15, "====")
+    for x in (56, 74, 82):
+        m.put(x, 4, "L")
+    # --- Muro con puerta hacia el núcleo ---
+    m.rect(86, 4, 87, 25)
+    m.rect(86, 16, 87, 19, ".")
+    m.put(86, 16, "d")
+    # --- Núcleo: islas huecas que suben hasta el último nivel ---
+    m.rect(88, -12, 119, -11)
+    m.rect(88, 20, 94, 21)
+    m.put(97, 17, "=" * 6)
+    m.put(104, 14, "=" * 6)
+    m.rect(111, 10, 118, 11)
+    m.rect(116, 8, 118, 9)
+    m.put(89, 25, "N")
+    m.put(93, 19, "N")
+    m.put(99, 16, "N")
+    m.put(105, 13, "N")
+    m.put(112, 9, "N")
+    m.put(118, 7, "N")
+    m.put(101, 23, "===")
+    m.put(108, 21, "===")
+    # Cumbre (reto): desde el último nivel, hacia arriba entre barreras láser
+    m.put(111, 4, "==")
+    m.put(106, 1, "==")
+    m.put(100, -2, "==")
+    m.put(94, -5, "==")
+    for y in (-4, -3, -2):
+        m.put(103, y, "!")
+    for y in (-7, -6, -5):
+        m.put(97, y, "!")
+    m.put(88, -7, "====")
+    m.put(89, -8, "5")
+    # Foso (reto): púas delante del enchufe del fondo
+    m.put(111, 25, "^" * 5)
+    m.put(118, 25, "6")
+    # Sótano de pinchos sin corriente bajo el puente: el virus los pisa sin más
+    m.put(41, 25, "w" * 5)
+    # --- Terminales apagadas o rotas: sitio para niveles que aún no existen ---
+    for x, y in ((33, -1), (38, 25), (48, 25), (56, 25), (84, 25), (77, 19), (95, 25), (101, 25), (107, 25), (114, 9)):
+        m.put(x, y, "x")
+    m.rect(0, -12, 0, 29)
+    m.rect(119, -12, 119, 29)
+    m.save("lobby", [
+        ("name", "Lobby"), ("lobby", "true"), ("terminal_order", "columns"),
+        ("zones", "35:base, 51:exterior, 87:fabrica, 999:tech"),
+        ("broken_sockets", "2,3,4,5,6"),
+    ])
+
+
+def torre():
+    """Nivel vertical: se sube de abajo arriba por cuatro tramos (repisas con
+    guardias, pozo de drones, cinta con prensas y barreras láser)."""
+    m = Map(30, 70)
+    m.rect(0, 68, 29, 69)
+    # Tramo 1: repisas alternas con guardias y peldaños en el centro
+    m.rect(1, 62, 11, 63)
+    m.rect(18, 57, 28, 58)
+    m.rect(1, 52, 11, 53)
+    for y in (65, 60, 55):
+        m.put(13, y, "====")
+    m.put(3, 67, "P")
+    m.put(22, 67, "r")
+    m.put(6, 61, "G")
+    m.put(23, 56, "G")
+    m.put(6, 51, "G")
+    # Tramo 2: pozo de púas que se cruza por arriba, de dron en dron
+    m.rect(1, 48, 28, 49)
+    m.put(13, 48, "====")
+    m.put(13, 49, "....")
+    m.put(1, 47, "w" * 10)
+    m.put(19, 47, "w" * 10)
+    m.put(21, 44, "==")
+    m.put(8, 41, "==")
+    m.put(20, 38, "==")
+    m.put(6, 43, "D")
+    m.put(23, 40, "D")
+    m.put(13, 37, "D")
+    m.put(24, 45, "B")
+    # Tramo 3: cinta bajo dos prensas
+    m.rect(1, 34, 28, 35)
+    m.put(2, 34, "====")
+    m.put(2, 35, "....")
+    m.put(3, 31, "==")
+    m.rect(8, 28, 24, 29)
+    m.put(8, 28, ">" * 17)
+    m.rect(10, 21, 22, 23)
+    m.put(12, 24, "v")
+    m.put(19, 24, "v")
+    m.put(26, 25, "==")
+    m.put(26, 22, "==")
+    m.put(22, 33, "C")
+    m.put(5, 24, "D")
+    # Tramo 4: repisas en zigzag cerradas por barreras a destiempo
+    m.rect(1, 18, 28, 19)
+    m.put(24, 18, "====")
+    m.put(24, 19, "....")
+    m.put(13, 14, "=" * 9)
+    m.put(3, 10, "=" * 8)
+    m.put(14, 6, "=" * 10)
+    for y in (11, 12, 13):
+        m.put(16, y, "!")
+    for y in (7, 8, 9):
+        m.put(8, y, "!")
+    m.put(5, 9, "G")
+    m.put(22, 5, "t")
+    m.put(25, 10, "D")
+    m.put(1, 4, "=" * 8)
+    m.put(3, 3, "X")
+    for x, y in ((14, 50), (2, 36), (26, 36), (14, 20), (26, 1), (12, 1)):
+        m.put(x, y, "L")
+    m.border()
+    m.save("nivel_13", [("name", "Torre"), ("zones", "999:fabrica")])
+
+
+if __name__ == "__main__":
+    torre()
+    cadena_de_montaje()
+    que_no_caiga()
+    cortocircuito()
+    dientes_de_sierra()
+    dolor_de_ruedas()
+    lobby()

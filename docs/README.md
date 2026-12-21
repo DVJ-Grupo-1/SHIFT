@@ -29,3 +29,17 @@ SHIFTBOUND es un action-stealth top-down para Windows PC en el que controlas una
 - **6 nov.**: GDD definitivo y planificación técnica.
 - **4 dic.**: prototipo funcional (vertical slice jugable).
 - **18 dic.**: teaser + presentación pública + demo en directo.
+
+## Estructura del proyecto
+
+| Carpeta | Qué hay |
+|---|---|
+| `art/` | Gráficos: `characters/` (jugador y enemigos), `tilesets/`, `backgrounds/`, `props/`, `ui/`, `vfx/` |
+| `audio/` | `music/`, `sfx/` (efectos), `voice/` (voces del prota) y `misc/` (pistas sueltas sin usar y la alarma) |
+| `levels/` | Escenas de los niveles, la secuencia (`secuencia_niveles.tres`), el tileset y su `LEEME.md` |
+| `scenes/` | Escenas reutilizables: `characters/`, `projectiles/`, `level/` (enchufe, terminal, láser…), `components/`, `ui/` y `legacy/` (pruebas antiguas que ya no se usan) |
+| `scripts/` | Código: `player/`, `characters/`, `states/` (máquina de estados), `components/`, `combat/`, `projectiles/`, `movement/`, `navigation/`, `level/`, `ui/`, `vfx/`, `audio/` |
+| `tools/` | Generador de niveles (`build_levels.gd`, `make_level_maps.py`, `levels/*.txt`) y scripts de sonido |
+| `docs/` | Documentos de diseño |
+
+Los nombres de archivo de los niveles no se cambian: el progreso guardado los usa como clave.

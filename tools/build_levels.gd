@@ -1,0 +1,781 @@
+extends SceneTree
+## Genera las escenas de nivel a partir de los mapas de texto de tools/levels/.
+##
+## Uso (con el editor cerrado o sin esas escenas abiertas):
+##   godot --headless --path . --script tools/build_levels.gd
+##   godot --headless --path . --script tools/build_levels.gd -- lobby nivel_05
+## Sin nombres regenera todos los mapas; con nombres, solo esos (así no se pisa
+## un nivel generado que luego se haya retocado a mano en el editor).
+##
+## Cada mapa es una rejilla de caracteres; ver LEYENDA más abajo. Las líneas que
+## empiezan por "# clave: valor" son datos del nivel (name y las cabeceras de más abajo).
+## El orden de los niveles NO se decide aquí sino en levels/secuencia_niveles.tres.
+##
+## LEYENDA
+##   #  pared / suelo macizo          .  aire
+##   =  plataforma atravesable        ^  púas electrificadas (cortafuegos)
+##   w  pinchos sin corriente: al virus suelto no le hacen nada; al cuerpo que posee, sí
+##   |  rayo láser vertical (fijo)
+##   !  barrera láser intermitente vertical: la celda marca su extremo de arriba; ocupa 1x3
+##   ~  barrera láser intermitente tumbada: la celda marca su extremo izquierdo; ocupa 3x1
+##      (! y ~ se escriben en sus 3 celdas; un tramo de 6 son dos barreras a la vez, y cada
+##      tramo nuevo se enciende a destiempo del anterior)
+##   L  lámpara de techo (decorado, ocupa 2x2)
+##   P  jugador    X  terminal de salida    1 2  pareja de enchufes (el virus viaja de uno a otro);
+##      con más (1 a 9) forman un anillo que se recorre en orden. En el lobby no expulsan nunca
+##   N  terminal de nivel (lobby): se numeran de abajo arriba y de izquierda a derecha;
+##      la 1.ª lleva al 1.er nivel de la secuencia, etc.
+##   x  terminal de adorno (lobby): apagada o, una de cada dos, rota. No lleva a ningún nivel
+##   n  nodo de la red    s  punto de guardado
+##   z  sello: compuerta que se abre al activar todos los nodos
+##   a e f g h  compuertas (las celdas contiguas forman una sola)
+##   A E F G H  interruptor de la compuerta con la misma letra
+##
+## CABECERAS OPCIONALES
+##   # lobby: true                    es el lobby: sin arranque en quieto ni pantalla de resultado
+##   # unlock: nodes                  la terminal se abre con los nodos, no eliminando enemigos
+##   # switch A: role ASALTO          modo del interruptor A (role <PAPEL> | role | shot | touch);
+##                                    "role" sin papel = vale cualquier cuerpo poseído
+##   # antivirus: Robocop1, Torreta1  enemigos que no se pueden poseer mientras quede vivo
+##                                    alguno sin antivirus (nombres que les da el generador)
+##   # theme: exterior                nivel al aire libre: cielo de fondo, siluetas de
+##                                    edificios y bloques del tileset industrial
+##   # zones: 20:base, 40:fabrica, 99:tech
+##                                    mezcla de tilesets por columnas: hasta la columna 20
+##                                    estilo base, hasta la 40 fabrica, etc.
+##                                    Estilos: base | tech | fabrica | exterior
+##   # sign 12,5: TEXTO               cartel flotante centrado en la celda (columna, fila)
+##   # piston_damage: 0               daño de los pistones del mapa (0 = solo chafan)
+##   # terminal_order: columns        las terminales de nivel (N) se numeran de izquierda a
+##                                    derecha (y de abajo arriba en la misma columna), en vez
+##                                    de piso a piso
+##   # broken_sockets: 2,3            enchufes que nacen averiados: se arreglan (para siempre)
+##                                    al tocarlos con el salto, y entonces entran en la red
+##   # zoom: 2.0                      zoom de la cámara (2.4 si no se dice)
+##   # darkness: 0.3                  0 = nivel a oscuras, 1 = sin oscuridad
+##
+## MÁS PIEZAS
+##   v  pistón aplastador: la celda marca su esquina superior izquierda; ocupa 2x4
+##      y cuelga del techo que tenga encima. Varias v seguidas caen escalonadas.
+##   d  puerta automática: la celda marca su esquina superior izquierda; ocupa 2x4
+##   >  <  cinta transportadora hacia la derecha / izquierda (es suelo macizo)
+##
+##   R  robot láser (mira a la derecha)     r  robot láser (mira a la izquierda)
+##   C  robocop    T  torreta (mira a la derecha)    t  torreta que mira a la izquierda
+##   G  robocop de guardia: no salta ni se sale de su plataforma
+##   D  dron eléctrico    B  dron grande
+
+const LEVELS_DIR := "res://tools/levels"
+const OUTPUT_DIR := "res://levels"
+const TILESET_PATH := "res://levels/tileset_niveles.tres"
+## Nivel del que se toma el TileSet la primera vez (se guarda como recurso compartido).
+const TILESET_DONOR := "res://levels/Nivelprueba.tscn"
+
+const TILE := 16
+## Fuente del atlas art/tilesets/main/tileset.png dentro del TileSet.
+const SRC := 8
+
+# --- Tiles del atlas -----------------------------------------------------------
+const FILL := Vector2i(1, 0)            # relleno de muro, sin borde
+const CEILING := Vector2i(1, 1)
+const FLOOR := Vector2i(1, 3)
+const WALL_LEFT := Vector2i(0, 2)       # pared con el interior a su derecha
+const WALL_RIGHT := Vector2i(2, 2)      # pared con el interior a su izquierda
+# Esquinas cóncavas: el interior queda en diagonal
+const INNER := {"se": Vector2i(0, 1), "sw": Vector2i(2, 1), "ne": Vector2i(0, 3), "nw": Vector2i(2, 3)}
+# Esquinas convexas de un bloque que sobresale
+const OUTER := {"top_left": Vector2i(3, 1), "top_right": Vector2i(4, 1), "bottom_left": Vector2i(3, 2), "bottom_right": Vector2i(4, 2)}
+const BLOCK := Vector2i(9, 1)           # bloque suelto (aire a ambos lados)
+const PLATFORM_LEFT := Vector2i(0, 7)
+const PLATFORM_MID := Vector2i(1, 7)
+const PLATFORM_RIGHT := Vector2i(5, 7)
+const SPIKES: Array[Vector2i] = [Vector2i(14, 3), Vector2i(15, 3), Vector2i(16, 3), Vector2i(17, 3)]
+const LASER_TOP := Vector2i(14, 5)
+const LASER_MID := Vector2i(14, 6)
+const LASER_BOTTOM := Vector2i(14, 7)
+const LAMP := Vector2i(12, 1)           # 2x2
+const BACKGROUND := Vector2i(0, 4)      # panel de fondo 2x2
+
+# --- Otros estilos ---------------------------------------------------------------
+const SRC_TECH := 1       # art/tilesets/industrial/1_Industrial_Tileset_1B.png (rojo y azul)
+const SRC_SILHOUETTE := 4 # art/tilesets/industrial/2_Industrial_Tileset_1B_Background.png (siluetas azules)
+const SRC_FACTORY := 9    # art/tilesets/objects/spritesheet (1).png (paneles y franjas de aviso)
+const SKY_TEXTURE := "res://art/tilesets/industrial/3_Far_Background_Tile.png"
+const CONVEYOR_BELT := Vector2i(0, 2)     # tramo de cinta
+const CONVEYOR_END := Vector2i(1, 2)      # remate derecho (el izquierdo, volteado)
+const STYLES := ["base", "tech", "fabrica", "exterior"]
+
+const SCENES := {
+	"P": "res://scenes/characters/player.tscn",
+	"R": "res://scenes/characters/wheel_robot.tscn",
+	"r": "res://scenes/characters/wheel_robot.tscn",
+	"C": "res://scenes/characters/robocop.tscn",
+	"G": "res://scenes/characters/robocop.tscn",
+	"T": "res://scenes/characters/turret.tscn",
+	"t": "res://scenes/characters/turret.tscn",
+	"D": "res://scenes/characters/small_drone.tscn",
+	"B": "res://scenes/characters/big_drone.tscn",
+	"X": "res://scenes/level/exit_terminal.tscn",
+}
+const DOOR_CHARS := "aefghz"
+const SWITCH_CHARS := "AEFGH"
+const LEVEL_SCRIPTS := {
+	"door": "res://scripts/level/level_door.gd",
+	"switch": "res://scripts/level/level_switch.gd",
+	"node": "res://scripts/level/hack_node.gd",
+	"checkpoint": "res://scripts/level/checkpoint.gd",
+}
+const NAMES := {"P": "Prota", "R": "RobotLaser", "r": "RobotLaser", "C": "Robocop", "G": "Robocop", "T": "Torreta", "t": "Torreta", "D": "DronElectrico", "B": "DronGrande", "X": "TerminalSalida"}
+
+var _rows: PackedStringArray
+var _width: int
+var _height: int
+## [[última columna, estilo], ...] ordenado; ver la cabecera "zones".
+var _zones: Array = []
+## Cabecera "terminal_order: columns".
+var _by_columns: bool = false
+## Capa de los pinchos sin corriente (`w`); se crea con el primero.
+var _dry: TileMapLayer = null
+
+
+func _init() -> void:
+	var tile_set := _shared_tileset()
+	var dir := DirAccess.open(LEVELS_DIR)
+	var files := Array(dir.get_files()).filter(func(f: String) -> bool: return f.ends_with(".txt"))
+	files.sort()
+	var built: Array[String] = []
+	var only := OS.get_cmdline_user_args()
+	for file: String in files:
+		if only.is_empty() or file.get_basename() in only:
+			_build(LEVELS_DIR.path_join(file), tile_set)
+		built.append(OUTPUT_DIR.path_join(file.get_basename() + ".tscn"))
+	_create_sequence_if_missing(built)
+	quit()
+
+
+## La lista de niveles solo se crea si no existe: a partir de ahí manda lo que
+## se edite a mano en el inspector y regenerar los niveles no la pisa.
+func _create_sequence_if_missing(levels: Array[String]) -> void:
+	if ResourceLoader.exists(LevelSequence.DEFAULT_PATH):
+		return
+	var sequence := LevelSequence.new()
+	sequence.levels = levels
+	ResourceSaver.save(sequence, LevelSequence.DEFAULT_PATH)
+	print("Secuencia de niveles creada en ", LevelSequence.DEFAULT_PATH)
+
+
+## El TileSet de los niveles nuevos es un recurso compartido; se extrae una vez del nivel de pruebas.
+func _shared_tileset() -> TileSet:
+	if not ResourceLoader.exists(TILESET_PATH):
+		var donor: Node = load(TILESET_DONOR).instantiate()
+		var layer := donor.find_children("*", "TileMapLayer", true, false)[0] as TileMapLayer
+		ResourceSaver.save(layer.tile_set, TILESET_PATH)
+		donor.free()
+		print("TileSet compartido creado en ", TILESET_PATH)
+	return load(TILESET_PATH)
+
+
+func _build(map_path: String, tile_set: TileSet) -> void:
+	var meta := {}
+	var rows: Array[String] = []
+	for line in FileAccess.get_file_as_string(map_path).split("\n"):
+		if line.begins_with("# "):
+			var parts := line.substr(2).split(":", true, 1)
+			if parts.size() == 2:
+				meta[parts[0].strip_edges()] = parts[1].strip_edges()
+		elif not line.strip_edges().is_empty():
+			rows.append(line)
+	_rows = PackedStringArray(rows)
+	_height = rows.size()
+	_width = rows[0].length()
+	for row in rows:
+		if row.length() != _width:
+			push_error("%s: todas las filas deben medir %d caracteres" % [map_path, _width])
+			return
+
+	var level_name := map_path.get_file().get_basename()
+	var level_root := Node2D.new()
+	level_root.name = String(meta.get("name", level_name)).to_pascal_case()
+
+	_read_zones(meta)
+	_by_columns = String(meta.get("terminal_order", "")) == "columns"
+	_dry = null
+	var has_sky := false
+	for zone: Array in _zones:
+		has_sky = has_sky or zone[1] == "exterior"
+	if has_sky:
+		_add_sky(level_root)
+	_add_dark_walls(level_root)
+	var background := _add_layer(level_root, "Fondo", tile_set, -3)
+	# El fondo es solo decorado: así puede usar tiles que en el TileSet tienen colisión
+	background.collision_enabled = false
+	background.occlusion_enabled = false
+	var ground := _add_layer(level_root, "Suelo", tile_set, -2)
+	_paint(background, ground)
+	_add_conveyors(level_root, tile_set)
+
+	_add_scripted(level_root, "Node", "FlyingGraph", "res://scripts/navigation/flying_graph.gd").set("tilemap", ground)
+	var lighting := _add_scripted(level_root, "Node", "LevelLighting", "res://scripts/vfx/level_lighting.gd")
+	if String(meta.get("theme", "")) == "exterior":
+		# Al aire libre es de día: casi sin oscuridad
+		lighting.set("darkness", Color(0.36, 0.4, 0.54))
+		# Las siluetas, algo apagadas para que no compitan con las plataformas
+		background.modulate = Color(0.8, 0.85, 0.95)
+	var motes := _add_scripted(level_root, "CPUParticles2D", "AmbientParticles", "res://scripts/vfx/environment_particles.gd")
+	motes.set("follow_camera", true)
+	var camera := _add_scripted(level_root, "Camera2D", "Camera", "res://scripts/level/level_camera.gd") as Camera2D
+	var zoom := float(meta.get("zoom", "2.4"))
+	camera.zoom = Vector2(zoom, zoom)
+	if meta.has("darkness"):
+		lighting.set("darkness", Color(0.2, 0.22, 0.34).lerp(Color.WHITE, clampf(float(meta["darkness"]), 0.0, 1.0)))
+	camera.set("level_bounds", Rect2(0, 0, _width * TILE, _height * TILE))
+
+	_spawn_entities(level_root, meta)
+	_spawn_machines(level_root, meta)
+	_spawn_signs(level_root, meta)
+	if String(meta.get("lobby", "")) == "true":
+		level_root.add_to_group("lobby", true)
+
+	var packed := PackedScene.new()
+	packed.pack(level_root)
+	var out := OUTPUT_DIR.path_join(level_name + ".tscn")
+	var error := ResourceSaver.save(packed, out)
+	print("%s -> %s (%dx%d) %s" % [map_path.get_file(), out, _width, _height, "OK" if error == OK else "ERROR %d" % error])
+	level_root.free()
+
+
+func _add_layer(level_root: Node, layer_name: String, tile_set: TileSet, z: int) -> TileMapLayer:
+	var layer := TileMapLayer.new()
+	layer.name = layer_name
+	layer.tile_set = tile_set
+	layer.z_index = z
+	level_root.add_child(layer)
+	layer.owner = level_root
+	return layer
+
+
+func _add_scripted(level_root: Node, type: String, node_name: String, script_path: String) -> Node:
+	var node: Node = ClassDB.instantiate(type)
+	node.name = node_name
+	node.set_script(load(script_path))
+	level_root.add_child(node)
+	node.owner = level_root
+	return node
+
+
+# --- Tiles ---------------------------------------------------------------------
+
+func _at(x: int, y: int) -> String:
+	if x < 0 or y < 0 or x >= _width or y >= _height:
+		return "#"
+	return _rows[y][x]
+
+
+func _solid(x: int, y: int) -> bool:
+	return _at(x, y) == "#"
+
+
+# --- Estilos -------------------------------------------------------------------
+
+func _read_zones(meta: Dictionary) -> void:
+	_zones = []
+	var default_style := "exterior" if String(meta.get("theme", "")) == "exterior" else "base"
+	for entry in String(meta.get("zones", "")).split(",", false):
+		var parts := entry.strip_edges().split(":")
+		if parts.size() == 2 and parts[1].strip_edges() in STYLES:
+			_zones.append([int(parts[0]), parts[1].strip_edges()])
+		else:
+			push_error("zona mal escrita: '%s' (formato columna:estilo)" % entry)
+	_zones.append([1 << 30, default_style if _zones.is_empty() else _zones[-1][1]])
+
+
+func _style_at(x: int) -> String:
+	for zone: Array in _zones:
+		if x <= zone[0]:
+			return zone[1]
+	return "base"
+
+
+## Celdas macizas seguidas que tiene encima (0 = es la superficie).
+func _depth(x: int, y: int) -> int:
+	var depth := 0
+	while depth < 64 and y - depth - 1 >= 0 and _solid(x, y - depth - 1):
+		depth += 1
+	return depth
+
+
+## Bloques del tileset industrial rojo y azul: borde superior rojo, maquinaria
+## a los lados e interior oscuro. Las piezas de 2 de grosor son plataformas huecas.
+func _tech_tile(x: int, y: int) -> Vector2i:
+	var depth := _depth(x, y)
+	var air_below := not _solid(x, y + 1)
+	var column := 1 + (x % 4)
+	if not _solid(x - 1, y):
+		column = 0
+	elif not _solid(x + 1, y):
+		column = 5
+	if depth == 0 and not air_below and not _solid(x, y + 2):
+		return Vector2i(column, 0)
+	if depth == 1 and air_below:
+		return Vector2i(column, 1)
+	if depth == 0:
+		return Vector2i(column, 2)
+	if depth == 1:
+		return Vector2i(column, 3)
+	if air_below:
+		return Vector2i(column, 7)
+	return Vector2i(column, 4 + (depth % 2))
+
+
+## Paneles remachados, con franjas de aviso en las dos filas de arriba.
+func _factory_tile(x: int, y: int) -> Vector2i:
+	var depth := _depth(x, y)
+	if depth < 2:
+		return Vector2i(10 + (x % 2), 2 + depth)
+	return Vector2i(x % 2, depth % 2)
+
+
+## Fondo de una celda de aire según el estilo de su zona.
+func _paint_background(background: TileMapLayer, x: int, y: int) -> void:
+	var cell := Vector2i(x, y)
+	match _style_at(x):
+		"exterior":
+			var tile := _silhouette_tile(x, y)
+			if tile.x >= 0:
+				background.set_cell(cell, SRC_SILHOUETTE, tile)
+		"fabrica":
+			# Chapa azul marino lisa, con algún panel con aspa
+			var tile := Vector2i(8 + (x % 2), y % 2)
+			if ((x >> 1) * 5 + (y >> 1) * 11) % 23 == 0:
+				tile = Vector2i(16 + (x % 2), 4 + (y % 2))
+			background.set_cell(cell, SRC_FACTORY, tile)
+		"tech":
+			# Negro, con columnas de maquinaria cada pocos tiles
+			if (x >> 1) % 5 == 2:
+				background.set_cell(cell, 6, Vector2i(6 + (x % 2), 3 + (y % 3)))
+		_:
+			# Siempre el panel: las piezas sueltas del tileset son casi todo
+			# transparencia y, puestas en su lugar, dejaban un hueco negro en la pared
+			background.set_cell(cell, SRC, BACKGROUND + Vector2i(x % 2, y % 2))
+
+
+## Siluetas del fondo al aire libre: bloques de edificio de 6 de ancho y
+## torres de 2, de alturas distintas, que nacen del borde inferior del mapa.
+## Devuelve (-1, -1) donde solo se ve cielo.
+func _silhouette_tile(x: int, y: int) -> Vector2i:
+	var slot := x >> 3
+	var inside := x % 8
+	var seed_value := (slot * 2654435761) % 97
+	if seed_value % 3 == 0:
+		# Edificio de 6 columnas
+		var top := _height - 5 - (seed_value % 7)
+		if inside >= 6 or y < top:
+			return Vector2i(-1, -1)
+		var row := 2 + (y - top) if y - top < 2 else 4 + ((y - top) % 2)
+		return Vector2i(inside, row)
+	if seed_value % 3 == 1:
+		# Torre de 2 columnas
+		var top := _height - 8 - (seed_value % 9)
+		if inside < 3 or inside > 4 or y < top:
+			return Vector2i(-1, -1)
+		var row := 2 if y == top else 3 + ((y - top - 1) % 3)
+		return Vector2i(6 + (inside - 3), row)
+	return Vector2i(-1, -1)
+
+
+## Pared de fondo de las zonas "tech": su decorado es negro con columnas
+## sueltas, y sin nada detrás las luces solo se veían recortadas sobre las
+## columnas (un rectángulo). Un paño casi negro les da dónde dibujarse.
+func _add_dark_walls(level_root: Node) -> void:
+	var start := 0
+	for zone: Array in _zones:
+		var end: int = mini(zone[0], _width - 1)
+		if zone[1] == "tech" and end >= start:
+			var wall := Polygon2D.new()
+			wall.name = "ParedTech"
+			wall.color = Color(0.1, 0.11, 0.2)
+			wall.z_index = -4
+			var left := float(start * TILE)
+			var right := float((end + 1) * TILE)
+			wall.polygon = PackedVector2Array([Vector2(left, 0), Vector2(right, 0), Vector2(right, _height * TILE), Vector2(left, _height * TILE)])
+			level_root.add_child(wall)
+			wall.owner = level_root
+		start = end + 1
+
+
+## Cielo: la baldosa de fondo lejano repetida por todo el nivel (y un margen).
+func _add_sky(level_root: Node) -> void:
+	var sky := Sprite2D.new()
+	sky.name = "Cielo"
+	sky.texture = load(SKY_TEXTURE)
+	sky.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	sky.region_enabled = true
+	var margin := 320.0
+	sky.region_rect = Rect2(0, 0, _width * TILE + margin * 2.0, _height * TILE + margin * 2.0)
+	sky.centered = false
+	sky.position = Vector2(-margin, -margin)
+	sky.z_index = -5
+	# Atenuado: con el cielo a pleno brillo los conos de visión se quemaban en blanco
+	sky.modulate = Color(0.3, 0.35, 0.5)
+	level_root.add_child(sky)
+	sky.owner = level_root
+
+
+## Cintas transportadoras: van en sus propias capas porque el empuje se decide
+## por el nombre de la capa que pisa el cuerpo (ver scripts/level/conveyor.gd).
+func _add_conveyors(level_root: Node, tile_set: TileSet) -> void:
+	for ch: String in [">", "<"]:
+		var layer: TileMapLayer = null
+		for y in _height:
+			for x in _width:
+				if _at(x, y) != ch:
+					continue
+				if layer == null:
+					layer = _add_layer(level_root, "CorredoraDerecha" if ch == ">" else "CorredoraIzquierda", tile_set, -2)
+				# El tileset solo trae el remate derecho: el izquierdo es el mismo volteado
+				var cell := Vector2i(x, y)
+				if _at(x + 1, y) != ch:
+					layer.set_cell(cell, SRC_FACTORY, CONVEYOR_END)
+				elif _at(x - 1, y) != ch:
+					layer.set_cell(cell, SRC_FACTORY, CONVEYOR_END, TileSetAtlasSource.TRANSFORM_FLIP_H)
+				else:
+					layer.set_cell(cell, SRC_FACTORY, CONVEYOR_BELT)
+
+
+## Pistones y puertas automáticas.
+func _spawn_machines(level_root: Node, meta: Dictionary) -> void:
+	var pistons := 0
+	var doors := 0
+	var lasers := 0
+	var runs := 0
+	for y in _height:
+		for x in _width:
+			var ch := _at(x, y)
+			if ch == "v":
+				pistons += 1
+				var piston := _add_scripted(level_root, "Node2D", "Piston%d" % pistons, "res://scripts/level/piston_trap.gd") as Node2D
+				piston.position = Vector2((x + 1) * TILE, y * TILE)
+				piston.set("start_delay", 0.35 * ((pistons - 1) % 4))
+				if meta.has("piston_damage"):
+					piston.set("damage", float(meta["piston_damage"]))
+			elif (ch == "~" and _at(x - 1, y) != "~") or (ch == "!" and _at(x, y - 1) != "!"):
+				# Cada tramo seguido es una línea de barreras (una por cada 3 celdas)
+				# que se enciende a la vez; el tramo siguiente va a destiempo
+				var step := Vector2i(1, 0) if ch == "~" else Vector2i(0, 1)
+				var length := 0
+				while _at(x + step.x * length, y + step.y * length) == ch:
+					length += 1
+				runs += 1
+				for i in maxi(length / 3, 1):
+					lasers += 1
+					var laser: Node2D = load("res://scenes/level/laser_barrier.tscn").instantiate()
+					laser.name = "BarreraLaser%d" % lasers
+					# La barrera mide 3 celdas y su origen está en el centro
+					var first := Vector2(x, y) + Vector2(step) * (i * 3.0)
+					if ch == "~":
+						laser.position = Vector2((first.x + 1.5) * TILE, (first.y + 0.5) * TILE)
+						laser.rotation = PI * 0.5
+					else:
+						laser.position = Vector2((first.x + 0.5) * TILE, (first.y + 1.5) * TILE)
+					laser.set("phase", 0.5 * ((runs - 1) % 2))
+					level_root.add_child(laser)
+					laser.owner = level_root
+			elif ch == "d":
+				doors += 1
+				var door := _add_scripted(level_root, "StaticBody2D", "Puerta%d" % doors, "res://scripts/level/auto_door.gd") as Node2D
+				door.position = Vector2((x + 1) * TILE, (y + 2) * TILE)
+
+
+## Carteles: cabeceras "sign columna,fila: TEXTO".
+func _spawn_signs(level_root: Node, meta: Dictionary) -> void:
+	var count := 0
+	for key: String in meta:
+		if not key.begins_with("sign "):
+			continue
+		var coords := key.substr(5).split(",")
+		if coords.size() != 2:
+			push_error("cartel mal escrito: '%s' (formato sign columna,fila: TEXTO)" % key)
+			continue
+		count += 1
+		var sign_label := Label.new()
+		sign_label.name = "Cartel%d" % count
+		sign_label.text = String(meta[key]).replace("\\n", "\n")
+		sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sign_label.set("theme_override_font_sizes/font_size", 16)
+		sign_label.set("theme_override_colors/font_color", Color(0.55, 0.95, 1.0))
+		sign_label.set("theme_override_colors/font_outline_color", Color(0.02, 0.03, 0.08))
+		sign_label.set("theme_override_constants/outline_size", 6)
+		sign_label.scale = Vector2(0.35, 0.35)
+		sign_label.size = Vector2(400, 40)
+		sign_label.position = Vector2((int(coords[0]) + 0.5) * TILE - 70.0, (int(coords[1]) + 0.5) * TILE - 7.0)
+		sign_label.z_index = -1
+		# Sin sombrear: se leen aunque el nivel esté a oscuras
+		var unshaded := CanvasItemMaterial.new()
+		unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		sign_label.material = unshaded
+		sign_label.modulate = Color(1, 1, 1, 0.85)
+		level_root.add_child(sign_label)
+		sign_label.owner = level_root
+
+
+func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
+	for y in _height:
+		for x in _width:
+			var cell := Vector2i(x, y)
+			var ch := _at(x, y)
+			if ch == "#":
+				match _style_at(x):
+					"tech", "exterior":
+						ground.set_cell(cell, SRC_TECH, _tech_tile(x, y))
+					"fabrica":
+						ground.set_cell(cell, SRC_FACTORY, _factory_tile(x, y))
+					_:
+						ground.set_cell(cell, SRC, _wall_tile(x, y))
+				continue
+			if ch == ">" or ch == "<":
+				continue
+
+			_paint_background(background, x, y)
+
+			match ch:
+				"=":
+					var left := _at(x - 1, y) == "="
+					var right := _at(x + 1, y) == "="
+					var tile := PLATFORM_MID
+					if not left and right:
+						tile = PLATFORM_LEFT
+					elif left and not right:
+						tile = PLATFORM_RIGHT
+					ground.set_cell(cell, SRC, tile)
+				"^":
+					ground.set_cell(cell, SRC, SPIKES[(x * 3 + y) % SPIKES.size()])
+				"w":
+					# Sin corriente: van en su propia capa, que es como TileHazards los distingue
+					if _dry == null:
+						_dry = _add_layer(ground.get_parent(), "PinchosSecos", ground.tile_set, -2)
+						_dry.modulate = Color(0.62, 0.66, 0.78)
+					_dry.set_cell(cell, SRC, SPIKES[(x * 3 + y) % SPIKES.size()])
+				"|":
+					var tile := LASER_MID
+					if _at(x, y - 1) != "|":
+						tile = LASER_TOP
+					elif _at(x, y + 1) != "|":
+						tile = LASER_BOTTOM
+					ground.set_cell(cell, SRC, tile)
+				"L":
+					for dx in 2:
+						for dy in 2:
+							ground.set_cell(cell + Vector2i(dx, dy), SRC, LAMP + Vector2i(dx, dy))
+
+
+## Elige el tile de un bloque macizo según por dónde le queda el aire.
+func _wall_tile(x: int, y: int) -> Vector2i:
+	var up := not _solid(x, y - 1)
+	var down := not _solid(x, y + 1)
+	var left := not _solid(x - 1, y)
+	var right := not _solid(x + 1, y)
+
+	if (up and down) or (left and right):
+		return BLOCK
+	if up and left:
+		return OUTER["top_left"]
+	if up and right:
+		return OUTER["top_right"]
+	if down and left:
+		return OUTER["bottom_left"]
+	if down and right:
+		return OUTER["bottom_right"]
+	if up:
+		return FLOOR
+	if down:
+		return CEILING
+	if right:
+		return WALL_LEFT
+	if left:
+		return WALL_RIGHT
+	# Sin aire en los lados: mira las diagonales para las esquinas interiores
+	if not _solid(x + 1, y + 1):
+		return INNER["se"]
+	if not _solid(x - 1, y + 1):
+		return INNER["sw"]
+	if not _solid(x + 1, y - 1):
+		return INNER["ne"]
+	if not _solid(x - 1, y - 1):
+		return INNER["nw"]
+	return FILL
+
+
+# --- Entidades -----------------------------------------------------------------
+
+func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
+	var portals := {}
+	var counters := {}
+	var antivirus: Array[String] = []
+	for entry in String(meta.get("antivirus", "")).split(",", false):
+		antivirus.append(entry.strip_edges())
+	# El jugador primero: así queda arriba en el árbol de la escena
+	for pass_char in ["P", ""]:
+		for y in _height:
+			for x in _width:
+				var ch := _at(x, y)
+				if (pass_char == "P") != (ch == "P"):
+					continue
+				var center := Vector2(x * TILE + TILE * 0.5, y * TILE + TILE * 0.5)
+				if SCENES.has(ch):
+					var node: Node2D = load(SCENES[ch]).instantiate()
+					var kind: String = "C" if ch == "G" else ch.to_upper()
+					counters[kind] = counters.get(kind, 0) + 1
+					var count: int = counters[kind]
+					node.name = NAMES[ch] if count == 1 and ch in ["P", "X"] else "%s%d" % [NAMES[ch], count]
+					node.position = center
+					if ch in "RrCGTt":
+						# Los que andan: con los pies justo sobre el suelo de su celda. Si
+						# nacieran hundidos en una plataforma atravesable, se caerían por ella.
+						node.position.y = (y + 1) * TILE - _feet(node) - 0.5
+					if ch == "X":
+						# El origen de la terminal está en su base: se apoya en el suelo
+						node.position.y = (y + 1) * TILE
+						node.set("enemies_allowed", int(meta.get("enemies_allowed", "0")))
+						if String(meta.get("unlock", "")) == "nodes":
+							node.set("unlock_mode", 1) # ExitTerminal.UnlockMode.NODES
+					elif node.name in antivirus:
+						node.add_to_group("antivirus", true)
+					elif ch == "r":
+						node.set("facing_right", false)
+					if ch == "t":
+						node.set_meta(&"faces_left", true)
+					if ch == "G":
+						node.set_meta(&"platform_bound", true)
+					level_root.add_child(node)
+					node.owner = level_root
+				elif ch.is_valid_int() and ch != "0":
+					portals[ch] = _make_socket(level_root, "Enchufe" + "ABCDEFGHI"[int(ch) - 1], center)
+					if String(meta.get("lobby", "")) == "true":
+						# En el lobby son solo para moverse: ni expulsan ni se quedan en espera
+						portals[ch].set("stay_time", 0.0)
+						portals[ch].set("reentry_cooldown", 0.0)
+				elif ch == "N":
+					var index: int = _terminal_order().find(Vector2i(x, y))
+					var level_terminal: Node2D = load(SCENES["X"]).instantiate()
+					level_terminal.set_script(load("res://scripts/level/level_terminal.gd"))
+					level_terminal.set("level_index", index)
+					level_terminal.name = "TerminalNivel%d" % (index + 1)
+					level_terminal.position = Vector2(center.x, (y + 1) * TILE)
+					level_root.add_child(level_terminal)
+					level_terminal.owner = level_root
+				elif ch == "x":
+					counters["x"] = counters.get("x", 0) + 1
+					var dead := _add_scripted(level_root, "Node2D", "TerminalMuerta%d" % counters["x"], "res://scripts/level/broken_terminal.gd") as Node2D
+					dead.position = Vector2(center.x, (y + 1) * TILE)
+					# Una apagada, una rota; las rotas se tuercen a un lado y a otro
+					dead.set("broken", counters["x"] % 2 == 0)
+					dead.set("tilt", 0.16 if counters["x"] % 4 == 0 else -0.14)
+				elif ch == "n":
+					counters["n"] = counters.get("n", 0) + 1
+					var hack := _add_scripted(level_root, "Area2D", "Nodo%d" % counters["n"], LEVEL_SCRIPTS["node"]) as Node2D
+					hack.position = center
+				elif ch == "s":
+					counters["s"] = counters.get("s", 0) + 1
+					var save := _add_scripted(level_root, "Area2D", "PuntoGuardado%d" % counters["s"], LEVEL_SCRIPTS["checkpoint"]) as Node2D
+					save.position = Vector2(center.x, (y + 1) * TILE)
+
+	# Los enchufes se enlazan en anillo por su número: dos son una pareja de ida
+	# y vuelta; con más, el clic derecho los va recorriendo en orden
+	# Cabecera "broken_sockets: 2,3": esos nacen averiados hasta que el virus los toca
+	for number in String(meta.get("broken_sockets", "")).split(",", false):
+		if portals.has(number.strip_edges()):
+			portals[number.strip_edges()].set("broken", true)
+	var ring := portals.keys()
+	ring.sort()
+	if ring.size() >= 2:
+		for i in ring.size():
+			portals[ring[i]].set("destination", portals[ring[(i + 1) % ring.size()]])
+
+	_spawn_doors_and_switches(level_root, meta)
+
+
+## Celdas con terminal de nivel, en el orden en que se numeran: primero el piso
+## de abajo y, dentro de cada piso, de izquierda a derecha.
+func _terminal_order() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if _by_columns:
+		for x in _width:
+			for y in range(_height - 1, -1, -1):
+				if _at(x, y) == "N":
+					cells.append(Vector2i(x, y))
+		return cells
+	for y in range(_height - 1, -1, -1):
+		for x in _width:
+			if _at(x, y) == "N":
+				cells.append(Vector2i(x, y))
+	return cells
+
+
+## Compuertas (cada grupo de celdas contiguas con la misma letra es una) y sus interruptores.
+func _spawn_doors_and_switches(level_root: Node, meta: Dictionary) -> void:
+	var doors := {} # letra -> nombres de las compuertas con esa letra
+	var visited := {}
+	for y in _height:
+		for x in _width:
+			var ch := _at(x, y)
+			if not DOOR_CHARS.contains(ch) or visited.has(Vector2i(x, y)):
+				continue
+			# Rectángulo que ocupan las celdas contiguas de esta letra
+			var area := Rect2i(x, y, 1, 1)
+			var pending: Array[Vector2i] = [Vector2i(x, y)]
+			while not pending.is_empty():
+				var cell: Vector2i = pending.pop_back()
+				if visited.has(cell) or _at(cell.x, cell.y) != ch:
+					continue
+				visited[cell] = true
+				area = area.merge(Rect2i(cell, Vector2i.ONE))
+				for step in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+					pending.append(cell + step)
+
+			var names: Array = doors.get(ch, [])
+			var door_name := "Sello" if ch == "z" else "Compuerta_%s" % ch
+			if not names.is_empty():
+				door_name += str(names.size() + 1)
+			var door := _add_scripted(level_root, "StaticBody2D", door_name, LEVEL_SCRIPTS["door"]) as Node2D
+			door.position = (Vector2(area.position) + Vector2(area.size) * 0.5) * TILE
+			door.set("size", Vector2(area.size) * TILE)
+			door.set("opens_with_all_nodes", ch == "z")
+			names.append(door_name)
+			doors[ch] = names
+
+	for y in _height:
+		for x in _width:
+			var ch := _at(x, y)
+			if not SWITCH_CHARS.contains(ch):
+				continue
+			var switch := _add_scripted(level_root, "Area2D", "Interruptor_%s" % ch, LEVEL_SCRIPTS["switch"]) as Node2D
+			# Formato de la cabecera: "role <PAPEL>", "shot" o "touch" (por defecto)
+			var spec := String(meta.get("switch %s" % ch, "touch")).split(" ", false)
+			var mode: int = {"role": 0, "shot": 1, "touch": 2}.get(spec[0], 2)
+			switch.set("mode", mode)
+			if mode == 0 and spec.size() > 1:
+				switch.set("required_role", spec[1])
+			# La placa (role) va a ras de suelo; la diana y la palanca, centradas en su celda
+			var switch_y := (y + 1.0) * TILE if mode == 0 else (y + 0.5) * TILE
+			switch.position = Vector2(x * TILE + TILE * 0.5, switch_y)
+			var paths: Array[NodePath] = []
+			for door_name: String in doors.get(ch.to_lower(), []):
+				paths.append(NodePath("../" + door_name))
+			switch.set("doors", paths)
+
+
+## Distancia del origen de un enemigo a la base de su colisión con el terreno.
+func _feet(node: Node) -> float:
+	var collider := node.get_node_or_null("TerrainCollision") as CollisionShape2D
+	if collider == null or collider.shape == null:
+		return TILE * 0.5
+	return collider.position.y + collider.shape.get_rect().end.y * collider.scale.y
+
+
+func _make_socket(level_root: Node, socket_name: String, center: Vector2) -> Area2D:
+	var socket: Area2D = load("res://scenes/level/power_socket.tscn").instantiate()
+	socket.name = socket_name
+	socket.position = center
+	level_root.add_child(socket)
+	socket.owner = level_root
+	return socket
