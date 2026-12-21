@@ -24,7 +24,8 @@ extends State
 ## (o donde ha acabado, si aquello era una plataforma pequeña): es lo que hace
 ## falta en los niveles donde los enemigos llegan montados en una cinta.
 ## También se desactiva, sin tocar la escena del enemigo, metiéndolo en el grupo
-## [constant STAY_GROUP] (pestaña Nodo > Grupos).
+## [constant STAY_GROUP] (pestaña Nodo > Grupos), o para todo un nivel con un
+## nodo LevelSettings en la escena del nivel.
 @export var return_home: bool = true
 ## Suelo seguido, en píxeles, que tiene que haber donde vio al jugador para
 ## quedarse a patrullar allí. Menos que eso es una plataforma pequeña.
@@ -214,7 +215,11 @@ func _has_floor_ahead(body: CharacterBody2D) -> bool:
 
 func _returns_home() -> bool:
 	var enemy := state_machine.get_parent() if state_machine else null
-	return return_home and not (enemy and enemy.is_in_group(STAY_GROUP))
+	if not return_home or (enemy and enemy.is_in_group(STAY_GROUP)):
+		return false
+	# El nivel puede quitárselo a todos sus enemigos (nodo LevelSettings)
+	var settings := LevelSettings.of(self)
+	return settings == null or settings.enemies_return_home
 
 
 ## Sin vuelta al puesto: su zona pasa a ser donde vio al jugador por última vez.
