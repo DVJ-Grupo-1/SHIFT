@@ -26,6 +26,12 @@ const POSSESSED_COLOR := Color(0.45, 0.95, 1.0)
 @export var vision_range := 170.0
 @export_range(1.0, 360.0) var vision_angle := 80.0
 @export var ray_step := 2.0
+## Cono de foco: hacia donde mira ve hasta esta distancia, más lejos que el
+## resto de su visión (pensado para la visión de 360° de las torretas, cuyo
+## cañón marca hacia dónde mira). 0 = sin foco.
+@export var focus_range := 0.0
+## Apertura del cono de foco, en grados.
+@export_range(1.0, 180.0) var focus_angle := 50.0
 ## Atajo para mirar a derecha/izquierda; internamente se usa [member facing_angle].
 @export var facing_right := true:
 	set(value):
@@ -94,6 +100,10 @@ var _track_motion := Vector2.ZERO
 var debug_rays: Array[Dictionary] = []
 
 var _light: PointLight2D
+## Luz del cono de foco (solo si hay [member focus_range]); se suma a la otra
+## dentro del círculo, por eso va más floja.
+const FOCUS_LIGHT_ENERGY := 0.7
+var _focus_light: PointLight2D
 var _indicator: AlertIndicator
 var _is_dead := false
 var _was_seeing := false
@@ -221,8 +231,8 @@ func _in_sight(target: Node2D, max_range: float) -> bool:
 	var origin := vision_origin.global_position
 	var to_target := target.global_position - origin
 
-	# 1. Distancia
-	if to_target.length() > max_range:
+	# 1. Distancia (dentro del cono de foco llega más lejos, en la misma proporción)
+	if to_target.length() > max_range * _reach_at(to_target.angle()) / vision_range:
 		return false
 
 	# 2. Ángulo (con 360° no hay punto ciego; pegado al enemigo tampoco)
@@ -233,6 +243,14 @@ func _in_sight(target: Node2D, max_range: float) -> bool:
 
 	# 3. Línea de visión
 	return _has_line_of_sight(origin, target.global_position)
+
+
+## Alcance de la visión en la dirección [param angle] (global): el del cono de
+## foco si cae dentro de él, el normal si no.
+func _reach_at(angle: float) -> float:
+	if focus_range > vision_range and absf(angle_difference(facing_angle, angle)) <= deg_to_rad(focus_angle * 0.5):
+		return focus_range
+	return vision_range
 
 
 ## Rayo hasta [param to]. Las plataformas atravesables (one-way) no tapan la
@@ -275,7 +293,9 @@ func update_detection(target: Node2D, delta: float) -> void:
 
 	if can_see_target(target):
 		last_seen_position = target.global_position
-		var closeness := 1.0 - clampf(vision_origin.global_position.distance_to(target.global_position) / vision_range, 0.0, 1.0)
+		var to_target := target.global_position - vision_origin.global_position
+		# Al fondo del cono de foco tarda lo mismo que en el borde del círculo
+		var closeness := 1.0 - clampf(to_target.length() / _reach_at(to_target.angle()), 0.0, 1.0)
 		detection_progress += delta * lerpf(1.0, close_range_boost, closeness)
 		_set_awareness(Awareness.SUSPICIOUS)
 	else:
@@ -351,10 +371,11 @@ func _on_owner_died() -> void:
 	_is_dead = true
 	_set_awareness(Awareness.CALM)
 	_indicator.visible = false
-	if _light:
-		var tween := create_tween()
-		tween.tween_property(_light, "energy", 0.0, 0.3)
-		tween.tween_callback(_light.hide)
+	for light: PointLight2D in [_light, _focus_light]:
+		if light:
+			var tween := create_tween()
+			tween.tween_property(light, "energy", 0.0, 0.3)
+			tween.tween_callback(light.hide)
 
 
 # --- Origen de la visión -----------------------------------------------------
@@ -407,6 +428,8 @@ func _place_eye() -> void:
 		vision_origin.position = eye
 		if _light:
 			_light.position = eye
+		if _focus_light:
+			_focus_light.position = eye
 
 
 # --- Luz -------------------------------------------------------------------
@@ -425,6 +448,18 @@ func _create_light() -> void:
 	_light.shadow_filter = Light2D.SHADOW_FILTER_NONE # sombras de borde nítido
 	_light.position = vision_origin.position
 	add_child(_light)
+	if focus_range > vision_range:
+		# El cono de foco se ve: una segunda luz, más larga, hacia donde mira
+		_focus_light = PointLight2D.new()
+		_focus_light.texture = LightTextures.cone(focus_angle, focus_range, near_radius)
+		_focus_light.texture_scale = 1.0
+		_focus_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_focus_light.color = CALM_COLOR
+		_focus_light.energy = light_energy * FOCUS_LIGHT_ENERGY
+		_focus_light.shadow_enabled = light_shadows
+		_focus_light.shadow_filter = Light2D.SHADOW_FILTER_NONE
+		_focus_light.position = vision_origin.position
+		add_child(_focus_light)
 
 
 func _update_light(delta: float) -> void:
@@ -449,6 +484,11 @@ func _update_light(delta: float) -> void:
 	# En alerta la luz crece igual que el rango de persecución
 	var reach := vision_range * (chase_range_multiplier if awareness == Awareness.ALERT else 1.0)
 	_light.texture_scale = lerpf(_light.texture_scale, reach / vision_range, blend)
+	if _focus_light:
+		_focus_light.global_rotation = facing_angle
+		_focus_light.energy = _light.energy * FOCUS_LIGHT_ENERGY
+		_focus_light.color = _light.color
+		_focus_light.texture_scale = _light.texture_scale
 
 
 # --- Depuración ------------------------------------------------------------
@@ -472,7 +512,7 @@ func calculate_visibility() -> PackedVector2Array:
 	var angle := -half_angle
 	while angle <= last_angle:
 		var direction := Vector2.RIGHT.rotated(facing_angle + angle)
-		var endpoint := origin + direction * vision_range
+		var endpoint := origin + direction * _reach_at(facing_angle + angle)
 
 		# Igual que al detectar (_has_line_of_sight): mirando hacia arriba, las
 		# plataformas atravesables no tapan, así lo pintado es lo que de verdad ve
