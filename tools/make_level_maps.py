@@ -329,11 +329,8 @@ def lobby():
         m.put(x, 16, "v")
     m.rect(71, 16, 71, 19)
     m.put(70, 19, "4")
-    m.put(57, 19, "N")
-    m.put(63, 25, "N")
-    m.put(70, 25, "N")
-    m.put(77, 25, "N")
-    m.put(82, 19, "N")
+    for x, y in ((57, 19), (63, 25), (70, 25), (77, 25), (82, 19), (84, 25)):
+        m.put(x, y, "N")                         # niveles 6 a 11
     m.put(56, 15, "====")
     m.put(77, 15, "====")
     for x in (56, 74, 82):
@@ -349,12 +346,11 @@ def lobby():
     m.put(104, 14, "=" * 6)
     m.rect(111, 10, 118, 11)
     m.rect(116, 8, 118, 9)
-    m.put(89, 25, "N")
-    m.put(93, 19, "N")
-    m.put(99, 16, "N")
-    m.put(105, 13, "N")
-    m.put(112, 9, "N")
-    m.put(118, 7, "N")
+    # Sitio guardado para «Arena» (nivel 12, sin acabar): cuando exista, cambia esta
+    # x por N y añade el nivel a secuencia_niveles.tres detrás de NivelH1
+    m.put(89, 25, "x")
+    for x, y in ((93, 19), (99, 16), (105, 13), (112, 9), (118, 7)):
+        m.put(x, y, "N")                         # niveles 12 a 16, subiendo hasta el último
     m.put(101, 23, "===")
     m.put(108, 21, "===")
     # Cumbre (reto): desde el último nivel, hacia arriba entre barreras láser
@@ -373,12 +369,9 @@ def lobby():
     m.put(118, 25, "6")
     # Sótano de pinchos sin corriente bajo el puente: el virus los pisa sin más
     m.put(41, 25, "w" * 5)
-    # --- Terminales apagadas o rotas: sitio para niveles que aún no existen ---
-    for x, y in ((33, -1), (38, 25), (48, 25), (114, 9)):
+    # --- Terminales apagadas o rotas, de adorno, fuera del camino ---
+    for x, y in ((33, -1), (38, 25), (48, 25)):
         m.put(x, y, "x")
-    # Las que ya se han estrenado (antes apagadas): niveles hechos a mano por el equipo
-    for x, y in ((56, 25), (84, 25), (77, 19), (95, 25), (101, 25), (107, 25)):
-        m.put(x, y, "N")
     m.rect(0, -12, 0, 29)
     m.rect(119, -12, 119, 29)
     m.save("lobby", [
