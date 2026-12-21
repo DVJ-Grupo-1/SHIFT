@@ -1,0 +1,35 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/level/metal_crate.gd" id="1_crate"]
+[ext_resource type="Texture2D" uid="uid://ckpfuwls4er5" path="res://art/tilesets/objects/spritesheet (1).png" id="2_sheet"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_crate"]
+friction = 0.0
+bounce = 0.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_crate"]
+size = Vector2(30, 31)
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_crate"]
+polygon = PackedVector2Array(-15, -15, 15, -15, 15, 16, -15, 16)
+
+[node name="CajaMetal" type="RigidBody2D"]
+collision_layer = 1
+collision_mask = 1
+mass = 60.0
+physics_material_override = SubResource("PhysicsMaterial_crate")
+lock_rotation = true
+script = ExtResource("1_crate")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+texture = ExtResource("2_sheet")
+region_enabled = true
+region_rect = Rect2(0, 112, 32, 32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 0.5)
+shape = SubResource("RectangleShape2D_crate")
+
+[node name="LightOccluder2D" type="LightOccluder2D" parent="."]
+occluder = SubResource("OccluderPolygon2D_crate")
