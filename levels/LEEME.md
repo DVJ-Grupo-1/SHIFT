@@ -17,6 +17,9 @@ El orden está en `secuencia_niveles.tres`. Ábrelo en el inspector y edita la l
 El lobby (`lobby.tscn`, generado desde `tools/levels/lobby.txt`) tiene una terminal por nivel:
 la primera `N` del mapa lleva al primer nivel de la lista, la segunda al segundo, etc. Si añades
 niveles a la lista, añade también una `N` al mapa del lobby y regenera.
+Las terminales de los niveles obligatorios están a la vista, en el camino; las de los opcionales están
+escondidas (cámaras a las que se entra por una plataforma atravesable del suelo o del techo) o detrás de
+púas y prensas. Al añadir o mover una, recuerda que se numeran de izquierda a derecha.
 
 ## Añadir un nivel hecho a mano
 1. Crea la escena con un `Prota` y los enemigos que quieras (sin enemigos, la terminal está
