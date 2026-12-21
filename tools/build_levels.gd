@@ -76,7 +76,8 @@ const TILE := 16
 const SRC := 8
 
 # --- Tiles del atlas -----------------------------------------------------------
-const FILL := Vector2i(1, 0)            # relleno de muro, sin borde
+const FILL := Vector2i(1, 0)            # relleno de muro, sin borde (con rejilla)
+const FILL_PLAIN := Vector2i(0, 0)      # relleno de muro liso
 const CEILING := Vector2i(1, 1)
 const FLOOR := Vector2i(1, 3)
 const WALL_LEFT := Vector2i(0, 2)       # pared con el interior a su derecha
@@ -101,6 +102,17 @@ const SRC_TECH := 1       # art/tilesets/industrial/1_Industrial_Tileset_1B.png 
 const SRC_SILHOUETTE := 4 # art/tilesets/industrial/2_Industrial_Tileset_1B_Background.png (siluetas azules)
 const SRC_FACTORY := 9    # art/tilesets/objects/spritesheet (1).png (paneles y franjas de aviso)
 const SKY_TEXTURE := "res://art/tilesets/industrial/3_Far_Background_Tile.png"
+# Piezas de los bloques de la fábrica (ver _factory_tile)
+const FACTORY_STRIPES := 0
+const FACTORY_PANEL := 1
+const FACTORY_BEAM := 2
+const FACTORY_STRIPES_TILE := Vector2i(10, 2)   # franjas de aviso, 2x2
+const FACTORY_BEAM_TILE := Vector2i(8, 8)       # viga, 2x1
+const FACTORY_CRATE := Vector2i(0, 13)          # caja pequeña, 1x1 (dos modelos, uno bajo otro)
+# Paneles de 2x2: liso con remaches, liso ancho, con marco, y con escuadra
+const FACTORY_PANELS: Array[Vector2i] = [Vector2i(2, 0), Vector2i(8, 4), Vector2i(6, 13), Vector2i(10, 15), Vector2i(0, 0)]
+# [tope del sorteo sobre 100, índice en FACTORY_PANELS]
+const FACTORY_PANEL_ODDS := [[46, 0], [70, 1], [84, 2], [94, 3], [100, 4]]
 const CONVEYOR_BELT := Vector2i(0, 2)     # tramo de cinta
 const CONVEYOR_END := Vector2i(1, 2)      # remate derecho (el izquierdo, volteado)
 const STYLES := ["base", "tech", "fabrica", "exterior"]
@@ -328,6 +340,27 @@ func _style_at(x: int) -> String:
 	return "base"
 
 
+## Familia de bloques de una columna: los estilos que comparten tileset.
+func _family_at(x: int) -> String:
+	var style := _style_at(clampi(x, 0, _width - 1))
+	return "tech" if style == "exterior" else style
+
+
+## ¿Hay en (x, y) un bloque macizo del mismo material que el de la columna
+## [param from_x]? En el cambio de zona cada material cierra su propio borde,
+## en vez de fundirse con el del tileset vecino (las piezas no casan).
+func _joined(from_x: int, x: int, y: int) -> bool:
+	return _solid(x, y) and _family_at(x) == _family_at(from_x)
+
+
+## Número fijo y de aspecto aleatorio para la celda (x, y): reparte variantes
+## de un tile sin que se note el patrón y da siempre el mismo resultado.
+func _noise(x: int, y: int) -> int:
+	var h := (x * 374761393 + y * 668265263) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return h ^ (h >> 16)
+
+
 ## Celdas macizas seguidas que tiene encima (0 = es la superficie).
 func _depth(x: int, y: int) -> int:
 	var depth := 0
@@ -341,10 +374,18 @@ func _depth(x: int, y: int) -> int:
 func _tech_tile(x: int, y: int) -> Vector2i:
 	var depth := _depth(x, y)
 	var air_below := not _solid(x, y + 1)
+	# Muro del borde del mapa de 1 de grosor: con las piezas de canto salía la
+	# misma válvula repetida de arriba abajo. Se pinta como media columna
+	# metálica que asoma por el borde, con un anillo de luces de vez en cuando
+	if depth > 0 and not air_below:
+		if x == _width - 1 and not _solid(x - 1, y):
+			return Vector2i(6, 5 if depth % 7 == 3 else 4)
+		if x == 0 and not _solid(x + 1, y):
+			return Vector2i(7, 5 if depth % 7 == 3 else 4)
 	var column := 1 + (x % 4)
-	if not _solid(x - 1, y):
+	if not _joined(x, x - 1, y):
 		column = 0
-	elif not _solid(x + 1, y):
+	elif not _joined(x, x + 1, y):
 		column = 5
 	if depth == 0 and not air_below and not _solid(x, y + 2):
 		return Vector2i(column, 0)
@@ -359,12 +400,53 @@ func _tech_tile(x: int, y: int) -> Vector2i:
 	return Vector2i(column, 4 + (depth % 2))
 
 
-## Paneles remachados, con franjas de aviso en las dos filas de arriba.
+## Bloques de la fábrica. El tileset no trae bordes ni esquinas: son piezas
+## de 2x2 (paneles remachados, franjas de aviso) y vigas de 2x1. Cada celda se
+## pinta como el cuarto que le toca de una pieza entera, para no cortar ninguna:
+## - las dos filas de arriba de un bloque, franjas de aviso;
+## - debajo, paneles de 2x2, de varios modelos repartidos sin patrón;
+## - una fila suelta (bloque de 1 de grosor, o la que sobra abajo si el grosor
+##   es impar), una viga;
+## - una columna suelta (sin pareja para completar la pieza), cajas pequeñas.
 func _factory_tile(x: int, y: int) -> Vector2i:
+	var half := x % 2
+	var partner := x + 1 - 2 * half
+	var mine := _factory_slot(x, y)
+	if mine.x == FACTORY_BEAM:
+		return FACTORY_BEAM_TILE + Vector2i(half, 0) if _factory_slot(partner, y).x == FACTORY_BEAM else FACTORY_CRATE
+	# La pareja tiene que estar en la misma fila de la misma clase de pieza
+	if _factory_slot(partner, y) != mine:
+		return FACTORY_CRATE + Vector2i(0, (x + y) % 2)
+	if mine.x == FACTORY_STRIPES:
+		return FACTORY_STRIPES_TILE + Vector2i(half, mine.y)
+	# Panel: el modelo se elige por pieza (no por celda), con la fila de arriba
+	# de la pieza como referencia
+	var roll := _noise(x >> 1, y - mine.y) % 100
+	var panel := FACTORY_PANELS[0]
+	for option: Array in FACTORY_PANEL_ODDS:
+		if roll < option[0]:
+			panel = FACTORY_PANELS[option[1]]
+			break
+	return panel + Vector2i(half, mine.y)
+
+
+## Qué le toca a la celda (x, y) dentro de su bloque de fábrica:
+## (clase de pieza, fila dentro de la pieza). (-1, 0) si no es de la fábrica.
+func _factory_slot(x: int, y: int) -> Vector2i:
+	if not _solid(x, y) or _family_at(x) != "fabrica":
+		return Vector2i(-1, 0)
 	var depth := _depth(x, y)
-	if depth < 2:
-		return Vector2i(10 + (x % 2), 2 + depth)
-	return Vector2i(x % 2, depth % 2)
+	var below := 0
+	while below < 64 and _solid(x, y + below + 1) and y + below + 1 < _height:
+		below += 1
+	var thickness := depth + 1 + below
+	# El borde de arriba del mapa no es una superficie: allí no hay franjas
+	var capped := y - depth > 0
+	if thickness == 1 or (thickness % 2 == 1 and below == 0):
+		return Vector2i(FACTORY_BEAM, 0)
+	if capped and depth < 2:
+		return Vector2i(FACTORY_STRIPES, depth)
+	return Vector2i(FACTORY_PANEL, (depth if capped else depth + (y - depth)) % 2)
 
 
 ## Fondo de una celda de aire según el estilo de su zona.
@@ -604,8 +686,8 @@ func _paint(background: TileMapLayer, ground: TileMapLayer) -> void:
 func _wall_tile(x: int, y: int) -> Vector2i:
 	var up := not _solid(x, y - 1)
 	var down := not _solid(x, y + 1)
-	var left := not _solid(x - 1, y)
-	var right := not _solid(x + 1, y)
+	var left := not _joined(x, x - 1, y)
+	var right := not _joined(x, x + 1, y)
 
 	if (up and down) or (left and right):
 		return BLOCK
@@ -626,15 +708,17 @@ func _wall_tile(x: int, y: int) -> Vector2i:
 	if left:
 		return WALL_RIGHT
 	# Sin aire en los lados: mira las diagonales para las esquinas interiores
-	if not _solid(x + 1, y + 1):
+	if not _joined(x, x + 1, y + 1):
 		return INNER["se"]
-	if not _solid(x - 1, y + 1):
+	if not _joined(x, x - 1, y + 1):
 		return INNER["sw"]
-	if not _solid(x + 1, y - 1):
+	if not _joined(x, x + 1, y - 1):
 		return INNER["ne"]
-	if not _solid(x - 1, y - 1):
+	if not _joined(x, x - 1, y - 1):
 		return INNER["nw"]
-	return FILL
+	# Interior: casi todo liso, con rejillas salpicadas para que un muro grande
+	# no sea la misma baldosa repetida
+	return FILL if _noise(x, y) % 100 < 22 else FILL_PLAIN
 
 
 # --- Entidades -----------------------------------------------------------------

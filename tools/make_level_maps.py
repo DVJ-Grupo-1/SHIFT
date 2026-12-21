@@ -263,8 +263,15 @@ def lobby():
 
     Las terminales de los niveles obligatorios están a la vista, en el camino.
     Las de los opcionales hay que buscarlas: están en cámaras escondidas (se
-    entra por una plataforma atravesable del suelo o del techo) o detrás de
-    púas y prensas. Ojo al moverlas: se numeran de izquierda a derecha."""
+    entra por una plataforma atravesable del suelo o del techo) o al otro lado
+    de púas y prensas. Ojo al moverlas: se numeran de izquierda a derecha.
+
+    Dos reglas de dibujo:
+    - Una terminal va siempre en suelo firme, con dos baldosas libres a cada
+      lado. La trampa se pone en el camino, nunca debajo ni pegada.
+    - Los bloques de la fábrica son piezas de 2x2: sus muros y suelos empiezan
+      en columna y fila pares y miden un número par de baldosas, para que el
+      generador no tenga que cortar ninguna pieza."""
     m = Map(120, 42)
     m.oy = 12                                    # 12 filas de altura extra por arriba
     m.rect(0, 26, 119, 29)                       # suelo de todo el lobby
@@ -281,15 +288,16 @@ def lobby():
     m.put(4, 25, "P")
     m.put(7, 25, "N")                            # 1 Primer Contacto
     m.put(13, 25, "N")                           # 2 Paciente Cero
-    m.put(32, 19, "N")                           # 6 El Pozo
+    m.put(33, 19, "N")                           # 6 El Pozo
     # Cámara escondida bajo la terraza alta: se baja por la plataforma del suelo.
     # Dentro, tres opcionales separados por púas (3 Galería de Tiro, 4 Fuego
     # Cruzado, 5 Visita Guiada)
-    m.rect(23, 22, 32, 25, ".")
-    m.put(23, 20, "==")
-    m.put(23, 21, "..")
-    m.put(23, 23, "==")
-    m.put(24, 25, "N.^^N^^N")
+    m.rect(24, 22, 33, 25, ".")
+    m.put(24, 20, "==")
+    m.put(24, 21, "..")
+    m.put(24, 23, "==")
+    for x in (26, 29, 32):
+        m.put(x, 25, "N")
     for x, y in ((4, 11), (10, 11), (16, 8), (24, 5), (30, 5)):
         m.put(x, y, "L")
     # --- Desván (reto): sobre el techo del arranque, un pasillo de púas que se
@@ -308,12 +316,12 @@ def lobby():
     # --- Puente al aire libre: sin techo, con una cinta y un mirador ---
     m.rect(36, 20, 51, 21)
     m.put(41, 20, ">" * 6)
-    m.put(37, 20, "==")
-    m.put(37, 21, "..")
-    m.put(49, 20, "==")
-    m.put(49, 21, "..")
-    m.put(37, 23, "==")
-    m.put(49, 23, "==")
+    m.put(36, 20, "==")
+    m.put(36, 21, "..")
+    m.put(50, 20, "==")
+    m.put(50, 21, "..")
+    m.put(36, 23, "==")
+    m.put(50, 23, "==")
     # Mirador (reto): escalada por plataformas sueltas hasta lo más alto
     m.put(39, 15, "===")
     m.put(46, 11, "===")
@@ -329,35 +337,37 @@ def lobby():
     # --- Fábrica: pasarela arriba, sótano abajo y la cinta de las prensas en medio ---
     m.rect(54, -12, 87, 3)
     m.rect(54, 20, 59, 21)
-    m.rect(62, 20, 71, 21)
-    m.put(62, 20, ">" * 10)
-    m.rect(74, 20, 85, 21)
+    m.rect(62, 20, 75, 21)
+    m.put(62, 20, ">" * 6)
+    m.rect(78, 20, 85, 21)
     m.put(60, 23, "==")
-    m.put(72, 23, "==")
-    # Prensas (reto): la cinta arrastra hacia el enchufe por debajo de las tres
-    m.rect(62, 13, 71, 15)
-    for x in (62, 65, 68):
-        m.put(x, 16, "v")
-    m.rect(71, 16, 71, 19)
-    m.put(70, 19, "4")
+    m.put(76, 23, "==")
     m.put(57, 19, "N")                           # 7 El Núcleo, en la pasarela
-    # Opcionales de la fábrica, cada uno detrás de su trampa:
-    m.put(58, 25, "N^^^")                        # 8 Calentamiento: púas bajo la bajada al sótano
-    m.put(67, 19, "N")                           # 9 Prensa Hidráulica: entre la 2.ª y la 3.ª prensa
-    m.put(62, 25, "^" * 10)                      # 10 Que No Caiga: una repisa sobre un lecho de púas
-    m.put(68, 24, "==")
-    m.put(69, 23, "N")
-    m.put(75, 25, "^^^.N.^^^")                   # 11 Dientes de Sierra: entre dos hileras de púas
+    # Prensas (reto): la cinta arrastra por debajo de las dos hasta un rincón
+    # cerrado, donde esperan el enchufe y 9 Prensa Hidráulica
+    m.rect(62, 12, 67, 15)
+    for x in (62, 65):
+        m.put(x, 16, "v")
+    m.rect(74, 16, 75, 19)
+    m.put(70, 19, "N")
+    m.put(72, 19, "4")
+    # Sótano: tres rellanos separados por púas. A los dos primeros se llega
+    # dejándose caer desde las bajadas (8 Calentamiento y 10 Que No Caiga) y al
+    # último saltando desde la segunda (11 Dientes de Sierra)
+    m.put(58, 25, "N")
+    m.put(62, 25, "^" * 5)
+    m.put(71, 25, "N")
+    m.put(75, 25, "^" * 4)
+    m.put(81, 25, "N")
     # 12 Bloque de Celdas: una celda dentro del techo, al final de una escalada
-    m.rect(78, 0, 85, 2, ".")
-    m.put(79, 3, "==")
-    m.put(82, 6, "==")
-    m.put(78, 9, "==")
-    m.put(82, 12, "==")
-    m.put(84, 2, "N")
+    m.rect(78, -2, 85, 1, ".")
+    m.put(80, 2, "==")
+    m.put(80, 3, "..")
+    for x, y in ((82, 17), (78, 14), (82, 11), (78, 8), (82, 5)):
+        m.put(x, y, "==")
+    m.put(84, 1, "N")
     m.put(56, 15, "====")
-    m.put(77, 15, "====")
-    for x in (56, 74, 84):
+    for x in (56, 70, 84):
         m.put(x, 4, "L")
     # --- Muro con puerta hacia el núcleo ---
     m.rect(86, 4, 87, 25)
@@ -373,11 +383,14 @@ def lobby():
     # Sitio guardado para «Arena» (sin acabar): cuando exista, cambia esta
     # x por N y añade el nivel a secuencia_niveles.tres detrás de NivelH1
     m.put(89, 25, "x")
-    m.put(93, 19, "N")                           # 13 Pared de Cristal
-    m.put(105, 13, "N")                          # 15 Dolor de Ruedas
+    m.put(92, 19, "N")                           # 13 Pared de Cristal
+    m.put(106, 13, "N")                          # 15 Dolor de Ruedas
     m.put(118, 7, "N")                           # 17 El Avispero, en lo más alto
-    m.put(95, 25, "^^^.N.^^^")                   # 14 Cintas Gemelas: en el suelo, entre púas
-    m.put(101, 23, "===")
+    # 14 Cintas Gemelas: un rellano en el suelo, con púas a los dos lados
+    m.put(95, 25, "^^^")
+    m.put(100, 25, "N")
+    m.put(104, 25, "^^^")
+    m.put(95, 22, "===")
     m.put(108, 21, "===")
     # Cumbre (reto): desde el último nivel, hacia arriba entre barreras láser
     m.put(111, 4, "==")
@@ -391,8 +404,8 @@ def lobby():
     m.put(88, -7, "====")
     m.put(89, -8, "5")
     # Foso (reto): púas delante del enchufe del fondo
-    m.put(111, 25, "^" * 5)
-    m.put(117, 25, "N")                          # 16 Nido de Torretas: al otro lado del foso
+    m.put(109, 25, "^" * 4)
+    m.put(115, 25, "N")                          # 16 Nido de Torretas: al otro lado del foso
     m.put(118, 25, "6")
     # Sótano de pinchos sin corriente bajo el puente: el virus los pisa sin más
     m.put(41, 25, "w" * 5)
