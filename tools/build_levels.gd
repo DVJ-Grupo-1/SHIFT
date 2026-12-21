@@ -229,6 +229,7 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	if meta.has("darkness"):
 		lighting.set("darkness", Color(0.2, 0.22, 0.34).lerp(Color.WHITE, clampf(float(meta["darkness"]), 0.0, 1.0)))
 	camera.set("level_bounds", Rect2(0, 0, _width * TILE, _height * TILE))
+	_add_bounds(level_root)
 
 	_spawn_entities(level_root, meta)
 	_spawn_machines(level_root, meta)
@@ -242,6 +243,37 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 	var error := ResourceSaver.save(packed, out)
 	print("%s -> %s (%dx%d) %s" % [map_path.get_file(), out, _width, _height, "OK" if error == OK else "ERROR %d" % error])
 	level_root.free()
+
+
+## Muros invisibles por fuera de los cuatro bordes del mapa. Donde el mapa no
+## tiene techo (zonas al aire libre) se podía saltar por encima del borde,
+## andar sobre el tejado de la sala de al lado y caerse fuera del nivel.
+func _add_bounds(level_root: Node) -> void:
+	var bounds := StaticBody2D.new()
+	bounds.name = "LimitesDelMapa"
+	# Las mismas capas que los tiles macizos (ver physics_layer_0 del TileSet)
+	bounds.collision_layer = 5
+	bounds.collision_mask = 0
+	level_root.add_child(bounds)
+	bounds.owner = level_root
+	var size := Vector2(_width * TILE, _height * TILE)
+	var thick := 64.0
+	var sides := {
+		"Arriba": Rect2(-thick, -thick, size.x + thick * 2.0, thick),
+		"Abajo": Rect2(-thick, size.y, size.x + thick * 2.0, thick),
+		"Izquierda": Rect2(-thick, 0.0, thick, size.y),
+		"Derecha": Rect2(size.x, 0.0, thick, size.y),
+	}
+	for side: String in sides:
+		var rect: Rect2 = sides[side]
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		var collision := CollisionShape2D.new()
+		collision.name = side
+		collision.shape = shape
+		collision.position = rect.get_center()
+		bounds.add_child(collision)
+		collision.owner = level_root
 
 
 func _add_layer(level_root: Node, layer_name: String, tile_set: TileSet, z: int) -> TileMapLayer:

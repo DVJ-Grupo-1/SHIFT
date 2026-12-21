@@ -1,4 +1,5 @@
 # name: Primer contacto
+# OJO, retocado a mano en la escena, el robot de la rueda (R) nace encima de las púas (columna 17) para enseñar que las pisa sin daño. El mapa no puede poner dos piezas en una celda, así que al regenerar hay que volver a moverlo
 ##############################
 #..L.........L...........L...#
 #............................#
