@@ -34,6 +34,19 @@ class Map:
                 if 0 <= x < self.w and 0 <= y < self.h:
                     self.g[y][x] = ch
 
+    def widen(self, x, count):
+        """Alarga el mapa: mete `count` columnas nuevas en la x, copia de la que
+        hay ahí (solo bloques, plataformas y púas; lo demás queda en aire). Todo
+        lo que estaba de esa columna hacia la derecha se corre."""
+        keep = "#.=^w"
+        for row in self.g:
+            ch = row[x] if row[x] in keep else "."
+            row[x:x] = [ch] * count
+        self.w += count
+
+    def find(self, ch):
+        return [(x, y) for y, row in enumerate(self.g) for x, c in enumerate(row) if c == ch]
+
     def border(self):
         self.rect(0, 0, self.w - 1, 0)
         self.rect(0, self.h - 1, self.w - 1, self.h - 1)
@@ -288,7 +301,7 @@ def lobby():
     m.put(4, 25, "P")
     m.put(6, 25, "N")                            # 1 Primer Contacto
     m.put(10, 25, "N")                           # 2 Paciente Cero
-    m.put(30, 19, "N")                           # 6 El Pozo
+    m.put(31, 19, "N")                           # 6 El Pozo
     # Las terminales van separadas 5 baldosas o más y con 4 libres a su derecha:
     # ahí se escribe el récord del nivel y tiene que leerse entero.
     # Cámara escondida bajo la terraza alta: se baja por la plataforma del suelo.
@@ -297,7 +310,7 @@ def lobby():
     m.put(32, 20, "==")
     m.put(32, 21, "..")
     m.put(32, 23, "==")
-    for x in (24, 29):
+    for x in (25, 29):
         m.put(x, 25, "N")
     # Celda escondida en el techo, sobre la terraza media: se sube por una
     # escalera de plataformas y se entra por la del suelo (3 Galería de Tiro)
@@ -310,7 +323,10 @@ def lobby():
     # --- Desván (reto): sobre el techo del arranque, un pasillo de púas que se
     #     cruza de plataforma en plataforma. Se entra desde lo alto del mirador.
     m.rect(0, -12, 35, -9)
-    m.put(6, -1, "^" * 25)
+    m.put(8, -1, "^" * 23)
+    # Al fondo del pasillo, junto al enchufe: 10 Que No Caiga. Va marcada con Q
+    # porque no sigue el orden de izquierda a derecha (ver el final)
+    m.put(5, -1, "Q")
     for x in (27, 22, 17, 12, 7):
         m.put(x, -3, "==")
     m.put(2, -1, "3")
@@ -359,11 +375,10 @@ def lobby():
     m.put(70, 19, "N")
     m.put(72, 19, "4")
     # Sótano: tres rellanos separados por púas. A los dos primeros se llega
-    # dejándose caer desde las bajadas (8 Calentamiento y 10 Que No Caiga) y al
+    # dejándose caer desde las bajadas (8 Calentamiento; el segundo queda libre) y al
     # último saltando desde la segunda (11 Dientes de Sierra)
     m.put(58, 25, "N")
     m.put(62, 25, "^" * 5)
-    m.put(71, 25, "N")
     m.put(75, 25, "^" * 4)
     m.put(81, 25, "N")
     # 12 Bloque de Celdas: una celda dentro del techo, al final de una escalada
@@ -421,9 +436,21 @@ def lobby():
         m.put(x, y, "x")
     m.rect(0, -12, 0, 29)
     m.rect(119, -12, 119, 29)
+    # El arranque se alarga para que las terminales no queden apiñadas: 4 columnas
+    # en la terraza alta y su cámara, y 3 entre las dos primeras terminales. Todo
+    # lo de arriba está escrito con las coordenadas de antes de alargar
+    m.widen(27, 4)
+    m.widen(8, 3)
+    # Orden de las terminales: de izquierda a derecha (abajo primero en la misma
+    # columna), salvo la del desván, que es la décima
+    order = sorted(m.find("N"), key=lambda c: (c[0], -c[1]))
+    (attic,) = m.find("Q")
+    m.g[attic[1]][attic[0]] = "N"
+    order.insert(9, attic)
     m.save("lobby", [
         ("name", "Lobby"), ("lobby", "true"), ("terminal_order", "columns"),
-        ("zones", "35:base, 51:exterior, 87:fabrica, 999:tech"),
+        ("terminals", " ".join("%d,%d" % c for c in order)),
+        ("zones", "42:base, 58:exterior, 94:fabrica, 999:tech"),
         ("broken_sockets", "2,3,4,5,6"),
     ])
 

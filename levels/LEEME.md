@@ -19,7 +19,8 @@ la primera `N` del mapa lleva al primer nivel de la lista, la segunda al segundo
 niveles a la lista, añade también una `N` al mapa del lobby y regenera.
 Las terminales de los niveles obligatorios están a la vista, en el camino; las de los opcionales están
 escondidas (cámaras a las que se entra por una plataforma atravesable del suelo o del techo) o detrás de
-púas y prensas. Al añadir o mover una, recuerda que se numeran de izquierda a derecha.
+púas y prensas. Al añadir o mover una, recuerda que se numeran de izquierda a derecha; la del desván
+(Que No Caiga) es la excepción y por eso la receta escribe el orden entero en la cabecera `terminals`.
 
 ## Añadir un nivel hecho a mano
 1. Crea la escena con un `Prota` y los enemigos que quieras (sin enemigos, la terminal está

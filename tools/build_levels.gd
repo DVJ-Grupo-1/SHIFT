@@ -47,6 +47,8 @@ extends SceneTree
 ##                                    Estilos: base | tech | fabrica | exterior
 ##   # sign 12,5: TEXTO               cartel flotante centrado en la celda (columna, fila)
 ##   # piston_damage: 0               daño de los pistones del mapa (0 = solo chafan)
+##   # terminals: 6,37 13,37 ...      orden explícito de las terminales de nivel (columna,fila
+##                                    del mapa, contando desde 0), si no vale ninguna regla
 ##   # terminal_order: columns        las terminales de nivel (N) se numeran de izquierda a
 ##                                    derecha (y de abajo arriba en la misma columna), en vez
 ##                                    de piso a piso
@@ -148,6 +150,9 @@ var _height: int
 var _zones: Array = []
 ## Cabecera "terminal_order: columns".
 var _by_columns: bool = false
+## Cabecera "terminals: x,y x,y ...": orden explícito de las terminales de nivel
+## (columna y fila del mapa), para cuando no siguen ninguna de las dos reglas.
+var _terminal_cells: Array[Vector2i] = []
 ## Capa de los pinchos sin corriente (`w`); se crea con el primero.
 var _dry: TileMapLayer = null
 
@@ -213,6 +218,9 @@ func _build(map_path: String, tile_set: TileSet) -> void:
 
 	_read_zones(meta)
 	_by_columns = String(meta.get("terminal_order", "")) == "columns"
+	_terminal_cells.clear()
+	for pair in String(meta.get("terminals", "")).split(" ", false):
+		_terminal_cells.append(Vector2i(int(pair.get_slice(",", 0)), int(pair.get_slice(",", 1))))
 	_dry = null
 	var has_sky := false
 	for zone: Array in _zones:
@@ -841,6 +849,8 @@ func _spawn_entities(level_root: Node, meta: Dictionary) -> void:
 ## Celdas con terminal de nivel, en el orden en que se numeran: primero el piso
 ## de abajo y, dentro de cada piso, de izquierda a derecha.
 func _terminal_order() -> Array[Vector2i]:
+	if not _terminal_cells.is_empty():
+		return _terminal_cells
 	var cells: Array[Vector2i] = []
 	if _by_columns:
 		for x in _width:
