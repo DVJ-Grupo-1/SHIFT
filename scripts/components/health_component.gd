@@ -27,6 +27,8 @@ const CORPSE_COLOR := Color(0.27, 0.27, 0.33)
 
 var current_health: float
 var is_dead: bool = false
+## Fotograma de física en el que murió (-1 = vivo).
+var died_on_frame: int = -1
 
 
 func _ready() -> void:
@@ -44,8 +46,15 @@ func take_damage(amount: float) -> void:
 
 	if current_health == 0.0:
 		is_dead = true
+		died_on_frame = Engine.get_physics_frames()
 		died.emit()
 		_handle_death()
+
+
+## ¿Era ya un cuerpo muerto antes de este fotograma? El golpe que lo mata llega
+## en el mismo fotograma que la muerte: ese sí tiene que contar como impacto.
+func was_already_dead() -> bool:
+	return is_dead and died_on_frame != Engine.get_physics_frames()
 
 
 func heal(amount: float) -> void:
@@ -73,7 +82,12 @@ func _handle_death() -> void:
 		if body.is_in_group("TurretEnemy"):
 			FoamExplosion.spawn(self, body.global_position + Vector2(0.0, -8.0), color, 1.0, body)
 
-	if remove_owner_delay < 0.0 or body.is_in_group("player"):
+	if body.is_in_group("player"):
+		return
+	# Muerto ya no para ni recibe golpes: si se esperaba a apagar el cuerpo, las
+	# balas se estrellaban contra él mientras caía
+	_disable_combat(body)
+	if remove_owner_delay < 0.0:
 		return
 	# Los de suelo se desploman ya; los voladores caen por su cuenta
 	if leave_corpse and not body.is_in_group("TurretEnemy") and not Corpse.is_flyer(body):
@@ -89,6 +103,14 @@ func _handle_death() -> void:
 		tween.tween_callback(body.queue_free)
 		return
 	_leave_corpse(body)
+
+
+## Apaga las zonas de golpe del cuerpo (las que dan y las que reciben daño).
+func _disable_combat(body: Node2D) -> void:
+	for area in body.find_children("*", "Area2D", true, false):
+		if area is HurtboxComponent or area is HitboxComponent:
+			(area as Area2D).set_deferred("monitoring", false)
+			(area as Area2D).set_deferred("monitorable", false)
 
 
 ## Deja el cuerpo donde ha caído, apagado: oscuro, detrás de los vivos y sin

@@ -88,8 +88,12 @@ func _on_hitbox_area_entered(area: Area2D) -> void:
 	# Solo se destruye al golpear a alguien del bando contrario (ignora a quien lo disparó)
 	var hurtbox := area as HurtboxComponent
 	var team := _team()
-	if hurtbox and hurtbox.team and team and team.is_hostile_to(hurtbox.team):
-		_explode()
+	if hurtbox == null or hurtbox.team == null or team == null or not team.is_hostile_to(hurtbox.team):
+		return
+	# Un cuerpo ya muerto no para la bala: la deja pasar
+	if hurtbox.health and hurtbox.health.was_already_dead():
+		return
+	_explode()
 
 
 func _explode() -> void:

@@ -41,7 +41,9 @@ func _on_body_entered(_body: Node2D) -> void:
 func _on_hitbox_area_entered(area: Area2D) -> void:
 	# Solo se destruye si golpea a alguien del bando contrario (ignora a la propia torreta)
 	if area is HurtboxComponent and hitbox and is_instance_valid(hitbox.team):
-		if area.team and hitbox.team.is_hostile_to(area.team):
+		# Un cuerpo ya muerto no para la bola: la deja pasar
+		var dead: bool = area.health != null and area.health.was_already_dead()
+		if area.team and hitbox.team.is_hostile_to(area.team) and not dead:
 			_explode()
 
 func _explode() -> void:
