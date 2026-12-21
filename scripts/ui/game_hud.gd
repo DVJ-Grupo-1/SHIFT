@@ -169,6 +169,11 @@ func _update_disguise() -> void:
 
 
 func _update_alert() -> void:
+	# En el lobby no hay enemigos ni alarma: el indicador sobraba
+	var scene := get_tree().current_scene
+	_alert.visible = scene == null or not scene.is_in_group(LevelFlow.LOBBY_GROUP)
+	if not _alert.visible:
+		return
 	var director := get_tree().get_first_node_in_group(AlertDirector.GROUP) as AlertDirector
 	var text := "CALMA"
 	var color := UITheme.TEXT_DIM
