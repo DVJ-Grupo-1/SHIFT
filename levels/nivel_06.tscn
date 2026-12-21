@@ -13,7 +13,6 @@
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="15_6tigo"]
 [ext_resource type="Texture2D" uid="uid://c8wtawida7n11" path="res://art/tilesets/rp1/TileSet_RP1_Free (16x16).png" id="16_pusas"]
 [ext_resource type="Script" uid="uid://c83oehnvqr8bp" path="res://scripts/level/piston_trap.gd" id="17_n1ygs"]
-[ext_resource type="Script" uid="uid://capsysuehbcn" path="res://scripts/level/auto_door.gd" id="18_0e5on"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_vjd74"]
 texture = ExtResource("16_pusas")
@@ -626,34 +625,37 @@ position = Vector2(1553, 302)
 [node name="Piston1" type="Node2D" parent="." unique_id=1218857161]
 position = Vector2(192, 240)
 script = ExtResource("17_n1ygs")
+rest_time = 1.2
 
 [node name="Piston2" type="Node2D" parent="." unique_id=2010005998]
 position = Vector2(272, 240)
 script = ExtResource("17_n1ygs")
+rest_time = 1.2
 start_delay = 0.35
 
 [node name="Piston3" type="Node2D" parent="." unique_id=712056900]
 position = Vector2(352, 240)
 script = ExtResource("17_n1ygs")
+rest_time = 1.2
 start_delay = 0.7
 
 [node name="Piston4" type="Node2D" parent="." unique_id=80845166]
 position = Vector2(432, 240)
 script = ExtResource("17_n1ygs")
+rest_time = 1.2
 start_delay = 1.0499999999999998
 
 [node name="Piston5" type="Node2D" parent="." unique_id=710258337]
 position = Vector2(512, 240)
 script = ExtResource("17_n1ygs")
+rest_time = 1.0
+start_delay = 0.1
 
 [node name="Piston6" type="Node2D" parent="." unique_id=951232668]
 position = Vector2(592, 240)
 script = ExtResource("17_n1ygs")
+rest_time = 0.8
 start_delay = 0.35
-
-[node name="Puerta1" type="StaticBody2D" parent="." unique_id=1700521771]
-position = Vector2(742, 107)
-script = ExtResource("18_0e5on")
 
 [node name="TurretEnemy" parent="." unique_id=1264993006 instance=ExtResource("14_oj0ng")]
 position = Vector2(1343, 216)
