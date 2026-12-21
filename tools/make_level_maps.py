@@ -374,10 +374,10 @@ def lobby():
     # Sótano de pinchos sin corriente bajo el puente: el virus los pisa sin más
     m.put(41, 25, "w" * 5)
     # --- Terminales apagadas o rotas: sitio para niveles que aún no existen ---
-    for x, y in ((33, -1), (38, 25), (48, 25), (107, 25), (114, 9)):
+    for x, y in ((33, -1), (38, 25), (48, 25), (114, 9)):
         m.put(x, y, "x")
     # Las que ya se han estrenado (antes apagadas): niveles hechos a mano por el equipo
-    for x, y in ((56, 25), (84, 25), (77, 19), (95, 25), (101, 25)):
+    for x, y in ((56, 25), (84, 25), (77, 19), (95, 25), (101, 25), (107, 25)):
         m.put(x, y, "N")
     m.rect(0, -12, 0, 29)
     m.rect(119, -12, 119, 29)
