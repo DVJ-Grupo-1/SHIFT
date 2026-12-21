@@ -106,7 +106,7 @@ def dolor_de_ruedas():
     m.put(27, 30, "P")
     m.put(34, 30, "X")
     m.border()
-    m.save("nivel_12", [("name", "Dolor de ruedas"), ("zones", "999:tech"), ("zoom", "2.1")])
+    m.save("nivel_12", [("name", "Dolor de ruedas"), ("zones", "999:rp2"), ("zoom", "2.1")])
 
 
 def que_no_caiga():
@@ -137,7 +137,7 @@ def que_no_caiga():
     m.put(6, 1, "L")
     m.put(51, 1, "L")
     m.border()
-    m.save("nivel_09", [("name", "Que no caiga"), ("zoom", "2.1"), ("sign 5,6", "NO MIRES ABAJO")])
+    m.save("nivel_09", [("name", "Que no caiga"), ("regions", "0,0,57,31:rp1"), ("zoom", "2.1"), ("sign 5,6", "NO MIRES ABAJO")])
 
 
 def cadena_de_montaje():
@@ -226,7 +226,7 @@ def cortocircuito():
         m.put(17, y, "!")
         m.put(52, y, "!")
     m.border()
-    m.save("nivel_10", [("name", "Cortocircuito"), ("zones", "999:tech"),
+    m.save("nivel_10", [("name", "Cortocircuito"), ("zones", "999:rp2"),
                         ("sign 29,3", "CORTAFUEGOS")])
 
 
@@ -266,7 +266,7 @@ def dientes_de_sierra():
     for x in (2, 10, 26, 42, 58):
         m.put(x, 1, "L")
     m.border()
-    m.save("nivel_11", [("name", "Dientes de sierra"), ("sign 30,3", "CUIDADO CON LA CABEZA")])
+    m.save("nivel_11", [("name", "Dientes de sierra"), ("zones", "999:fabrica"), ("sign 30,3", "CUIDADO CON LA CABEZA")])
 
 
 def lobby():

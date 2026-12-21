@@ -138,6 +138,18 @@ pueden saltar. Ganar un nivel abre todos los que van detrás hasta el primer obl
 el lobby los opcionales llevan el número en azul. El progreso guarda qué niveles se han ganado (un
 guardado antiguo, que solo traía un contador, se sigue leyendo bien).
 
+### El estilo de cada nivel sigue a su zona del lobby
+Cada nivel usa el tileset de la zona del lobby donde está su terminal: base (verde) al principio,
+RP1 (naranja y azul) el del desván, fábrica (paneles y franjas de aviso) los de la fábrica y RP2
+(marcos verdes y tuberías azules) los del núcleo. Para cambiar el estilo de un nivel ya hecho, sea
+generado o dibujado a mano, sin tocar por dónde se pisa:
+
+	GODOT=/ruta/a/godot python3 tools/restyle_levels.py NivelH2=rp2 nivel_04=fabrica nivel_06=fabrica:bloques
+
+Estilos: `base`, `fabrica`, `tech`, `rp1`, `rp2`. Con `:bloques` solo se repintan bloques y
+plataformas y el fondo se queda como está. La forma del nivel se lee de las colisiones, así que
+pinchos, láseres, focos, cintas y enemigos no se tocan; solo cambian las capas de suelo y `Fondo`.
+
 ### Enchufes averiados y pinchos sin corriente
 - Cabecera `# broken_sockets: 2,3`: esos enchufes nacen averiados. Tocarlos con el salto los arregla
   para siempre (se guarda en el progreso) y entran en el recorrido del clic derecho. En el lobby son

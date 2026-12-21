@@ -194,6 +194,12 @@ var _dry: TileMapLayer = null
 
 func _init() -> void:
 	var tile_set := _shared_tileset()
+	if not OS.get_cmdline_user_args().is_empty() and OS.get_cmdline_user_args()[0] == "--restyle":
+		# Modo "cambiar de estilo": repinta niveles ya hechos (ver _restyle)
+		for entry in OS.get_cmdline_user_args().slice(1):
+			_restyle(entry.get_slice("=", 0), entry.get_slice("=", 1), tile_set)
+		quit()
+		return
 	var dir := DirAccess.open(LEVELS_DIR)
 	var files := Array(dir.get_files()).filter(func(f: String) -> bool: return f.ends_with(".txt"))
 	files.sort()
@@ -205,6 +211,226 @@ func _init() -> void:
 		built.append(OUTPUT_DIR.path_join(file.get_basename() + ".tscn"))
 	_create_sequence_if_missing(built)
 	quit()
+
+
+# --- Cambiar de estilo un nivel ya hecho ----------------------------------------
+
+## Al repintar un nivel, las piezas de 2 de ancho de la fábrica se emparejan
+## tramo a tramo (ver _factory_pair) en vez de por columnas pares del mapa.
+var _factory_runs := false
+
+
+## ¿Puede la columna x llevar media pieza de la clase y fila de [param mine]?
+## Una pieza de 2 de alto necesita sus dos filas en la misma columna.
+func _factory_fits(x: int, y: int, mine: Vector2i) -> bool:
+	if x < 0 or x >= _width:
+		return false
+	if mine.x == FACTORY_BEAM:
+		return _factory_slot(x, y) == mine
+	var top := y - mine.y
+	return _factory_slot(x, top) == Vector2i(mine.x, 0) and _factory_slot(x, top + 1) == Vector2i(mine.x, 1)
+
+
+## Lugar de la celda dentro de su tramo: seguidas a izquierda y derecha, las
+## columnas que pueden llevar la misma pieza se emparejan de dos en dos desde
+## el principio del tramo. Devuelve (mitad 0/1, número de pieza), o (-1, 0) si
+## la columna queda suelta (la última de un tramo impar).
+func _factory_pair(x: int, y: int, mine: Vector2i) -> Vector2i:
+	if not _factory_fits(x, y, mine):
+		return Vector2i(-1, 0)
+	var start := x
+	while _factory_fits(start - 1, y, mine):
+		start -= 1
+	var end := x
+	while _factory_fits(end + 1, y, mine):
+		end += 1
+	var index := x - start
+	if index % 2 == 0 and x == end:
+		return Vector2i(-1, 0)
+	return Vector2i(index % 2, start * 31 + index / 2)
+
+
+func _texture_of(layer: TileMapLayer, cell: Vector2i) -> String:
+	var source := layer.tile_set.get_source(layer.get_cell_source_id(cell)) as TileSetAtlasSource
+	return source.texture.resource_path if source and source.texture else ""
+
+
+func _is_wall_fill(layer: TileMapLayer, cell: Vector2i) -> bool:
+	return layer.get_cell_atlas_coords(cell) in [FILL, FILL_PLAIN] and _texture_of(layer, cell).ends_with("main/tileset.png")
+
+const RESTYLE_TMP := "res://.restyle_tmp"
+## Capas que no son suelo: trampas, cintas, fondos y barreras.
+const RESTYLE_SKIP := ["Fondo", "FondoDesvan", "PinchosSecos", "Damage", "Spikes", "BarreraInvisible"]
+
+## Repinta los bloques, las plataformas finas y el fondo de un nivel ya hecho
+## (generado o dibujado a mano) con el estilo [param style], sin cambiar por
+## dónde se pisa: la forma del nivel se lee de las colisiones de sus capas.
+##
+##   godot --headless --path . --script tools/build_levels.gd -- --restyle nivel_04=fabrica NivelH2=rp2
+##
+## Con "estilo:bloques" (nivel_06=fabrica:bloques) el fondo se deja como está.
+## El resultado se guarda en RESTYLE_TMP; tools/restyle_levels.py traslada al
+## nivel solo las capas cambiadas (guardar la escena entera desde aquí incrusta
+## valores de las instancias y pierde los uid).
+func _restyle(level: String, style_arg: String, tile_set: TileSet) -> void:
+	var style := style_arg.get_slice(":", 0)
+	var blocks_only := style_arg.get_slice(":", 1) == "bloques"
+	if not style in STYLES:
+		push_error("%s: estilo desconocido '%s'" % [level, style])
+		return
+	var path := OUTPUT_DIR.path_join(level + ".tscn")
+	var level_root := (load(path) as PackedScene).instantiate() as Node2D
+
+	# Capas de suelo (con colisión) y cintas
+	var grounds: Array[TileMapLayer] = []
+	var belts: Array[TileMapLayer] = []
+	for layer: TileMapLayer in level_root.find_children("*", "TileMapLayer", true, false):
+		if String(layer.name).begins_with("Corredora"):
+			belts.append(layer)
+		elif not String(layer.name) in RESTYLE_SKIP and layer.collision_enabled and layer.tile_set != null \
+				and layer.tile_set.get_physics_layers_count() > 0 and not layer.get_used_cells().is_empty():
+			grounds.append(layer)
+	if grounds.is_empty():
+		push_error("%s: no encuentro la capa de suelo" % level)
+		return
+	var fondo := level_root.get_node_or_null("Fondo") as TileMapLayer
+	var box := grounds[0].get_used_rect()
+	for layer in grounds:
+		box = box.merge(layer.get_used_rect())
+	if fondo and not fondo.get_used_cells().is_empty():
+		box = box.merge(fondo.get_used_rect())
+	var origin := box.position
+	_width = box.size.x
+	_height = box.size.y
+
+	# El mapa, leído de las colisiones: # macizo, = atravesable, o otra pieza, > cinta
+	var grid: Array[PackedByteArray] = []
+	for y in _height:
+		var row := PackedByteArray()
+		row.resize(_width)
+		row.fill(".".unicode_at(0))
+		grid.append(row)
+	for layer in belts:
+		for cell in layer.get_used_cells():
+			var at := cell - origin
+			if at.x >= 0 and at.y >= 0 and at.x < _width and at.y < _height:
+				grid[at.y][at.x] = ">".unicode_at(0)
+	for layer in grounds:
+		for cell in layer.get_used_cells():
+			var at := cell - origin
+			var data := layer.get_cell_tile_data(cell)
+			var ch := "o"
+			if data and data.get_collision_polygons_count(0) > 0:
+				ch = "=" if data.is_collision_polygon_one_way(0, 0) else "#"
+			elif _is_wall_fill(layer, cell):
+				# El relleno interior de los muros del tileset base no tiene colisión
+				ch = "#"
+			grid[at.y][at.x] = ch.unicode_at(0)
+	var rows: Array[String] = []
+	for row in grid:
+		rows.append(row.get_string_from_ascii())
+	_rows = PackedStringArray(rows)
+	_zones = [[1 << 30, style]]
+	_regions = []
+
+	# Se pinta en capas provisionales (en coordenadas del mapa) y se copia a las de verdad
+	var new_ground := TileMapLayer.new()
+	var new_fondo := TileMapLayer.new()
+	new_ground.tile_set = tile_set
+	new_fondo.tile_set = tile_set
+	_dry = null
+	# Las piezas de la fábrica son de 2 de ancho: aquí se emparejan dentro de
+	# cada tramo, no por columnas pares del mapa (ver _factory_pair)
+	_factory_runs = true
+	_paint(new_fondo, new_ground)
+	_factory_runs = false
+
+	var main := grounds[0]
+	for layer in grounds:
+		if layer.get_used_cells().size() > main.get_used_cells().size():
+			main = layer
+	var changed: Array[String] = []
+	var decor := {}
+	for layer in grounds:
+		if layer.tile_set != tile_set:
+			# Tileset propio de la escena: se pasa al compartido. Lo que no es
+			# bloque ni plataforma (pinchos, focos) se conserva si sale del
+			# tileset principal, que en el compartido tiene las mismas piezas
+			var kept := {}
+			var shared := tile_set.get_source(SRC) as TileSetAtlasSource
+			for cell in layer.get_used_cells():
+				var at := cell - origin
+				if _rows[at.y][at.x] != "o":
+					continue
+				var coords := layer.get_cell_atlas_coords(cell)
+				if not _texture_of(layer, cell).ends_with("main/tileset.png") or not shared.has_tile(coords):
+					print("AVISO %s: se pierde la pieza %s de %s" % [level, cell, layer.name])
+				elif shared.get_tile_data(coords, 0).get_collision_polygons_count(0) > 0:
+					# Aquí era decorado sin colisión y en el compartido la tiene:
+					# pasa al fondo, que no choca
+					if fondo:
+						decor[cell] = coords
+				else:
+					kept[cell] = coords
+			layer.clear()
+			layer.tile_set = tile_set
+			for cell: Vector2i in kept:
+				layer.set_cell(cell, SRC, kept[cell])
+		else:
+			for cell in layer.get_used_cells():
+				var at := cell - origin
+				if _rows[at.y][at.x] in ["#", "="]:
+					layer.erase_cell(cell)
+		changed.append(String(level_root.get_path_to(layer)))
+	for y in _height:
+		for x in _width:
+			if _rows[y][x] in ["#", "="]:
+				var at := Vector2i(x, y)
+				var alternative := new_ground.get_cell_alternative_tile(at)
+				var data := new_ground.get_cell_tile_data(at)
+				if _rows[y][x] == "#" and data and data.get_collision_polygons_count(0) > 0 and data.is_collision_polygon_one_way(0, 0):
+					# La losa fina de RP2 es atravesable; donde el nivel tenía un
+					# bloque macizo va su variante maciza (tile alternativo 1)
+					alternative = 1
+				main.set_cell(at + origin, new_ground.get_cell_source_id(at), new_ground.get_cell_atlas_coords(at), alternative)
+
+	var wall := "-"
+	if fondo and not blocks_only:
+		var cells := fondo.get_used_cells()
+		var area := fondo.get_used_rect().get_area()
+		if area > 0 and cells.size() * 2 < area:
+			# Fondo de columnas sueltas (el de las zonas "tech"): repintar solo
+			# sus celdas dejaría las piezas del fondo nuevo a trozos, así que
+			# se pinta todo el interior del nivel
+			cells.clear()
+			var inside := main.get_used_rect()
+			for y in range(inside.position.y, inside.end.y):
+				for x in range(inside.position.x, inside.end.x):
+					cells.append(Vector2i(x, y))
+		fondo.clear()
+		for cell in cells:
+			var at := cell - origin
+			if _rows[at.y][at.x] != "#" and new_fondo.get_cell_source_id(at) != -1:
+				fondo.set_cell(cell, new_fondo.get_cell_source_id(at), new_fondo.get_cell_atlas_coords(at))
+		for cell: Vector2i in decor:
+			fondo.set_cell(cell, SRC, decor[cell])
+		changed.append("Fondo")
+		# Los fondos RP1 y RP2 dejan huecos: detrás va un paño liso de su color
+		if style == "rp2" or style == "tech":
+			wall = "ParedTech|Color(0.1, 0.11, 0.2, 1)"
+		elif style == "rp1":
+			wall = "ParedRP1|Color(0, 0, 0.11372549, 1)"
+		if wall != "-":
+			wall += "|%d|%d|%d|%d" % [origin.x * TILE, origin.y * TILE, (origin.x + _width) * TILE, (origin.y + _height) * TILE]
+	new_ground.free()
+	new_fondo.free()
+
+	DirAccess.make_dir_recursive_absolute(RESTYLE_TMP)
+	var packed := PackedScene.new()
+	packed.pack(level_root)
+	var error := ResourceSaver.save(packed, RESTYLE_TMP.path_join(level + ".tscn"))
+	print("RESTYLE\t%s\t%s\t%s\t%s\t%s" % [level, style, ",".join(changed), wall, "OK" if error == OK else "ERROR %d" % error])
+	level_root.free()
 
 
 ## La lista de niveles solo se crea si no existe: a partir de ahí manda lo que
@@ -784,6 +1010,15 @@ func _factory_tile(x: int, y: int) -> Vector2i:
 	var half := x % 2
 	var partner := x + 1 - 2 * half
 	var mine := _factory_slot(x, y)
+	if _factory_runs:
+		var pair := _factory_pair(x, y, mine)
+		if pair.x < 0:
+			return FACTORY_CRATE + Vector2i(0, (x + y) % 2)
+		if mine.x == FACTORY_BEAM:
+			return FACTORY_BEAM_TILE + Vector2i(pair.x, 0)
+		if mine.x == FACTORY_STRIPES:
+			return FACTORY_STRIPES_TILE + Vector2i(pair.x, mine.y)
+		return _factory_panel(pair.y, y - mine.y) + Vector2i(pair.x, mine.y)
 	if mine.x == FACTORY_BEAM:
 		return FACTORY_BEAM_TILE + Vector2i(half, 0) if _factory_slot(partner, y).x == FACTORY_BEAM else FACTORY_CRATE
 	# La pareja tiene que estar en la misma fila de la misma clase de pieza
@@ -793,13 +1028,16 @@ func _factory_tile(x: int, y: int) -> Vector2i:
 		return FACTORY_STRIPES_TILE + Vector2i(half, mine.y)
 	# Panel: el modelo se elige por pieza (no por celda), con la fila de arriba
 	# de la pieza como referencia
-	var roll := _noise(x >> 1, y - mine.y) % 100
-	var panel := FACTORY_PANELS[0]
+	return _factory_panel(x >> 1, y - mine.y) + Vector2i(half, mine.y)
+
+
+## Modelo de panel de la pieza número [param piece] cuya fila de arriba es [param top].
+func _factory_panel(piece: int, top: int) -> Vector2i:
+	var roll := _noise(piece, top) % 100
 	for option: Array in FACTORY_PANEL_ODDS:
 		if roll < option[0]:
-			panel = FACTORY_PANELS[option[1]]
-			break
-	return panel + Vector2i(half, mine.y)
+			return FACTORY_PANELS[option[1]]
+	return FACTORY_PANELS[0]
 
 
 ## Qué le toca a la celda (x, y) dentro de su bloque de fábrica:
