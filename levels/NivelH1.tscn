@@ -118,7 +118,7 @@ texture = ExtResource("5_reou3")
 physics_layer_0/collision_layer = 1
 sources/0 = SubResource("TileSetAtlasSource_ry7kf")
 
-[node name="NivelH1" type="Node2D" unique_id=1385205515]
+[node name="BloqueDeCeldas" type="Node2D" unique_id=1385205515]
 position = Vector2(0, 2)
 
 [node name="Fondo" type="TileMapLayer" parent="." unique_id=1204985242]

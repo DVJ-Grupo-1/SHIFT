@@ -10,7 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://cdh1rn10bqht8" path="res://scenes/characters/small_drone.tscn" id="8_kw33a"]
 [ext_resource type="PackedScene" path="res://scenes/level/exit_terminal.tscn" id="9_jmvir"]
 
-[node name="NivelPruebilla" type="Node2D" unique_id=1153660589]
+[node name="Calentamiento" type="Node2D" unique_id=1153660589]
 
 [node name="Fondo" type="TileMapLayer" parent="." unique_id=1669189037]
 z_index = -3

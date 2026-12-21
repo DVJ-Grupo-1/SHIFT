@@ -15,7 +15,7 @@
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://scripts/navigation/flying_graph.gd" id="13_i5f6o"]
 [ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://scripts/vfx/environment_particles.gd" id="14_5aeyu"]
 
-[node name="NivelH4" type="Node2D" unique_id=1236547073]
+[node name="NidoDeTorretas" type="Node2D" unique_id=1236547073]
 
 [node name="Fondo" type="TileMapLayer" parent="." unique_id=1816053125]
 z_index = -3

@@ -1805,7 +1805,7 @@ sources/8 = SubResource("TileSetAtlasSource_1i7yi")
 sources/9 = SubResource("TileSetAtlasSource_cgqhf")
 sources/10 = SubResource("TileSetAtlasSource_n837r")
 
-[node name="Node2D" type="Node2D" unique_id=1689064177]
+[node name="PacienteCero" type="Node2D" unique_id=1689064177]
 
 [node name="TileMapLayer3" type="TileMapLayer" parent="." unique_id=1330145190]
 z_index = -1

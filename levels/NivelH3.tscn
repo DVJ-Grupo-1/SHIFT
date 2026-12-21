@@ -16,7 +16,7 @@
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://scripts/navigation/flying_graph.gd" id="14_b56uj"]
 [ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://scripts/vfx/environment_particles.gd" id="15_hol0p"]
 
-[node name="NivelH3" type="Node2D" unique_id=581681515]
+[node name="ElAvispero" type="Node2D" unique_id=581681515]
 
 [node name="Fondo" type="TileMapLayer" parent="." unique_id=188132050]
 z_index = -3

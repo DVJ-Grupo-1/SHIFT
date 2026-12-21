@@ -682,7 +682,7 @@ texture = ExtResource("3_7p6j4")
 physics_layer_0/collision_layer = 1
 sources/0 = SubResource("TileSetAtlasSource_evi0p")
 
-[node name="Level 1" type="Node2D" unique_id=773667665]
+[node name="VisitaGuiada" type="Node2D" unique_id=773667665]
 
 [node name="Prota" parent="." unique_id=1996198322 instance=ExtResource("1_6444e")]
 position = Vector2(-10, 0)

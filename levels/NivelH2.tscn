@@ -16,7 +16,7 @@
 [ext_resource type="Script" uid="uid://dly8wrvsafbss" path="res://scripts/navigation/flying_graph.gd" id="14_4ap5o"]
 [ext_resource type="Script" uid="uid://drc5po1ajf7dk" path="res://scripts/vfx/environment_particles.gd" id="15_6k3pq"]
 
-[node name="NivelH2" type="Node2D" unique_id=509208657]
+[node name="CintasGemelas" type="Node2D" unique_id=509208657]
 
 [node name="Fondo" type="TileMapLayer" parent="." unique_id=1632872971]
 z_index = -3
