@@ -126,6 +126,12 @@ func _ready() -> void:
 		var shield := AntivirusShield.new()
 		shield.position = vision_origin.position
 		get_parent().add_child.call_deferred(shield)
+	# Y todos, el anillo que avisa de que no admiten al virus que acaba de salir de ellos
+	if get_parent().has_node("StateMachine"):
+		var lock := AntivirusShield.new()
+		lock.repeat_lock = true
+		lock.position = vision_origin.position
+		get_parent().add_child.call_deferred(lock)
 
 
 func _process(delta: float) -> void:
