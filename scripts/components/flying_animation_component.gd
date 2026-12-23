@@ -54,8 +54,8 @@ func _process(delta: float) -> void:
 	if is_locked or is_attack_locked:
 		return
 
-	# 3. Voltear sprite según la dirección horizontal
-	if absf(vel.x)  > 5.0 and not look_at_player:
+	# 3. Voltear sprite según la dirección horizontal (en IdleState sí gira; solo se omite al apuntar con aim_at)
+	if absf(vel.x) > 5.0 and not _is_aiming():
 		sprite.flip_h = vel.x < 0.0
 		
 	# 4. Reproducir 'fly' al moverse (si no existe esa animación, usa 'idle' automáticamente)

@@ -373,7 +373,8 @@ attack_comp = NodePath("../ProjectileAttackComponent")
 look_at_player = true
 
 [node name="VisionNode" parent="." unique_id=1322651396 instance=ExtResource("14_bjsy0")]
-vision_range = 120.0
-vision_angle = 360.0
+vision_range = 160.0
+vision_angle = 190.0
 detection_time = 0.4
+possessed_full_light = true
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

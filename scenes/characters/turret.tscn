@@ -91,11 +91,10 @@ scale = Vector2(0.75, 0.75)
 position = Vector2(-5.25, -11)
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("follow_node", "robot_body") instance=ExtResource("11_msqwh")]
-vision_range = 190.0
-focus_range = 280.0
+vision_range = 280.0
+vision_angle = 50.0
 follow_node = NodePath("../Up_turret")
 robot_body = NodePath("..")
-vision_angle = 360.0
 eye_offset = Vector2(0, -10.25)
 
 [node name="EjectPoint" type="Marker2D" parent="." unique_id=1433922829]

@@ -9,6 +9,8 @@ signal rejected(enemy: CharacterBody2D)
 
 ## Tiempo de posesión de un huésped cuyo PossessedState no lo indica.
 const DEFAULT_POSSESSION_TIME := 6.0
+## Grupo para futuras entidades/enemigos no activos que ocultan al jugador.
+const INACTIVE_GROUP := &"inactive_host"
 
 @export var team_comp: TeamComponent
 @export var eject_ignore_time: float = 0.15
@@ -106,6 +108,20 @@ func _ready() -> void:
 ## El jugador va dentro de un huésped y nadie lo ha descubierto: pasa por un robot más.
 func is_disguised() -> bool:
 	return is_instance_valid(current_host) and not cover_blown
+
+
+## ¿Es [param host] una entidad no activa (PowerSocket o un futuro enemigo inactivo)?
+static func is_inactive_host(host: Node) -> bool:
+	if not is_instance_valid(host):
+		return false
+	if host is PowerSocket or host.is_in_group(INACTIVE_GROUP):
+		return true
+	return host.get(&"is_inactive") == true
+
+
+## El jugador está controlando actualmente una entidad no activa (p. ej. PowerSocket).
+func is_in_inactive_host() -> bool:
+	return is_inactive_host(current_host)
 
 
 func blow_cover() -> void:
@@ -481,6 +497,10 @@ func _possess(enemy: CharacterBody2D) -> void:
 	_possession_time = 0.0
 	_host_time_limit = time_limit_of(enemy)
 	_heal_on_possess(enemy)
+	if not is_inactive_host(enemy):
+		var director := AlertDirector.get_instance(self)
+		if director:
+			director.notify_possession()
 	possessed_enemy.emit(enemy)
 
 ## Se mete en [param socket]: cuenta como huésped (te oculta y tiene tiempo

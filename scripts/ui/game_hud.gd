@@ -180,7 +180,7 @@ func _update_alert() -> void:
 	if director and director.mode == AlertDirector.Mode.COMBAT:
 		text = "ALARMA"
 		color = UITheme.DANGER
-	elif director and director.alarm_raised:
+	elif director and director.is_visually_on_guard():
 		text = "EN GUARDIA"
 		color = UITheme.WARNING
 	# El crono va en una segunda línea bajo el estado de alerta, si está activado

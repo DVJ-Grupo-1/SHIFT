@@ -14,8 +14,8 @@ const GROUP := &"alert_director"
 
 ## Segundos sin que ningún enemigo vea al jugador para volver a la calma.
 @export var calm_delay: float = 4.0
-## Radio en el que un enemigo que detecta al jugador avisa a sus compañeros.
-@export var call_radius: float = 220.0
+## Segundos que tarda el estado En guardia en aplicarse a los enemigos tras poseer uno (el cartel del HUD cambia al instante).
+@export var possession_guard_delay: float = 0.5
 
 @export_group("Combat Multipliers")
 @export var enemy_speed: float = 1.3
@@ -33,10 +33,13 @@ var mode: Mode = Mode.CALM
 ## saben que el jugador anda por ahí: si lo ven, atacan sin sorprenderse.
 ## Dura hasta que se recarga el nivel.
 var alarm_raised: bool = false
+## Cartel visual inmediato de En guardia (se activa al instante al poseer, aunque el efecto práctico tarde [member possession_guard_delay] s).
+var visual_on_guard: bool = false
 ## 0 = calma, 1 = combate; transición suave que usan luz, viñeta y partículas.
 var intensity: float = 0.0
 
 var _calm_timer: float = 0.0
+var _possession_guard_timer: float = -1.0
 var _refresh_timer: float = 0.0
 var _pulse_time: float = 0.0
 var _shake_strength: float = 0.0
@@ -56,6 +59,14 @@ static func get_instance(context: Node) -> AlertDirector:
 	var host: Node = tree.current_scene if tree.current_scene else tree.root
 	host.add_child(director)
 	return director
+
+
+## ¿Está activo el modo alarma (COMBAT) ahora mismo en el nivel?
+static func is_alarm_active(context: Node) -> bool:
+	if not is_instance_valid(context) or not context.is_inside_tree():
+		return false
+	var director := context.get_tree().get_first_node_in_group(GROUP) as AlertDirector
+	return director != null and director.mode == Mode.COMBAT
 
 
 ## ¿Ha saltado ya la alarma en este nivel? No crea el director si aún no existe.
@@ -86,9 +97,10 @@ func _exit_tree() -> void:
 ## Un enemigo acaba de detectar al jugador.
 func report_alert(source: VisionNode) -> void:
 	_calm_timer = calm_delay
-	_call_reinforcements(source)
+	_possession_guard_timer = -1.0
 	var first_time := not alarm_raised
 	alarm_raised = true
+	visual_on_guard = true
 	if mode == Mode.COMBAT:
 		return
 	mode = Mode.COMBAT
@@ -105,6 +117,23 @@ func report_alert(source: VisionNode) -> void:
 	mode_changed.emit(mode)
 
 
+## El jugador acaba de poseer a un enemigo: el cartel muestra En guardia al instante
+## y el efecto práctico se activa tras [member possession_guard_delay] segundos.
+func notify_possession() -> void:
+	if alarm_raised or mode == Mode.COMBAT:
+		return
+	visual_on_guard = true
+	if possession_guard_delay <= 0.0:
+		alarm_raised = true
+		_possession_guard_timer = -1.0
+	elif _possession_guard_timer < 0.0:
+		_possession_guard_timer = possession_guard_delay
+
+
+func is_visually_on_guard() -> bool:
+	return alarm_raised or visual_on_guard
+
+
 ## Un enemigo sigue viendo al jugador: la alarma no se apaga.
 func report_sighting() -> void:
 	if mode == Mode.COMBAT:
@@ -112,6 +141,12 @@ func report_sighting() -> void:
 
 
 func _process(delta: float) -> void:
+	if _possession_guard_timer >= 0.0:
+		_possession_guard_timer -= delta
+		if _possession_guard_timer <= 0.0:
+			_possession_guard_timer = -1.0
+			alarm_raised = true
+
 	if mode == Mode.COMBAT:
 		_calm_timer -= delta
 		if _calm_timer <= 0.0:
@@ -138,17 +173,6 @@ func _calm_down() -> void:
 	if possession:
 		possession.restore_cover()
 	mode_changed.emit(mode)
-
-
-func _call_reinforcements(source: VisionNode) -> void:
-	if not is_instance_valid(source):
-		return
-	for node in get_tree().get_nodes_in_group(VisionNode.GROUP):
-		var vision := node as VisionNode
-		if vision == null or vision == source or vision.player_detected or not vision.can_detect():
-			continue
-		if vision.global_position.distance_to(source.global_position) <= call_radius:
-			vision.alert(false)
 
 
 func _apply_multipliers() -> void:

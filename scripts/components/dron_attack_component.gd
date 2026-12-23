@@ -108,36 +108,6 @@ func _show_ring(color: Color) -> void:
 	_ring.visible = true
 
 
-# --- Ataque cargado (IA de los drones listos) ------------------------------------
-# Lo mismo que hace el jugador, pero dirigido por DronFollowState: empieza a
-# cargar, el anillo crece a la vista y, al soltar, descarga el área cargada.
-
-## Empieza a cargar. Devuelve false si el ataque no está listo.
-func ai_charge_begin() -> bool:
-	if not can_attack or not hitbox_shape:
-		return false
-	_attack_token += 1
-	can_attack = false
-	_show_ring(ELECTRIC_COLOR)
-	_set_charging_animation(true)
-	Sfx.play(self, Sfx.Id.CHARGE_UP, global_position, 1.1)
-	return true
-
-
-## Tamaño del anillo según lo cargado (0 a 1).
-func ai_charge_update(ratio: float) -> void:
-	if _ring:
-		_ring.radius = _charged_radius(clampf(ratio, 0.0, 1.0))
-
-
-## Suelta la descarga con lo cargado hasta ahora.
-func ai_charge_release(ratio: float) -> void:
-	if _ring:
-		_ring.visible = false
-	_set_charging_animation(false)
-	_discharge(Vector2.ZERO, _charged_radius(clampf(ratio, 0.0, 1.0)), charged_duration)
-
-
 func _on_charge_updated(_direction: Vector2) -> void:
 	if _ring:
 		_ring.radius = _charged_radius(charge_ratio())

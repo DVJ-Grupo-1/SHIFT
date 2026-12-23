@@ -46,6 +46,12 @@ extends State
 ## Segundos que se queda quieto en cada extremo antes de volver.
 @export var sweep_pause: float = 0.5
 
+@export_group("On Guard")
+## Multiplicador de la velocidad de patrulla en IdleState cuando el nivel está En guardia.
+@export var on_guard_patrol_multiplier: float = 1.35
+## Multiplicador de la velocidad de giro del cañón de la torreta cuando el nivel está En guardia.
+@export var on_guard_sweep_multiplier: float = 1.4
+
 ## Grupo del enemigo que no vuelve a su puesto (equivale a desactivar [member return_home]).
 const STAY_GROUP := &"stay_in_zone"
 
@@ -130,6 +136,9 @@ func physics_update(delta: float) -> void:
 	if _stun_timer > 0.0:
 		_reboot(delta)
 		return
+
+	if velocity_component:
+		velocity_component.speed_multiplier = patrol_speed * (on_guard_patrol_multiplier if _is_on_guard() else 1.0)
 
 	# Solo actualiza hacia dónde mira si el enemigo usa AnimatedSprite2D
 	if sprite and vision_node:
@@ -346,11 +355,12 @@ func _sweep(delta: float) -> void:
 		_sweep_t = _sweep_progress_at(offset * _sweep_dir)
 		_sweep_wait = 0.0
 
+	var sweep_mult := on_guard_sweep_multiplier if _is_on_guard() else 1.0
 	if _sweep_wait > 0.0:
 		_sweep_wait -= delta
 	else:
 		# Un recorrido es media ida y vuelta
-		_sweep_t += delta * sweep_speed * 2.0
+		_sweep_t += delta * sweep_speed * sweep_mult * 2.0
 		if _sweep_t >= 1.0:
 			_sweep_t = 0.0
 			_sweep_dir = -_sweep_dir
@@ -359,8 +369,12 @@ func _sweep(delta: float) -> void:
 	var along := -1.0 + 2.0 * smoothstep(0.0, 1.0, _sweep_t)
 	var target := SWEEP_CENTER + along * _sweep_dir * reach
 	# lerp_angle: si viene de fuera de la zona de barrido, entra sin saltos
-	cannon.rotation = lerp_angle(cannon.rotation, target, clampf(6.0 * delta, 0.0, 1.0))
+	cannon.rotation = lerp_angle(cannon.rotation, target, clampf(6.0 * sweep_mult * delta, 0.0, 1.0))
 	_sweep_last = cannon.rotation
+
+
+func _is_on_guard() -> bool:
+	return AlertDirector.alarm_was_raised(self) and not AlertDirector.is_alarm_active(self)
 
 
 ## Avance (0..1) del recorrido en el que el cañón está en [param along] (-1..1).

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://cdh1rn10bqht8"]
 
 [ext_resource type="Texture2D" uid="uid://c0lhv4t1f32l2" path="res://art/characters/small_drone/elec_drone_atk.png" id="1_su25c"]
-[ext_resource type="Texture2D" uid="uid://db7dr6jfxvnvu" path="res://art/characters/small_drone/elec_drone_death.png" id="20_death"]
 [ext_resource type="Texture2D" uid="uid://bjqg0bpujibjc" path="res://art/characters/small_drone/elec_drone_charging.png" id="2_w8wl5"]
 [ext_resource type="Texture2D" uid="uid://c2ugtprlpraaw" path="res://art/characters/small_drone/elec_drone_idle.png" id="3_5tfyb"]
 [ext_resource type="Script" uid="uid://b02ey4etbdocw" path="res://scripts/states/state_machine.gd" id="4_qlld1"]
@@ -20,6 +19,7 @@
 [ext_resource type="Script" uid="uid://b1eofs3gfdfry" path="res://scripts/combat/electrical_area.gd" id="17_5tfyb"]
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://scenes/components/vision_node.tscn" id="18_qlld1"]
 [ext_resource type="Script" uid="uid://dwg7tucn3u2bg" path="res://scripts/components/dash_ability.gd" id="19_of0is"]
+[ext_resource type="Texture2D" uid="uid://db7dr6jfxvnvu" path="res://art/characters/small_drone/elec_drone_death.png" id="20_death"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1a7ug"]
 atlas = ExtResource("1_su25c")
@@ -77,6 +77,14 @@ region = Rect2(32, 0, 16, 32)
 atlas = ExtResource("2_w8wl5")
 region = Rect2(48, 0, 16, 32)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_death0"]
+atlas = ExtResource("20_death")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_death1"]
+atlas = ExtResource("20_death")
+region = Rect2(32, 0, 32, 32)
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_4wuwf"]
 atlas = ExtResource("3_5tfyb")
 region = Rect2(0, 0, 16, 32)
@@ -101,27 +109,8 @@ region = Rect2(16, 0, 16, 32)
 atlas = ExtResource("3_5tfyb")
 region = Rect2(32, 0, 16, 32)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_death0"]
-atlas = ExtResource("20_death")
-region = Rect2(0, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_death1"]
-atlas = ExtResource("20_death")
-region = Rect2(32, 0, 32, 32)
-
 [sub_resource type="SpriteFrames" id="SpriteFrames_8ug7u"]
 animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_death0")
-}, {
-"duration": 2.0,
-"texture": SubResource("AtlasTexture_death1")
-}],
-"loop": false,
-"name": &"death",
-"speed": 6.0
-}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_1a7ug")
@@ -176,6 +165,17 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_death0")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_death1")
+}],
+"loop": 0,
+"name": &"death",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_4wuwf")
 }, {
 "duration": 1.0,
@@ -226,11 +226,12 @@ shape = SubResource("CircleShape2D_w060r")
 script = ExtResource("4_qlld1")
 initial_state = NodePath("IdleState")
 
-[node name="IdleState" type="Node" parent="StateMachine" unique_id=1111894416 node_paths=PackedStringArray("velocity_component", "team", "vision_node")]
+[node name="IdleState" type="Node" parent="StateMachine" unique_id=1111894416 node_paths=PackedStringArray("velocity_component", "team", "vision_node", "sprite")]
 script = ExtResource("5_of0is")
 velocity_component = NodePath("../../VelocityComponent")
 team = NodePath("../../TeamComponent")
 vision_node = NodePath("../../VisionNode")
+sprite = NodePath("../../AnimatedSprite2D")
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=1064617785 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node")]
 script = ExtResource("6_8nqox")
@@ -239,9 +240,8 @@ team_comp = NodePath("../../TeamComponent")
 attack_comp = NodePath("../../AttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
+possessed_speed = 120.0
 role = "INFILTRADOR"
-possessed_speed = 110.0
-possession_time = 6.0
 
 [node name="FollowState" type="Node" parent="StateMachine" unique_id=143047502 node_paths=PackedStringArray("pathfind_comp", "velocity_comp", "attack_comp", "vision_node", "sprite")]
 script = ExtResource("7_w8wl5")
@@ -257,8 +257,8 @@ script = ExtResource("8_mskw2")
 [node name="VelocityComponent" type="Node" parent="." unique_id=2110080519 node_paths=PackedStringArray("body")]
 script = ExtResource("9_cpx4c")
 body = NodePath("..")
-use_gravity = false
 max_speed = 60.0
+use_gravity = false
 
 [node name="HealthComponent" type="Node" parent="." unique_id=1765750873]
 script = ExtResource("10_yngja")
@@ -286,10 +286,10 @@ position = Vector2(-66, -45)
 script = ExtResource("14_w8wl5")
 hitbox_shape = NodePath("HitboxComponent/CollisionShape2D")
 visual_indicator = NodePath("../electrical_area")
-move_while_attacking = true
 attack_duration = 1.0
 cooldown = 1.5
 attack_range = 44.0
+move_while_attacking = true
 chargeable = true
 charge_time = 1.0
 charge_move_scale = 0.8
@@ -311,10 +311,11 @@ texture = ExtResource("16_5tfyb")
 script = ExtResource("17_5tfyb")
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("18_qlld1")]
-vision_range = 95.0
-vision_angle = 360.0
+vision_range = 130.0
+vision_angle = 165.0
 robot_body = NodePath("..")
 detection_time = 0.4
+possessed_full_light = true
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
 
 [node name="DashAbility" type="Node" parent="." unique_id=276200761]
