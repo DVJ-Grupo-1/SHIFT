@@ -43,6 +43,8 @@ func physics_update(_delta: float) -> void:
 
 	if Input.is_action_just_pressed("saltar"):
 		velocity_component.jump()
+	elif Input.is_action_just_released("saltar"):
+		velocity_component.release_jump()
 
 	# Bajar de una plataforma atravesable; mantenido, baja también las siguientes
 	if Input.is_action_pressed("abajo"):

@@ -43,6 +43,8 @@ extends State
 ## Altura máxima de una plataforma atravesable a la que sube de un salto para
 ## seguir al jugador. 0 = no sube.
 @export var climb_height: float = 100.0
+## Si está activo, no salta desde un borde hacia un objetivo elevado si no hay suelo donde apoyarse.
+@export var jump_only_with_landing: bool = false
 
 ## El objetivo tiene que estar al menos esto por encima de sus pies para que intente subir.
 const CLIMB_MIN_HEIGHT := 30.0
@@ -152,7 +154,7 @@ func physics_update(delta: float) -> void:
 
 ## Lo está viendo: ataca si llega y, si no, se acerca.
 func _chase(delta: float, body: CharacterBody2D) -> void:
-	if attack_comp and attack_comp.is_in_range(body.global_position, player.global_position):
+	if attack_comp and attack_comp.can_attack_target(body, player):
 		attack_comp.try_attack(player.global_position - body.global_position)
 		if attack_comp.should_lock_movement():
 			velocity_comp.stop()
@@ -402,6 +404,10 @@ func _move_towards(body: CharacterBody2D, target: Vector2) -> void:
 	# Ni persiguiendo se mete en una trampa: se planta al borde y espera
 	if dir_x != 0.0 and body.is_on_floor() and TileHazards.danger_ahead(body, dir_x):
 		dir_x = 0.0
+	if jump_only_with_landing and dir_x != 0.0 and body.is_on_floor():
+		var feet_y := TileHazards.body_rect(body).end.y
+		if target.y < feet_y - CLIMB_MIN_HEIGHT and not _floor_ahead(body, dir_x) and not _has_landing_ahead(body, dir_x):
+			dir_x = 0.0
 	velocity_comp.set_direction(Vector2(dir_x, 0.0))
 
 	if jump_sensor and dir_x != 0.0:
@@ -454,10 +460,11 @@ func _climb_towards(body: CharacterBody2D, target: Vector2, dir_x: float = 0.0) 
 		velocity_comp.set_direction(Vector2(side, 0.0))
 		return true
 
-	# Su suelo se acaba hacia el objetivo y este está más arriba: salta desde el borde
+	# Su suelo se acaba hacia el objetivo y este está más arriba: salta desde el borde solo si hay suelo donde apoyarse
 	if dir_x != 0.0 and not _floor_ahead(body, dir_x) and not TileHazards.danger_ahead(body, dir_x):
-		velocity_comp.jump()
-		return true
+		if not jump_only_with_landing or _has_landing_ahead(body, dir_x):
+			velocity_comp.jump()
+			return true
 
 	# Está debajo del objetivo sin nada encima: va a la plataforma más cercana por la que subir
 	if dir_x == 0.0:
@@ -520,5 +527,17 @@ func _jump_onto(body: CharacterBody2D, top: float, feet_y: float) -> void:
 func _floor_ahead(body: CharacterBody2D, dir_x: float) -> bool:
 	var from := body.global_position + Vector2(dir_x * 14.0, 0.0)
 	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 48.0), body.collision_mask)
+	query.exclude = [body.get_rid()]
+	return not body.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Comprueba si delante del robot hay suelo sólido o plataforma alcanzable donde aterrizar.
+func _has_landing_ahead(body: CharacterBody2D, dir_x: float) -> bool:
+	if dir_x == 0.0:
+		return false
+	var feet_y := TileHazards.body_rect(body).end.y
+	var probe_x := body.global_position.x + dir_x * 24.0
+	var top_y := feet_y - maxf(climb_height, 48.0)
+	var query := PhysicsRayQueryParameters2D.create(Vector2(probe_x, top_y), Vector2(probe_x, feet_y + 48.0), 1)
 	query.exclude = [body.get_rid()]
 	return not body.get_world_2d().direct_space_state.intersect_ray(query).is_empty()

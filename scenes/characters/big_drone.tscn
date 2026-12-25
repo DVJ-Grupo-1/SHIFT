@@ -310,7 +310,7 @@ script = ExtResource("5_s3jb0")
 [node name="VelocityComponent" type="Node" parent="." unique_id=1414050275 node_paths=PackedStringArray("body")]
 script = ExtResource("6_c8ajt")
 body = NodePath("..")
-max_speed = 85.0
+max_speed = 65.0
 use_gravity = false
 
 [node name="HealthComponent" type="Node" parent="." unique_id=33329769]
@@ -352,13 +352,13 @@ projectile_scene = ExtResource("11_kgku2")
 muzzle = NodePath("../AnimatedSprite2D/Marker2D")
 team_comp = NodePath("../TeamComponent")
 projectile_speed = 70.0
-fire_interval = 1.5
-homing_turn_speed = 90.0
+fire_interval = 2.5
+homing_turn_speed = 75.0
 projectile_lifetime = 5.0
 possessed_speed_multiplier = 1.4
 possessed_spawn_delay = 0.0
 possessed_fire_interval = 1.0
-possessed_homing_turn_speed = 160.0
+possessed_homing_turn_speed = 200.0
 attack_duration = 0.5
 attack_range = 360.0
 move_while_attacking = true
@@ -375,6 +375,7 @@ look_at_player = true
 [node name="VisionNode" parent="." unique_id=1322651396 instance=ExtResource("14_bjsy0")]
 vision_range = 160.0
 vision_angle = 190.0
+near_radius = 20.0
 detection_time = 0.4
 possessed_full_light = true
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)

@@ -78,7 +78,6 @@ animations = [{
 scale = Vector2(0.5, 0.5)
 script = ExtResource("1_426sw")
 anim = NodePath("AnimacionBala")
-lifetime = 0.87
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=365030560]
 shape = SubResource("CircleShape2D_8ug7u")

@@ -266,7 +266,6 @@ sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 possessed_speed = 170.0
 role = "ASALTO"
-possession_time = 6.0
 
 [node name="TeamComponent" type="Node" parent="." unique_id=962964264]
 script = ExtResource("5_ul6ju")
@@ -281,8 +280,8 @@ script = ExtResource("7_norv5")
 
 [node name="HitboxComponent" type="Area2D" parent="." unique_id=874066911 node_paths=PackedStringArray("team")]
 script = ExtResource("8_mwlfh")
-team = NodePath("../TeamComponent")
 damage = 0.0
+team = NodePath("../TeamComponent")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxComponent" unique_id=2016770372]
 position = Vector2(-0.5, 3.5)
@@ -303,14 +302,19 @@ script = ExtResource("10_h75kh")
 projectile_scene = ExtResource("11_ul6ju")
 muzzle = NodePath("../GunComponent/pistola/Marker2D")
 team_comp = NodePath("../TeamComponent")
-attack_range = 200.0
-projectile_speed = 165.0
+projectile_speed = 85.0
+projectile_lifetime = 1.4
 recoil = 170.0
-pellets = 3
-spread_degrees = 14.0
+possessed_speed_multiplier = 2.5
+possessed_projectile_lifetime = 0.55
 possessed_spawn_delay = 0.0
 possessed_recoil_air = 200.0
-possessed_recoil_ground = 240.0
+possessed_recoil_ground = 30.0
+magazine_size = 2
+burst_shot_delay = 0.3
+pellets = 3
+spread_degrees = 14.0
+attack_range = 200.0
 
 [node name="FlyingPathfindingComponent" type="Node" parent="." unique_id=1994089687]
 script = ExtResource("12_6pi7h")

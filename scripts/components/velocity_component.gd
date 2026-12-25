@@ -12,6 +12,8 @@ extends Node
 @export var use_gravity: bool = true # True = Terrestre | False = Volador
 @export var gravity: float = 980.0
 @export var jump_velocity: float = -380.0
+## Factor de velocidad vertical al soltar la tecla de salto mientras sube (0.7071 ≈ mitad de altura con toque corto).
+@export_range(0.1, 1.0) var jump_release_scale: float = 0.7071
 
 var desired_direction: Vector2 = Vector2.ZERO
 var speed_multiplier: float = 1.0
@@ -46,6 +48,11 @@ func jump() -> void:
 		return
 	if body and use_gravity and body.is_on_floor():
 		body.velocity.y = jump_velocity
+
+
+func release_jump() -> void:
+	if body and use_gravity and body.velocity.y < 0.0:
+		body.velocity.y *= jump_release_scale
 
 
 ## Meta que ata a un enemigo a su plataforma (los guardias: `G` en los mapas):

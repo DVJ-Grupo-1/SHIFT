@@ -109,6 +109,8 @@ func physics_update(delta: float) -> void:
 		velocity_comp.set_direction(Vector2(dir_x, 0.0))
 		if Input.is_action_just_pressed("saltar"):
 			velocity_comp.jump()
+		elif Input.is_action_just_released("saltar"):
+			velocity_comp.release_jump()
 		# Bajar de una plataforma atravesable, igual que a pie
 		if Input.is_action_pressed("abajo"):
 			OneWayPlatforms.drop_through(body)

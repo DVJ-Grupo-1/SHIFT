@@ -17,7 +17,7 @@
 [ext_resource type="SpriteFrames" uid="uid://bflqhvcbr5etu" path="res://addons/arcbit/frames/laser_small_blue.tres" id="13_grp0s"]
 [ext_resource type="Script" uid="uid://bb6vkmcd60dqc" path="res://scripts/components/animation_component.gd" id="13_gs6i6"]
 [ext_resource type="PackedScene" uid="uid://cip4pm684xylf" path="res://scenes/components/vision_node.tscn" id="16_pa2v2"]
-[ext_resource type="Script" path="res://scripts/components/wheel_balance.gd" id="20_wheel"]
+[ext_resource type="Script" uid="uid://dcgbl7qnb4bp5" path="res://scripts/components/wheel_balance.gd" id="20_wheel"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_gs6i6"]
 atlas = ExtResource("1_mv1qq")
@@ -213,6 +213,9 @@ size = Vector2(67, 8)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8ug7u"]
 size = Vector2(11, 17)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_detec"]
+size = Vector2(260, 28)
+
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=165857680 node_paths=PackedStringArray("animation_comp", "vision_node") groups=["GroundEnemy", "spike_immune"]]
 collision_layer = 4
 script = ExtResource("1_f5q1v")
@@ -252,6 +255,7 @@ jump_sensor = NodePath("../../JumpSensorComponent")
 attack_comp = NodePath("../../LaserAttackComponent")
 vision_node = NodePath("../../VisionNode")
 sprite = NodePath("../../AnimatedSprite2D")
+jump_only_with_landing = true
 
 [node name="PossessedState" type="Node" parent="StateMachine" unique_id=977086401 node_paths=PackedStringArray("velocity_comp", "team_comp", "attack_comp", "sprite", "vision_node", "anim_comp")]
 script = ExtResource("6_grp0s")
@@ -261,11 +265,11 @@ attack_comp = NodePath("../../LaserAttackComponent")
 sprite = NodePath("../../AnimatedSprite2D")
 vision_node = NodePath("../../VisionNode")
 anim_comp = NodePath("../../AnimationComponent")
+possessed_speed = 190.0
+possessed_attack_range = 60.0
 role = "FRANCOTIRADOR"
 face_cursor = true
-possessed_speed = 190.0
 possession_time = 7.0
-possessed_attack_range = 60.0
 
 [node name="TeamComponent" type="Node" parent="." unique_id=1984168463]
 script = ExtResource("7_pa2v2")
@@ -288,18 +292,18 @@ team = NodePath("../TeamComponent")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBoxComponent" unique_id=1767851238]
 shape = SubResource("CapsuleShape2D_fdnlq")
 
-[node name="LaserAttackComponent" type="Node2D" parent="." unique_id=1112577758 node_paths=PackedStringArray("laser", "hitbox_shape")]
+[node name="LaserAttackComponent" type="Node2D" parent="." unique_id=1112577758 node_paths=PackedStringArray("body", "attack_detection_area", "laser", "hitbox_shape")]
 script = ExtResource("11_kxhd3")
+body = NodePath("..")
+attack_detection_area = NodePath("../DeteccionJugadorAtaqueArea")
 laser = NodePath("ArcbitBeam2D")
-hitbox_shape = NodePath("ArcbitBeam2D/HitboxComponent/CollisionShape2D")
-attack_range = 130.0
 pierce_walls = true
-chargeable = true
-charge_time = 1.2
-charge_move_scale = 0.5
-charge_min_range = 40.0
-charge_max_range = 240.0
 recoil = 90.0
+hitbox_shape = NodePath("ArcbitBeam2D/HitboxComponent/CollisionShape2D")
+cooldown = 0.7
+attack_range = 130.0
+chargeable = true
+charge_move_scale = 0.5
 
 [node name="ArcbitBeam2D" type="Node2D" parent="LaserAttackComponent" unique_id=1441058162]
 texture_filter = 1
@@ -325,7 +329,7 @@ disabled = true
 position = Vector2(-1, 1)
 shape = SubResource("RectangleShape2D_8ug7u")
 
-[node name="WheelBalance" type="Node" parent="." node_paths=PackedStringArray("body", "sprite")]
+[node name="WheelBalance" type="Node" parent="." unique_id=909426245 node_paths=PackedStringArray("body", "sprite")]
 script = ExtResource("20_wheel")
 body = NodePath("..")
 sprite = NodePath("../AnimatedSprite2D")
@@ -342,3 +346,11 @@ attack_comp = NodePath("../LaserAttackComponent")
 vision_angle = 70.0
 robot_body = NodePath("..")
 vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
+
+[node name="DeteccionJugadorAtaqueArea" type="Area2D" parent="." unique_id=37681718]
+collision_layer = 0
+collision_mask = 6
+
+[node name="DeteccionJugadorAtaque" type="CollisionShape2D" parent="DeteccionJugadorAtaqueArea" unique_id=155357864]
+position = Vector2(0, -3)
+shape = SubResource("RectangleShape2D_detec")

@@ -51,6 +51,12 @@ func is_in_range(origin_pos: Vector2, target_pos: Vector2) -> bool:
 	return origin_pos.distance_to(target_pos) <= attack_range
 
 
+func can_attack_target(attacker: Node2D, target: Node2D) -> bool:
+	if not is_instance_valid(attacker) or not is_instance_valid(target):
+		return false
+	return is_in_range(attacker.global_position, target.global_position)
+
+
 func should_lock_movement() -> bool:
 	return is_attacking and not move_while_attacking
 

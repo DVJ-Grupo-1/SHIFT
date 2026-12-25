@@ -65,18 +65,8 @@ const POSSESSED_COLOR := Color(0.45, 0.95, 1.0)
 @export var alarm_range_multiplier := 1.25
 ## Rango fijo opcional (en px) durante el modo alarma. Si es > 0, sustituye a vision_range * alarm_range_multiplier.
 @export var alarm_vision_range_override := 0.0
-## Activa el círculo exterior de visión condicional en modo alarma (solo da la posición si otro enemigo ve al jugador y hay línea de visión).
-@export var alarm_extra_vision_enabled := true
-## Multiplicador aplicado a [member vision_range] para el círculo condicional en modo alarma.
-@export var alarm_extra_range_multiplier := 1.75
-## Rango fijo opcional (en px) para el círculo condicional. Si es > 0, sustituye a vision_range * alarm_extra_range_multiplier.
-@export var alarm_extra_range_override := 0.0
 ## Tinte rojo de la visión principal mientras el modo alarma está activo.
 @export var alarm_light_color: Color = ALERT_COLOR
-## Tinte más claro para el círculo exterior condicional en modo alarma.
-@export var alarm_extra_light_color: Color = Color(1.0, 0.62, 0.58)
-## Energía de la luz del círculo condicional (más tenue que la visión principal).
-@export_range(0.0, 1.5) var alarm_extra_light_energy: float = 0.4
 
 @export_group("Light")
 @export var light_enabled := true
@@ -101,8 +91,6 @@ var facing_angle := 0.0
 var awareness: Awareness = Awareness.CALM
 var detection_progress := 0.0
 var player_detected := false
-## Verdadero solo mientras este enemigo ve al jugador directamente con su visión principal/persecución (no mediante el círculo condicional).
-var is_direct_spotter := false
 var is_possessed := false
 ## Aturdido (recién expulsado el jugador): ni ve ni detecta, y su luz parpadea.
 var is_stunned := false
@@ -124,7 +112,8 @@ var debug_rays: Array[Dictionary] = []
 var _light: PointLight2D
 var _normal_light_texture: Texture2D
 var _alarm_light_texture: Texture2D
-var _alarm_extra_light: PointLight2D
+var _light_notifier: VisibleOnScreenNotifier2D
+var _light_on_screen: bool = true
 ## Luz del cono de foco (solo si hay [member focus_range]); se suma a la otra
 ## dentro del círculo, por eso va más floja.
 const FOCUS_LIGHT_ENERGY := 0.7
@@ -194,14 +183,6 @@ func get_alarm_range() -> float:
 	return vision_range * maxf(alarm_range_multiplier, 0.0)
 
 
-func get_alarm_extra_range() -> float:
-	if not alarm_extra_vision_enabled:
-		return 0.0
-	if alarm_extra_range_override > 0.0:
-		return alarm_extra_range_override
-	return vision_range * maxf(alarm_extra_range_multiplier, 0.0)
-
-
 func get_effective_angle() -> float:
 	if is_alarm_active() and can_detect():
 		return 360.0
@@ -221,19 +202,15 @@ func get_chase_vision_range() -> float:
 	return chase_reach
 
 
-## ¿Puede ver a [param target] ahora mismo (incluye el círculo condicional en modo alarma)?
+## ¿Puede ver a [param target] ahora mismo con su rango y ángulo efectivos?
 func can_see_target(target: Node2D) -> bool:
-	if _sees(target, get_base_vision_range()):
-		return true
-	return _sees_in_extra_circle(target)
+	return _sees(target, get_base_vision_range())
 
 
 ## Versión para estados de persecución: además de responder si lo ve, mantiene
 ## el nivel de alerta, la alarma del nivel y la silueta del último avistamiento.
 func track(target: Node2D) -> bool:
-	var direct_seeing := _sees(target, get_chase_vision_range())
-	is_direct_spotter = direct_seeing
-	var seeing := direct_seeing or _sees_in_extra_circle(target)
+	var seeing := _sees(target, get_chase_vision_range())
 	if seeing:
 		# Desplazamiento suavizado entre fotogramas: vale igual a pie, en dash o dentro de un huésped
 		if _track_has_prev:
@@ -287,39 +264,6 @@ func _sees(target: Node2D, max_range: float) -> bool:
 	if possession and possession.is_in_inactive_host():
 		return false
 	return _in_sight(target, max_range)
-
-
-## Círculo condicional de alarma: 360°, mayor alcance, solo detecta si otro enemigo
-## ve directamente al jugador ahora mismo y si este enemigo tiene línea de visión libre.
-func _sees_in_extra_circle(target: Node2D) -> bool:
-	if not is_alarm_active() or not alarm_extra_vision_enabled:
-		return false
-	if not is_instance_valid(target) or not can_detect():
-		return false
-	var extra_range := get_alarm_extra_range()
-	if extra_range <= 0.0:
-		return false
-	var possession := PossessionComponent.of(target)
-	if possession and possession.is_in_inactive_host():
-		return false
-	if not _has_other_spotter():
-		return false
-	var origin := vision_origin.global_position
-	if origin.distance_to(target.global_position) > extra_range:
-		return false
-	return _has_line_of_sight(origin, target.global_position)
-
-
-func _has_other_spotter() -> bool:
-	if not is_inside_tree():
-		return false
-	for node in get_tree().get_nodes_in_group(GROUP):
-		var other := node as VisionNode
-		if other == null or other == self or not other.can_detect():
-			continue
-		if other.is_direct_spotter:
-			return true
-	return false
 
 
 func _in_sight(target: Node2D, max_range: float) -> bool:
@@ -417,9 +361,6 @@ func alert(propagate: bool = true) -> void:
 	var target := get_tree().get_first_node_in_group("player") as Node2D
 	if target:
 		last_seen_position = target.global_position
-		is_direct_spotter = _sees(target, get_chase_vision_range())
-	else:
-		is_direct_spotter = false
 	_set_awareness(Awareness.ALERT)
 	player_spotted.emit()
 	if propagate:
@@ -431,7 +372,6 @@ func alert(propagate: bool = true) -> void:
 func reset_detection() -> void:
 	detection_progress = 0.0
 	player_detected = false
-	is_direct_spotter = false
 	_was_seeing = false
 	_set_awareness(Awareness.CALM)
 
@@ -448,7 +388,6 @@ func set_possessed(value: bool) -> void:
 	if value:
 		detection_progress = 0.0
 		player_detected = false
-		is_direct_spotter = false
 		_was_seeing = false
 		_set_awareness(Awareness.CALM)
 
@@ -459,7 +398,6 @@ func set_stunned(value: bool) -> void:
 	if value:
 		detection_progress = 0.0
 		player_detected = false
-		is_direct_spotter = false
 		_was_seeing = false
 		_set_awareness(Awareness.CALM)
 
@@ -473,10 +411,9 @@ func _set_awareness(level: Awareness) -> void:
 
 func _on_owner_died() -> void:
 	_is_dead = true
-	is_direct_spotter = false
 	_set_awareness(Awareness.CALM)
 	_indicator.visible = false
-	for light: PointLight2D in [_light, _focus_light, _alarm_extra_light]:
+	for light: PointLight2D in [_light, _focus_light]:
 		if light:
 			var tween := create_tween()
 			tween.tween_property(light, "energy", 0.0, 0.3)
@@ -535,8 +472,8 @@ func _place_eye() -> void:
 			_light.position = eye
 		if _focus_light:
 			_focus_light.position = eye
-		if _alarm_extra_light:
-			_alarm_extra_light.position = eye
+		if _light_notifier:
+			_light_notifier.position = eye
 
 
 # --- Luz -------------------------------------------------------------------
@@ -544,13 +481,14 @@ func _place_eye() -> void:
 func _create_light() -> void:
 	if not light_enabled:
 		return
+	var parent_scale := maxf(absf(global_scale.x), 0.001)
 	_normal_light_texture = LightTextures.cone(vision_angle, vision_range, near_radius)
 	_alarm_light_texture = LightTextures.cone(360.0, vision_range, near_radius)
 
 	_light = PointLight2D.new()
 	# Textura a tamaño real (un texel por píxel del mundo) y sin suavizado: pixel art
 	_light.texture = _normal_light_texture
-	_light.texture_scale = 1.0 / maxf(absf(global_scale.x), 0.001)
+	_light.texture_scale = 1.0 / parent_scale
 	_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_light.color = CALM_COLOR
 	_light.energy = light_energy
@@ -559,23 +497,11 @@ func _create_light() -> void:
 	_light.position = vision_origin.position
 	add_child(_light)
 
-	_alarm_extra_light = PointLight2D.new()
-	_alarm_extra_light.texture = _alarm_light_texture
-	_alarm_extra_light.texture_scale = 1.0
-	_alarm_extra_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_alarm_extra_light.color = alarm_extra_light_color
-	_alarm_extra_light.energy = 0.0
-	_alarm_extra_light.shadow_enabled = light_shadows
-	_alarm_extra_light.shadow_filter = Light2D.SHADOW_FILTER_NONE
-	_alarm_extra_light.position = vision_origin.position
-	_alarm_extra_light.visible = false
-	add_child(_alarm_extra_light)
-
 	if focus_range > vision_range:
 		# El cono de foco se ve: una segunda luz, más larga, hacia donde mira
 		_focus_light = PointLight2D.new()
 		_focus_light.texture = LightTextures.cone(focus_angle, focus_range, near_radius)
-		_focus_light.texture_scale = 1.0
+		_focus_light.texture_scale = 1.0 / parent_scale
 		_focus_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_focus_light.color = CALM_COLOR
 		_focus_light.energy = light_energy * FOCUS_LIGHT_ENERGY
@@ -584,9 +510,42 @@ func _create_light() -> void:
 		_focus_light.position = vision_origin.position
 		add_child(_focus_light)
 
+	var max_reach := maxf(get_alarm_range(), maxf(vision_range * chase_range_multiplier, focus_range))
+	var local_reach := max_reach / parent_scale
+	_light_notifier = VisibleOnScreenNotifier2D.new()
+	_light_notifier.position = vision_origin.position
+	_light_notifier.rect = Rect2(-local_reach, -local_reach, local_reach * 2.0, local_reach * 2.0)
+	_light_notifier.screen_entered.connect(_on_light_screen_entered)
+	_light_notifier.screen_exited.connect(_on_light_screen_exited)
+	add_child(_light_notifier)
+	_light_on_screen = _light_notifier.is_on_screen()
+	_apply_light_visibility()
+
+
+func _on_light_screen_entered() -> void:
+	_light_on_screen = true
+	_apply_light_visibility()
+
+
+func _on_light_screen_exited() -> void:
+	_light_on_screen = false
+	_apply_light_visibility()
+
+
+func _apply_light_visibility() -> void:
+	if _light:
+		_light.enabled = _light_on_screen
+	if _focus_light:
+		_focus_light.enabled = _light_on_screen
+
 
 func _update_light(delta: float) -> void:
 	if _light == null or _is_dead:
+		return
+	if _light_notifier and _light_on_screen != _light_notifier.is_on_screen():
+		_light_on_screen = _light_notifier.is_on_screen()
+		_apply_light_visibility()
+	if not _light_on_screen:
 		return
 
 	var alarm_active := is_alarm_active() and can_detect()
@@ -627,20 +586,6 @@ func _update_light(delta: float) -> void:
 		_focus_light.energy = _light.energy * FOCUS_LIGHT_ENERGY
 		_focus_light.color = _light.color
 		_focus_light.texture_scale = _light.texture_scale
-
-	if _alarm_extra_light:
-		var extra_range := get_alarm_extra_range()
-		var show_extra := alarm_active and alarm_extra_vision_enabled and extra_range > reach
-		var target_extra_energy := alarm_extra_light_energy if show_extra else 0.0
-		_alarm_extra_light.energy = lerpf(_alarm_extra_light.energy, target_extra_energy, blend)
-		_alarm_extra_light.visible = _alarm_extra_light.energy > 0.01
-		if show_extra:
-			_alarm_extra_light.color = alarm_extra_light_color
-			_alarm_extra_light.texture_scale = lerpf(
-				_alarm_extra_light.texture_scale,
-				(extra_range / maxf(vision_range, 1.0)) / parent_scale,
-				blend
-			)
 
 
 # --- Depuración ------------------------------------------------------------
@@ -710,10 +655,6 @@ func _draw() -> void:
 		return
 
 	var origin := to_local(vision_origin.global_position)
-	if is_alarm_active() and alarm_extra_vision_enabled and can_detect():
-		var extra_r := get_alarm_extra_range()
-		if extra_r > 0.0:
-			draw_arc(origin, extra_r, 0.0, TAU, 64, Color(alarm_extra_light_color, 0.35), 1.0)
 	for ray in debug_rays:
 		var endpoint: Vector2 = to_local(ray["endpoint"])
 		var blocked: bool = ray["blocked"]

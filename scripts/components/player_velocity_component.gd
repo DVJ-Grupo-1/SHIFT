@@ -11,6 +11,8 @@ extends Node
 @export var gravity: float = 980.0
 @export var jump_velocity: float = -380.0
 @export var max_jumps: int = 2
+## Factor de velocidad vertical al soltar la tecla de salto mientras sube (0.7071 ≈ mitad de altura con toque corto).
+@export_range(0.1, 1.0) var jump_release_scale: float = 0.7071
 
 var desired_direction: Vector2 = Vector2.ZERO
 var jumps_remaining: int = 2
@@ -58,6 +60,11 @@ func jump() -> void:
 			prota.swarm.thrust(Vector2.DOWN)
 		else:
 			_spawn_dust()
+
+
+func release_jump() -> void:
+	if body and use_gravity and not gravity_paused and not velocity_locked and body.velocity.y < 0.0:
+		body.velocity.y *= jump_release_scale
 
 func launch(velocity_vector: Vector2) -> void:
 	if body:

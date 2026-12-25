@@ -312,7 +312,7 @@ script = ExtResource("17_5tfyb")
 
 [node name="VisionNode" parent="." unique_id=1322651396 node_paths=PackedStringArray("robot_body") instance=ExtResource("18_qlld1")]
 vision_range = 130.0
-vision_angle = 165.0
+vision_angle = 240.0
 robot_body = NodePath("..")
 detection_time = 0.4
 possessed_full_light = true
@@ -320,3 +320,6 @@ vision_color = Color(3.657937e-06, 0.651663, 0.30748388, 0.2509804)
 
 [node name="DashAbility" type="Node" parent="." unique_id=276200761]
 script = ExtResource("19_of0is")
+speed = 750.0
+cooldown = 1.3
+duration = 0.4

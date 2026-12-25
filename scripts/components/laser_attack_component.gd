@@ -14,6 +14,10 @@ extends MeleeAttackComponent
 ## Propiedades con las que distintas versiones del rayo exponen su tiempo de carga.
 const _CHARGE_PROPERTIES: Array[StringName] = [&"charge_duration", &"charge_time", &"warmup_time"]
 
+## Cuerpo del enemigo para exigir que esté en el suelo antes de disparar.
+@export var body: CharacterBody2D
+## Área cuyo hijo CollisionShape2D (DeteccionJugadorAtaque) define cuándo puede atacar la IA.
+@export var attack_detection_area: Area2D
 @export var laser: Node2D
 @export var horizontal_only: bool = true
 ## Capas de física que cortan el rayo (paredes y compuertas).
@@ -44,6 +48,12 @@ var _indicator: Polygon2D
 
 func _ready() -> void:
 	super._ready()
+	if body == null:
+		body = get_parent() as CharacterBody2D
+	if attack_detection_area == null:
+		var shape := _find_detection_shape()
+		if shape and shape.get_parent() is Area2D:
+			attack_detection_area = shape.get_parent() as Area2D
 	if not laser:
 		return
 	laser.autostart = false
@@ -61,8 +71,66 @@ func cancel_attack() -> void:
 		laser.stop()
 
 
+func is_in_range(origin_pos: Vector2, target_pos: Vector2) -> bool:
+	if not _is_on_floor():
+		return false
+	if attack_detection_area:
+		var player := get_tree().get_first_node_in_group("player") as Node2D if is_inside_tree() else null
+		return _is_target_in_detection_area(player)
+	return super.is_in_range(origin_pos, target_pos)
+
+
+func can_attack_target(attacker: Node2D, target: Node2D) -> bool:
+	if not _is_on_floor():
+		return false
+	if attack_detection_area:
+		return _is_target_in_detection_area(target)
+	return super.can_attack_target(attacker, target)
+
+
+func begin_charge(direction: Vector2) -> bool:
+	if not _is_on_floor():
+		return false
+	return super.begin_charge(direction)
+
+
 func try_attack(direction: Vector2) -> void:
 	_shoot(direction, attack_range, false)
+
+
+func _is_on_floor() -> bool:
+	if _is_controlled_by_player():
+		return true
+	return body == null or body.is_on_floor()
+
+
+func _is_controlled_by_player() -> bool:
+	if hitbox_shape:
+		var hitbox := hitbox_shape.get_parent() as HitboxComponent
+		if hitbox and hitbox.team:
+			return hitbox.team.team == TeamComponent.Team.PLAYER
+	return false
+
+
+func _find_detection_shape() -> CollisionShape2D:
+	var found := get_node_or_null("DeteccionJugadorAtaque") as CollisionShape2D
+	if found:
+		return found
+	if get_parent():
+		return get_parent().find_child("DeteccionJugadorAtaque", true, false) as CollisionShape2D
+	return null
+
+
+func _is_target_in_detection_area(target: Node2D) -> bool:
+	if attack_detection_area == null or not is_instance_valid(target):
+		return false
+	var bodies := attack_detection_area.get_overlapping_bodies()
+	if target in bodies:
+		return true
+	var possession := PossessionComponent.of(target)
+	if possession and is_instance_valid(possession.current_host) and possession.current_host in bodies:
+		return true
+	return false
 
 
 ## Orienta el componente (rayo, hitbox e indicador) hacia [param direction] y
@@ -82,7 +150,7 @@ func _aim(direction: Vector2) -> Vector2:
 ## Dispara con alcance [param max_range]. Con [param instant] el rayo sale sin
 ## su fase de carga (el ataque cargado del jugador ya se ha cargado a mano).
 func _shoot(direction: Vector2, max_range: float, instant: bool) -> void:
-	if not can_attack or not hitbox_shape or not laser:
+	if not _is_on_floor() or not can_attack or not hitbox_shape or not laser:
 		return
 	if laser.has_method("is_active") and laser.is_active():
 		if not instant:
