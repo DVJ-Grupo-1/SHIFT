@@ -287,12 +287,12 @@ script = ExtResource("14_w8wl5")
 hitbox_shape = NodePath("HitboxComponent/CollisionShape2D")
 visual_indicator = NodePath("../electrical_area")
 attack_duration = 1.0
-cooldown = 1.5
-attack_range = 44.0
+cooldown = 0.2
+attack_range = 60.0
 move_while_attacking = true
 chargeable = true
 charge_time = 1.0
-charge_move_scale = 0.8
+charge_move_scale = 0.85
 
 [node name="HitboxComponent" type="Area2D" parent="AttackComponent" unique_id=1257016446 node_paths=PackedStringArray("team")]
 position = Vector2(66, 45)
